@@ -2,11 +2,11 @@
 //
 // THIS MODULE IS A WORKAROUND, AND ITS EXISTENCE IS A FINDING. B# has no file
 // read, no string split and no integer parse of its own yet, so all three
-// cross into OTP here. Each is already decided and unbuilt:
+// cross into OTP here. Two are decided and unbuilt, and one is being asked:
 //
 //   splitting   `String.Split`   — ticket 96, a row over `string:split/3`
 //   parsing     `Int.FromString` — ticket 97
-//   reading     nothing decided  — no ticket names a file read
+//   reading     not yet decided  — ticket 120 asks whether `File.Read` exists
 //
 // When one of those ships, the matching `using` line below goes. The `String`
 // rows take `string` and a file arrives as `binary`, so the read will also

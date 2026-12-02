@@ -62,12 +62,12 @@ built in is Linear's, and is not kept here.
 | sort by something other than the value itself | Day 1, Day 2 | Day 1: each `(id, count)` swapped to `(count, id)`, then `List.Sort` and `List.Reverse`. Day 2: each colour turned into its sort key, sorted, and turned back | decided, unbuilt — `SortBy`, [ticket 96](../../wayfinder/issues/96-standard-environment-breadth.md); it is in `Enum`'s roster, [ENG-453](https://linear.app/davewil/issue/ENG-453) |
 | a line of text to an `int` | Day 1, through `Input` | `:erlang.binary_to_integer` | decided, unbuilt — `Int.FromString`, [ticket 97](../../wayfinder/issues/97-conversions.md), [ENG-462](https://linear.app/davewil/issue/ENG-462) |
 | split text at a separator | Day 1 and Day 2, through `Input` | `:binary.split/3`, then `ValidateAs<list<binary>>` | decided, unbuilt — `String.Split`, ticket 96, [ENG-455](https://linear.app/davewil/issue/ENG-455) |
-| read a file | Day 1 and Day 2, through `Input` | `using :file` | no ticket names a file operation |
-| run the tests and fail when one does | Day 1, Day 2 | `aoc/bin/day.sh` | [ticket 24](../../wayfinder/issues/24-testing-story.md) decided a test is ordinary B#; no ticket names a runner |
+| read a file | Day 1 and Day 2, through `Input` | `using :file` | asked and not yet decided — [ticket 120](../../wayfinder/issues/120-reading-a-file.md) |
+| run the tests and fail when one does | Day 1, Day 2 | `aoc/bin/day.sh` | [ticket 24](../../wayfinder/issues/24-testing-story.md) decided a test is ordinary B#; what a failing test is, is asked and not yet decided — [ticket 121](../../wayfinder/issues/121-what-a-failing-test-is.md) |
 
 Checked on 2026-12-02 at `1cca8c3`. The three operations were each compiled and refused:
-`Enum.SortBy` and `List.SortBy`, `Int.FromString`, `String.Split`. The two rows that say no ticket
-names something come from a search of `wayfinder/issues/`.
+`Enum.SortBy` and `List.SortBy`, `Int.FromString`, `String.Split`. The last two rows had no ticket,
+by a search of `wayfinder/issues/`, until 120 and 121 were raised from this table.
 
 **A dictionary is not in this table.** Day 1's tally is `Map.Update(tally, id, 1, n => n + 1)`
 over a `map<int, int>`, read back with `Map.ToList`, and both are built
@@ -104,7 +104,7 @@ which is what `wc -l` gives. A path that cannot be read crashes with
 
 | Step | What `Input` does today | Where it stands |
 |---|---|---|
-| read the file | `using :file { (:ok, binary) read_file(binary path) }` | no ticket names a file operation |
+| read the file | `using :file { (:ok, binary) read_file(binary path) }` | asked, not yet decided — [ticket 120](../../wayfinder/issues/120-reading-a-file.md) |
 | split into lines | `:binary.split/3`, returned as `list<term>`, then `ValidateAs<list<binary>>` | decided, unbuilt — `String.Split`, [ticket 96](../../wayfinder/issues/96-standard-environment-breadth.md), [ENG-455](https://linear.app/davewil/issue/ENG-455) |
 | a line to an `int` | `using :erlang { int binary_to_integer(binary b) }` | decided, unbuilt — `Int.FromString`, [ticket 97](../../wayfinder/issues/97-conversions.md), [ENG-462](https://linear.app/davewil/issue/ENG-462) |
 
@@ -123,7 +123,7 @@ Everything that touches the text itself is OTP's:
 |---|---|---|
 | cut the page at `<`, and a piece at its first `>` | `:binary.split/2` and `/3`, each through `ValidateAs<list<binary>>` and an error arm that cannot be reached | `String.Split`, as above |
 | decode `&lt;` and the other four entities | `:binary.replace/4`, five times in a pipeline | decided, unbuilt — `String.Replace`, ticket 96, ENG-455 |
-| read the page, write the text | `:file.read_file/1`, `:file.write_file/2` | no ticket names a file operation |
+| read the page, write the text | `:file.read_file/1`, `:file.write_file/2` | ticket 120 asks about reading; writing follows only from a yes |
 
 One thing it tripped on: a foreign parameter cannot be called `with`, because `with` is a keyword.
 The compiler said *syntax error before: with*, which is accurate and does not say why.
