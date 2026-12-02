@@ -7,6 +7,9 @@
 #
 # A TEST is any public function of the day's module whose name starts `Test`.
 # It is handed the path of example.txt and passes when it answers `:pass`.
+# Part two often comes with a worked example of its own, so a test whose name
+# ends `Two` is handed example2.txt when the day has one. A test cannot pick
+# the file itself: it is given one path, and B# cannot yet build another.
 # `bsc --api` is what lists them, so a test added to the module is run without
 # this script being told about it.
 #
@@ -62,7 +65,7 @@ call() {
 
 failed=0
 
-echo "tests, against example.txt"
+echo "tests, against the worked examples"
 tests="$("$BSC" --src-root "$src" --api "$mod" | sed -n 's/.* \(Test[A-Za-z0-9]*\)(.*/\1/p')"
 if [ -z "$tests" ]; then
   echo "  none: the module has no public function named Test..."
@@ -72,11 +75,13 @@ elif [ ! -s "$mod/example.txt" ]; then
   failed=1
 else
   for t in $tests; do
-    got="$(call "$t" "$mod/example.txt")"
+    example="example.txt"
+    if [[ "$t" == *Two ]] && [ -s "$mod/example2.txt" ]; then example="example2.txt"; fi
+    got="$(call "$t" "$mod/$example")"
     if [ "$got" = ":pass" ]; then
-      echo "  pass  $t"
+      echo "  pass  $t  ($example)"
     else
-      echo "  FAIL  $t  $got"
+      echo "  FAIL  $t  ($example)  $got"
       failed=1
     fi
   done

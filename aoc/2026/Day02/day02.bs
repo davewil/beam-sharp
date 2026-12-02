@@ -1,0 +1,74 @@
+// Advent of Code 2026, Day 2.
+//
+// Waypoints repeat in six colours, in the order `roygbv`, and a robot starts
+// on a red one. A program is a run of colour letters. Each letter sends the
+// robot forward to the next waypoint of that colour, which is never the one
+// it is standing on: the same colour again is a full lap of six.
+//   part one: how far the program takes the robot in total
+//   part two: how far it goes when its letters are rearranged so that every
+//             move is the furthest one left
+//
+// THE APPROACH (David, 2026-12-02): read the program into a list of colours,
+// then walk the list. How far one move goes depends only on the colour left
+// and the colour reached, so the walk carries one thing along: which colour
+// the robot is on. Part two is the same walk over the same colours, sorted.
+
+// How far each line's program travels. The real input is a single line; the
+// worked examples are several, so the tests read them the same way.
+public list<int> Distances(binary path)
+Distances(path) -> [Walk(Colours(program), 0, 0) for binary program in Input.Lines(path)]
+
+// The same, once each program's letters are in the best order.
+public list<int> Furthest(binary path)
+Furthest(path) -> [Walk(BestOrder(Colours(program)), 0, 0) for binary program in Input.Lines(path)]
+
+public int PartOne(binary path)
+PartOne(path) -> List.Sum(Distances(path))
+
+public int PartTwo(binary path)
+PartTwo(path) -> List.Sum(Furthest(path))
+
+// A program as colours. A colour is its place in `roygbv`, 0 to 5.
+//
+// A binary's residual is always open, so the last clause is required. It
+// raises, so a letter that is not a colour stops the run and is not skipped.
+private list<int> Colours(binary program) {
+    (<<"r", rest>>) -> [0, ..Colours(rest)],
+    (<<"o", rest>>) -> [1, ..Colours(rest)],
+    (<<"y", rest>>) -> [2, ..Colours(rest)],
+    (<<"g", rest>>) -> [3, ..Colours(rest)],
+    (<<"b", rest>>) -> [4, ..Colours(rest)],
+    (<<"v", rest>>) -> [5, ..Colours(rest)],
+    ("")            -> [],
+    (_)             -> raise :not_a_colour
+}
+
+// The robot starts on red, which is 0. `at` is where it stands and `total` is
+// how far it has come.
+private int Walk(list<int> colours, int at, int total) {
+    ([to, ..rest], at, total) -> Walk(rest, to, total + Gap(at, to)),
+    ([], at, total)           -> total
+}
+
+// How far forward from one colour to the next waypoint of another: 1 to 5
+// round the six, and 6 when it is the same colour. `to - at` is at least -5,
+// so adding 5 keeps the left side of `%` from going negative, where B#'s
+// remainder would take the sign of the dividend.
+private int Gap(int at, int to)
+Gap(at, to) -> (to - at + 5) % 6 + 1
+
+// The order that makes every move the furthest one left. The furthest move is
+// to the colour the robot is already on, a full lap; failing that, to the
+// nearest colour behind it. So the robot uses up whatever red there is, then
+// steps back one colour at a time, using up each as it reaches it, and never
+// comes round to a colour it has left. That order is a sort, by how many
+// steps behind red a colour is.
+//
+// There is no way yet to name the part to sort by, so each colour is turned
+// into its steps behind red, sorted, and turned back.
+private list<int> BestOrder(list<int> colours)
+BestOrder(colours) ->
+    colours
+    |> List.Map(c => (6 - c) % 6)
+    |> List.Sort()
+    |> List.Map(k => (6 - k) % 6)

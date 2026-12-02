@@ -23,33 +23,14 @@ PartTwo(path) -> Input.Ints(path) |> ByCount() |> ProductOfFirstThree()
 private list<(int, int)> ByCount(list<int> ids)
 ByCount(ids) ->
     ids
-    |> List.Fold(:maps.new(), Bump/2)
-    |> Entries()
+    |> List.Fold(Map.FromList([]), Bump/2)
+    |> Map.ToList()
     |> List.Map(((id, count)) => (count, id))
     |> List.Sort()
 
-// One more sighting of `id`.
-private Tally Bump(Tally tally, int id)
-Bump(tally, id) -> :maps.put(id, Seen(tally, id) + 1, tally)
-
-// How often `id` has been seen so far. The map hands back a `term`, so the
-// count is checked on the way out; the error arm cannot be reached, because
-// `Bump` is the only thing that writes a count.
-private int Seen(Tally tally, int id)
-Seen(tally, id) -> Count(ValidateAs<int>(:maps.get(id, tally, 0)))
-
-private int Count(result<int, ValidationError> r)
-Count((:error, _)) -> 0
-Count(n)           -> n
-
-// Every `(id, count)` in the tally. Checked for the same reason, with the same
-// unreachable arm.
-private list<(int, int)> Entries(Tally tally)
-Entries(tally) -> Pairs(ValidateAs<list<(int, int)>>(:maps.to_list(tally)))
-
-private list<(int, int)> Pairs(result<list<(int, int)>, ValidationError> r)
-Pairs((:error, _)) -> []
-Pairs(pairs)       -> pairs
+// One more sighting of `id`: 1 the first time, and one more after that.
+private map<int, int> Bump(map<int, int> tally, int id)
+Bump(tally, id) -> Map.Update(tally, id, 1, n => n + 1)
 
 private int ProductOfFirstThree(list<(int, int)> ranked)
 ProductOfFirstThree([(_, a), (_, b), (_, c), .._]) -> a * b * c

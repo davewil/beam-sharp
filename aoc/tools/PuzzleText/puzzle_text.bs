@@ -27,6 +27,7 @@ using :binary {
     list<term> split(binary subject, binary pattern)
     list<term> split(binary subject, binary pattern, list<atom> opts)
     binary replace(binary subject, binary pattern, binary replacement, list<atom> opts)
+    int last(binary subject)
 }
 
 // Where the walk is.
@@ -84,8 +85,14 @@ Step(:answer, "/code", text, out) -> (:answer, [text, "`", ..out])
 Step(:answer, _, text, out)       -> (:answer, [text, ..out])
 
 // Inside <pre> the text is the puzzle's own layout, so nothing is added to it.
-Step(:pre, "/pre", _, out) -> (:part, ["```\n\n", ..out])
-Step(:pre, _, text, out)   -> (:pre, [text, ..out])
+// An empty piece is dropped, which keeps the newest piece real text: the
+// closing fence reads its last byte to learn whether it still needs a line of
+// its own. Most blocks end in a newline and one on Day 2 did not, which glued
+// the fence to the puzzle's last line.
+Step(:pre, "/pre", _, [newest, ..out]) -> (:part, [Fence(:binary.last(newest)), newest, ..out])
+Step(:pre, "/pre", _, [])              -> (:part, ["```\n\n"])
+Step(:pre, _, "", out)                 -> (:pre, out)
+Step(:pre, _, text, out)               -> (:pre, [text, ..out])
 
 // Emphasis inside inline code is the page highlighting a value. Marking it
 // would put asterisks inside the backticks, where they are literal.
@@ -100,12 +107,18 @@ Step(:part, "li", text, out)           -> (:part, [text, "- ", ..out])
 Step(:part, "/li", _, out)             -> (:part, ["\n", ..out])
 Step(:part, "ul", _, out)              -> (:part, out)
 Step(:part, "/ul", _, out)             -> (:part, ["\n", ..out])
+Step(:part, "pre", "", out)            -> (:pre, ["```\n", ..out])
 Step(:part, "pre", text, out)          -> (:pre, [text, "```\n", ..out])
 Step(:part, "code", text, out)         -> (:code, [text, "`", ..out])
 Step(:part, "em", text, out)           -> (:part, [text, "**", ..out])
 Step(:part, <<"em ", _>>, text, out)   -> (:part, [text, "**", ..out])
 Step(:part, "/em", text, out)          -> (:part, [text, "**", ..out])
 Step(:part, _, text, out)              -> (:part, [text, ..out])
+
+// The closing fence, given the last byte before it. 10 is a newline.
+private binary Fence(int last)
+Fence(10) -> "```\n\n"
+Fence(_)  -> "\n```\n\n"
 
 // The five entities a puzzle page uses. `&amp;` goes last, so that `&amp;lt;`
 // comes out as the four characters it stands for and not as `<`.

@@ -12,6 +12,13 @@ not have?**
 
 The same order David's Go solutions follow, with `go test` and `go run` replaced by one script.
 
+**Fill gaps when required, not by default** (David, 2026-12-02). When a puzzle can be written with
+what B# has, it is written that way, and a second shape that would want something new is logged in
+Linear and not built. A gap goes in the table below only when a solution could not avoid it.
+
+0. `git fetch`, and if `master` is behind `origin/master`, rebase and rebuild the compiler. A gap
+   measured on an old compiler is not a gap: Day 1's first tally was taken 71 commits behind, and
+   reported a dictionary gap that F75 had closed six weeks earlier.
 1. `aoc/bin/fetch.sh 2026 N` writes `puzzle.md` and `input.txt` into `DayNN/`.
 2. Copy the worked example out of `puzzle.md` into `DayNN/example.txt`.
 3. Write `TestPartOne` in `dayNN_test.bs` with the answer the puzzle text gives for the example.
@@ -19,7 +26,9 @@ The same order David's Go solutions follow, with `go test` and `go run` replaced
 4. Solve part one in `dayNN.bs` until the test passes, then read the answer for the real input
    off the same run.
 5. Once the site accepts it, `aoc/bin/fetch.sh --refresh 2026 N` adds part two to `puzzle.md`,
-   and the accepted answer with it. Repeat 3 and 4 for `TestPartTwo`.
+   and the accepted answer with it. Repeat 3 and 4 for `TestPartTwo`. When part two brings a
+   worked example of its own, that goes in `DayNN/example2.txt`, and `day.sh` hands it to any
+   test whose name ends `Two`.
 
 `fetch.sh` needs your session saved once: run `aoc/bin/session-wizard.sh`, and again whenever
 `aoc/bin/fetch.sh --check 2026 N` says the site no longer accepts it.
@@ -29,7 +38,7 @@ The same order David's Go solutions follow, with `go test` and `go run` replaced
 | `index.bs` | the `using` lines the day's files share | yes |
 | `dayNN.bs` | `PartOne` and `PartTwo`, each taking the path of an input | yes |
 | `dayNN_test.bs` | `TestPartOne` and `TestPartTwo`, each taking the path of the example | yes |
-| `puzzle.md`, `input.txt`, `example.txt` | the puzzle text, your input, the worked example | no |
+| `puzzle.md`, `input.txt`, `example.txt`, `example2.txt` | the puzzle text, your input, the worked example, and part two's when it has its own | no |
 
 ## Results
 
@@ -39,6 +48,7 @@ A puzzle is **solved** only when the site accepted the answer. `puzzle.md` carri
 | Puzzle | Result |
 |---|---|
 | Day 1 | **solved**, both parts: the site accepted 689672100 and 157068288 |
+| Day 2 | **solved**, both parts: the site accepted 3895 and 6337 |
 
 ## What each puzzle needed that B# does not have
 
@@ -49,19 +59,36 @@ built in is Linear's, and is not kept here.
 
 | Gap | Puzzles that hit it | Workaround in the solution | Where it stands |
 |---|---|---|---|
-| read and update a dictionary | Day 1 | `using :maps` for `new`, `put`, `get` and `to_list`; the tally is `map<term, term>` wherever it travels; `ValidateAs<int>` on every read and `ValidateAs<list<(int, int)>>` on the way out, each with an error arm that cannot be reached | decided, unbuilt — `Map.Get` and `Map.?Get` ([ticket 108](../../wayfinder/issues/108-the-second-forms-spelling.md)), `Put`, `Update`, `ToList` ([ticket 96](../../wayfinder/issues/96-standard-environment-breadth.md)) |
-| sort by something other than the value itself | Day 1 | each `(id, count)` swapped to `(count, id)`, then `List.Sort` and `List.Reverse` | decided, unbuilt — `List.SortBy`, ticket 96 |
-| a line of text to an `int` | Day 1, through `Input` | `:erlang.binary_to_integer` | decided, unbuilt — `Int.FromString`, [ticket 97](../../wayfinder/issues/97-conversions.md) |
-| split text at a separator | Day 1, through `Input` | `:binary.split/3`, then `ValidateAs<list<binary>>` | decided, unbuilt — `String.Split`, ticket 96 |
-| read a file | Day 1, through `Input` | `using :file` | no ticket names a file operation |
-| run the tests and fail when one does | Day 1 | `aoc/bin/day.sh` | [ticket 24](../../wayfinder/issues/24-testing-story.md) decided a test is ordinary B#; no ticket names a runner |
+| sort by something other than the value itself | Day 1, Day 2 | Day 1: each `(id, count)` swapped to `(count, id)`, then `List.Sort` and `List.Reverse`. Day 2: each colour turned into its sort key, sorted, and turned back | decided, unbuilt — `SortBy`, [ticket 96](../../wayfinder/issues/96-standard-environment-breadth.md); it is in `Enum`'s roster, [ENG-453](https://linear.app/davewil/issue/ENG-453) |
+| a line of text to an `int` | Day 1, through `Input` | `:erlang.binary_to_integer` | decided, unbuilt — `Int.FromString`, [ticket 97](../../wayfinder/issues/97-conversions.md), [ENG-462](https://linear.app/davewil/issue/ENG-462) |
+| split text at a separator | Day 1 and Day 2, through `Input` | `:binary.split/3`, then `ValidateAs<list<binary>>` | decided, unbuilt — `String.Split`, ticket 96, [ENG-455](https://linear.app/davewil/issue/ENG-455) |
+| read a file | Day 1 and Day 2, through `Input` | `using :file` | no ticket names a file operation |
+| run the tests and fail when one does | Day 1, Day 2 | `aoc/bin/day.sh` | [ticket 24](../../wayfinder/issues/24-testing-story.md) decided a test is ordinary B#; no ticket names a runner |
 
-Part two added no row: it is the same ranking read from the other end, and cost one line.
+Checked on 2026-12-02 at `1cca8c3`. The three operations were each compiled and refused:
+`Enum.SortBy` and `List.SortBy`, `Int.FromString`, `String.Split`. The two rows that say no ticket
+names something come from a search of `wayfinder/issues/`.
 
-**What Day 1 did not need to leave the language for**, since a tally of gaps says nothing about
-this: the fold over the IDs, the lambda that swaps a pair, the pipeline that reads top to bottom,
-taking the first three of a list with one clause head, `[(_, a), (_, b), (_, c), .._]`, and
-`raise` for a list too short to have three. All of it compiled at the first attempt.
+**A dictionary is not in this table.** Day 1's tally is `Map.Update(tally, id, 1, n => n + 1)`
+over a `map<int, int>`, read back with `Map.ToList`, and both are built
+([F75](../../compiler/features/F75-list-and-map-rows.md)). Reading one key, `Map.Get`, is decided
+and unbuilt ([ENG-324](https://linear.app/davewil/issue/ENG-324)), and no puzzle has needed it.
+
+Day 1's part two added no row: it is the same ranking read from the other end, and cost one line.
+
+**What the puzzles did not need to leave the language for**, since a tally of gaps says nothing
+about this.
+
+- **Day 1**: the fold over the IDs, the tally itself, the lambda that swaps a pair, the pipeline
+  that reads top to bottom, taking the first three of a list with one clause head,
+  `[(_, a), (_, b), (_, c), .._]`, and `raise` for a list too short to have three.
+- **Day 2**: everything apart from reading the input and naming a sort key. A program is read
+  into a list of colours by clause heads on the binary, `(<<"r", rest>>) -> [0, ..Colours(rest)]`,
+  written as a clause block
+  ([ticket 110](../../wayfinder/issues/110-an-optional-clause-block.md)), with the last clause
+  raising on a letter that is not a colour. Both parts are one walk over that list, and part two
+  is the same walk after a sort. Writing part one's distance as zipped pairs also compiles today
+  and is parked in [ENG-1116](https://linear.app/davewil/issue/ENG-1116).
 
 ## Before any puzzle: what the tooling needed
 
@@ -78,8 +105,12 @@ which is what `wc -l` gives. A path that cannot be read crashes with
 | Step | What `Input` does today | Where it stands |
 |---|---|---|
 | read the file | `using :file { (:ok, binary) read_file(binary path) }` | no ticket names a file operation |
-| split into lines | `:binary.split/3`, returned as `list<term>`, then `ValidateAs<list<binary>>` | decided, unbuilt — `String.Split`, [ticket 96](../../wayfinder/issues/96-standard-environment-breadth.md) |
-| a line to an `int` | `using :erlang { int binary_to_integer(binary b) }` | decided, unbuilt — `Int.FromString`, [ticket 97](../../wayfinder/issues/97-conversions.md) |
+| split into lines | `:binary.split/3`, returned as `list<term>`, then `ValidateAs<list<binary>>` | decided, unbuilt — `String.Split`, [ticket 96](../../wayfinder/issues/96-standard-environment-breadth.md), [ENG-455](https://linear.app/davewil/issue/ENG-455) |
+| a line to an `int` | `using :erlang { int binary_to_integer(binary b) }` | decided, unbuilt — `Int.FromString`, [ticket 97](../../wayfinder/issues/97-conversions.md), [ENG-462](https://linear.app/davewil/issue/ENG-462) |
+
+The `String` rows take and return `string` ([ENG-455](https://linear.app/davewil/issue/ENG-455)),
+and a file arrives as `binary`. `ValidateAs<string>` on a `binary` compiles and runs today, so
+`Input` gains that step when the rows land, and is not simply two `using` lines shorter.
 
 **Turning a puzzle page into text: [`../tools/PuzzleText/puzzle_text.bs`](../tools/PuzzleText/puzzle_text.bs).**
 It cuts the page
@@ -91,7 +122,7 @@ Everything that touches the text itself is OTP's:
 | Step | What `PuzzleText` does today | Where it stands |
 |---|---|---|
 | cut the page at `<`, and a piece at its first `>` | `:binary.split/2` and `/3`, each through `ValidateAs<list<binary>>` and an error arm that cannot be reached | `String.Split`, as above |
-| decode `&lt;` and the other four entities | `:binary.replace/4`, five times in a pipeline | no ticket names a replace; ticket 96's rule would make it a row |
+| decode `&lt;` and the other four entities | `:binary.replace/4`, five times in a pipeline | decided, unbuilt — `String.Replace`, ticket 96, ENG-455 |
 | read the page, write the text | `:file.read_file/1`, `:file.write_file/2` | no ticket names a file operation |
 
 One thing it tripped on: a foreign parameter cannot be called `with`, because `with` is a keyword.
@@ -105,11 +136,11 @@ exist is anything that finds the tests, runs them, and fails when one does. `bsc
 lists the module's functions with `bsc --api`, runs each one named `Test...`, and turns anything
 other than `:pass` into exit 1.
 
-**A dictionary works the same way and costs more.** `map<K, V>` cannot be read in the language:
-`Map.Get` is reserved and unbuilt ([ticket 48](../../wayfinder/issues/48-a-map-type-in-the-prelude.md)).
-Through `using :maps`, a count-the-occurrences probe ran correctly, with two costs: the map is
-`map<term, term>` everywhere it travels, because a foreign return may not promise more, and every
-read is `ValidateAs<int>` plus an error arm that cannot be reached.
+**One error message sends you the wrong way.** `Int.FromString(s)` is refused with *Int is called
+but never imported: add `using Int`*, and `String.Split(s, "\n")` with the same words about
+`String`. Tickets 96 and 97 decided both names, but neither qualifier is reserved until its rows
+are built, so the compiler takes each for a module of yours. `Map.Get`, under a qualifier that is
+reserved, gets the accurate message: *`Map` has no operation of that name*.
 
 ## Inputs and puzzle text are not in this repository
 

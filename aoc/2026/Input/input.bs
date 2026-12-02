@@ -8,8 +8,10 @@
 //   parsing     `Int.FromString` — ticket 97
 //   reading     nothing decided  — no ticket names a file read
 //
-// When one of those ships, the matching `using` line below goes, and a day
-// that called through here does not change.
+// When one of those ships, the matching `using` line below goes. The `String`
+// rows take `string` and a file arrives as `binary`, so the read will also
+// pass through `ValidateAs<string>`. The aim is that a day calling through
+// here does not change; that is not shown until the rows exist.
 
 module Input
 

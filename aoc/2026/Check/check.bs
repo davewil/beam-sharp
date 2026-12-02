@@ -6,9 +6,23 @@
 
 module Check
 
-type Verdict = :pass | (:fail, int, int)
+// `:pass`; or `(:fail, got, want)` for the first value that differs; or
+// `(:count, got, want)` when two lists are not the same length.
+type Verdict = :pass | (:fail, int, int) | (:count, int, int)
 
-// `:pass`, or what came back and what was wanted, in that order.
 public Verdict Equal(int got, int want)
 Equal(got, == got) -> :pass
 Equal(got, want)   -> (:fail, got, want)
+
+// One answer per example, compared in order. Stops at the first that differs.
+public Verdict Each(list<int> got, list<int> want)
+Each(got, want) -> Walk(got, want, List.Length(got), List.Length(want))
+
+private Verdict Walk(list<int> got, list<int> want, int n, int m)
+Walk([], [], n, m)                 -> :pass
+Walk([g, ..gs], [w, ..ws], n, m)   -> Then(Equal(g, w), gs, ws, n, m)
+Walk(_, _, n, m)                   -> (:count, n, m)
+
+private Verdict Then(Verdict first, list<int> gs, list<int> ws, int n, int m)
+Then(:pass, gs, ws, n, m) -> Walk(gs, ws, n, m)
+Then(other, _, _, _, _)   -> other
