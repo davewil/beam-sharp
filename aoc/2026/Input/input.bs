@@ -1,0 +1,49 @@
+// Reading a puzzle input, for every day of 2026.
+//
+// THIS MODULE IS A WORKAROUND, AND ITS EXISTENCE IS A FINDING. B# has no file
+// read, no string split and no integer parse of its own yet, so all three
+// cross into OTP here. Each is already decided and unbuilt:
+//
+//   splitting   `String.Split`   — ticket 96, a row over `string:split/3`
+//   parsing     `Int.FromString` — ticket 97
+//   reading     nothing decided  — no ticket names a file read
+//
+// When one of those ships, the matching `using` line below goes, and a day
+// that called through here does not change.
+
+module Input
+
+// `:file.read_file/1` also answers `(:error, atom)`. Declaring only the `:ok`
+// half is deliberate: the boundary guard then refuses the other half, so a
+// path that cannot be read crashes with the reason in it, where returning an
+// empty list would let a puzzle answer 0 and look solved.
+using :file {
+    (:ok, binary) read_file(binary path)
+}
+
+// `list<binary>` is more than one guard decides, so the split comes back as
+// `list<term>` and is walked once by `ValidateAs`.
+using :binary {
+    list<term> split(binary subject, binary pattern, list<atom> opts)
+}
+
+using :erlang {
+    int binary_to_integer(binary b)
+}
+
+// Every non-empty line of the file, in order.
+public list<binary> Lines(binary path)
+Lines(path) -> Unwrap(:file.read_file(path))
+
+private list<binary> Unwrap((:ok, binary) contents)
+Unwrap((:ok, b)) -> Checked(ValidateAs<list<binary>>(:binary.split(b, "\n", [:global, :trim_all])))
+
+// `:binary.split/3` on a binary returns binaries and nothing else, so the
+// error arm cannot be reached. It is written because the type says it can.
+private list<binary> Checked(result<list<binary>, ValidationError> r)
+Checked((:error, _)) -> []
+Checked(lines)       -> lines
+
+// A file of one integer per line.
+public list<int> Ints(binary path)
+Ints(path) -> [:erlang.binary_to_integer(l) for binary l in Lines(path)]

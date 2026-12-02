@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+#
+# Run one day the way `go test` and then `go run` would: every test against
+# the puzzle's worked example, then each part against your input.
+#
+#   aoc/bin/day.sh YEAR DAY
+#
+# A TEST is any public function of the day's module whose name starts `Test`.
+# It is handed the path of example.txt and passes when it answers `:pass`.
+# `bsc --api` is what lists them, so a test added to the module is run without
+# this script being told about it.
+#
+# THIS SCRIPT IS A WORKAROUND, AND IT IS A FINDING. B# has no test construct
+# and nothing that collects or runs tests; a failing test here still exits 0
+# from `bsc`, because to the compiler it is a function that returned a tuple.
+# Finding the tests, running each and turning `(:fail, ...)` into a red exit
+# status is all done in shell, below.
+#
+# Exits 1 if a test failed or could not be run, and 0 otherwise. A part whose
+# input has not been fetched is reported and is not a failure.
+
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+BSC="$ROOT/compiler/_build/default/bin/bsc"
+
+usage() {
+  echo "usage: aoc/bin/day.sh YEAR DAY" >&2
+  exit 2
+}
+
+if [ $# -ne 2 ]; then usage; fi
+if ! [[ "$1" =~ ^20[0-9][0-9]$ ]]; then usage; fi
+if ! [[ "$2" =~ ^[0-9][0-9]?$ ]]; then usage; fi
+
+year="$1"
+day=$((10#$2))
+src="$ROOT/aoc/$year"
+mod="$src/$(printf 'Day%02d' "$day")"
+
+if [ ! -x "$BSC" ]; then
+  echo "No compiler at compiler/_build/default/bin/bsc." >&2
+  echo "Build it: (cd compiler && rebar3 escriptize)" >&2
+  exit 1
+fi
+if [ ! -d "$mod" ]; then
+  echo "No module at ${mod#"$ROOT"/}." >&2
+  exit 1
+fi
+
+out="$(mktemp -d)"
+trap 'rm -rf "$out"' EXIT
+
+# Compile once on its own, so a compile error is printed once and not once
+# per test.
+if ! "$BSC" --src-root "$src" -o "$out" "$mod"; then exit 1; fi
+
+# call FUNCTION FILE — run one public function on one file's path.
+call() {
+  "$BSC" --src-root "$src" -o "$out" "$mod" "$1" "\"$2\"" 2>&1 || true
+}
+
+failed=0
+
+echo "tests, against example.txt"
+tests="$("$BSC" --src-root "$src" --api "$mod" | sed -n 's/.* \(Test[A-Za-z0-9]*\)(.*/\1/p')"
+if [ -z "$tests" ]; then
+  echo "  none: the module has no public function named Test..."
+  failed=1
+elif [ ! -s "$mod/example.txt" ]; then
+  echo "  not run: there is no example.txt. Copy the worked example out of puzzle.md."
+  failed=1
+else
+  for t in $tests; do
+    got="$(call "$t" "$mod/example.txt")"
+    if [ "$got" = ":pass" ]; then
+      echo "  pass  $t"
+    else
+      echo "  FAIL  $t  $got"
+      failed=1
+    fi
+  done
+fi
+
+echo "answers, against input.txt"
+if [ -s "$mod/input.txt" ]; then
+  echo "  part one: $(call PartOne "$mod/input.txt")"
+  echo "  part two: $(call PartTwo "$mod/input.txt")"
+else
+  echo "  not run: there is no input.txt. Fetch it: aoc/bin/fetch.sh $year $day"
+fi
+
+exit "$failed"

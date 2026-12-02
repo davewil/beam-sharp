@@ -1,0 +1,56 @@
+// Advent of Code 2026, Day 1.
+//
+// The input is a list of ID numbers, one per line.
+//   part one: the product of the three IDs that appear most often
+//   part two: the product of the three IDs that appear least often
+//
+// THE APPROACH IS THE SIMPLE ONE, on purpose (David, 2026-12-02): count every
+// ID in a map, then look at the counts. Nothing here is tuned; that waits for
+// a puzzle that runs out of time or memory.
+//
+// Both parts are the same ranking read from opposite ends, so the ranking is
+// one function and each part is one line.
+
+public int PartOne(binary path)
+PartOne(path) -> Input.Ints(path) |> ByCount() |> List.Reverse() |> ProductOfFirstThree()
+
+public int PartTwo(binary path)
+PartTwo(path) -> Input.Ints(path) |> ByCount() |> ProductOfFirstThree()
+
+// Every ID with how often it appears, as `(count, id)`, rarest first. The
+// count leads because `List.Sort` orders by the whole value and there is no
+// way yet to name the part to sort by.
+private list<(int, int)> ByCount(list<int> ids)
+ByCount(ids) ->
+    ids
+    |> List.Fold(:maps.new(), Bump/2)
+    |> Entries()
+    |> List.Map(((id, count)) => (count, id))
+    |> List.Sort()
+
+// One more sighting of `id`.
+private Tally Bump(Tally tally, int id)
+Bump(tally, id) -> :maps.put(id, Seen(tally, id) + 1, tally)
+
+// How often `id` has been seen so far. The map hands back a `term`, so the
+// count is checked on the way out; the error arm cannot be reached, because
+// `Bump` is the only thing that writes a count.
+private int Seen(Tally tally, int id)
+Seen(tally, id) -> Count(ValidateAs<int>(:maps.get(id, tally, 0)))
+
+private int Count(result<int, ValidationError> r)
+Count((:error, _)) -> 0
+Count(n)           -> n
+
+// Every `(id, count)` in the tally. Checked for the same reason, with the same
+// unreachable arm.
+private list<(int, int)> Entries(Tally tally)
+Entries(tally) -> Pairs(ValidateAs<list<(int, int)>>(:maps.to_list(tally)))
+
+private list<(int, int)> Pairs(result<list<(int, int)>, ValidationError> r)
+Pairs((:error, _)) -> []
+Pairs(pairs)       -> pairs
+
+private int ProductOfFirstThree(list<(int, int)> ranked)
+ProductOfFirstThree([(_, a), (_, b), (_, c), .._]) -> a * b * c
+ProductOfFirstThree(_) -> raise :fewer_than_three_ids

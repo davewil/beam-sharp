@@ -1,0 +1,119 @@
+// A saved Advent of Code puzzle page, as plain text.
+//
+//   bsc --src-root aoc/tools aoc/tools/PuzzleText Convert '"PAGE.html"' '"OUT.md"'
+//
+// It keeps what a solver reads: each <article>, which is one part of the
+// puzzle, and any "Your puzzle answer was ..." paragraph the site adds once it
+// has accepted an answer. Everything else on the page is dropped.
+//
+// HOW IT READS THE PAGE. The page is cut at every `<`, so each piece after the
+// first is one tag and the text that follows it, `tag>text`. A piece is then
+// one step of a five-state walk, and which step is decided by clause heads on
+// the tag's own spelling.
+//
+// WHAT CROSSES INTO OTP, AND WHY IT IS WORTH READING. This is a text program,
+// and B# has no text operations of its own yet: cutting a string, replacing
+// inside one, and reading or writing a file all go through `using`. Each
+// crossing below is a row B# would need to do this job itself.
+
+module PuzzleText
+
+using :file {
+    (:ok, binary) read_file(binary path)
+    :ok write_file(binary path, list<binary> pieces)
+}
+
+using :binary {
+    list<term> split(binary subject, binary pattern)
+    list<term> split(binary subject, binary pattern, list<atom> opts)
+    binary replace(binary subject, binary pattern, binary replacement, list<atom> opts)
+}
+
+// Where the walk is.
+//   :skip     outside every part
+//   :part     inside an <article>
+//   :pre      inside a <pre> within a part, where text is kept exactly
+//   :code     inside inline <code> within a part, where emphasis is not marked
+//   :answer   inside an accepted-answer paragraph, which sits outside the parts
+type Mode = :skip | :part | :pre | :code | :answer
+
+public atom Convert(binary from, binary to)
+Convert(from, to) -> Write(to, :file.read_file(from))
+
+private atom Write(binary to, (:ok, binary) page)
+Write(to, (:ok, html)) -> :file.write_file(to, List.Reverse(Walk(Pieces(html, "<"), :skip, [])))
+
+// A page cut at one pattern. `:binary.split` on a binary returns binaries and
+// nothing else, so the error arm cannot be reached; the type says it can.
+private list<binary> Pieces(binary b, binary at)
+Pieces(b, at) -> Checked(ValidateAs<list<binary>>(:binary.split(b, at, [:global])))
+
+private list<binary> Checked(result<list<binary>, ValidationError> r)
+Checked((:error, _)) -> []
+Checked(pieces)      -> pieces
+
+// `tag>text` as its two halves.
+private (binary, binary) Halves(binary piece)
+Halves(piece) -> Pair(ValidateAs<list<binary>>(:binary.split(piece, ">")))
+
+private (binary, binary) Pair(result<list<binary>, ValidationError> r)
+Pair([tag, text]) -> (tag, text)
+Pair([tag])       -> (tag, "")
+Pair(_)           -> ("", "")
+
+// The walk. `out` is built newest-first and reversed once at the end.
+private list<binary> Walk(list<binary> pieces, Mode mode, list<binary> out)
+Walk([], mode, out)          -> out
+Walk([p, ..rest], mode, out) ->
+    var (tag, text) = Halves(p)
+    var (next, more) = Step(mode, tag, Plain(text), out)
+    Walk(rest, next, more)
+
+private (Mode, list<binary>) Step(Mode mode, binary tag, binary text, list<binary> out)
+
+// Outside the parts, only two things matter: a part opening, and a paragraph
+// that opens with the accepted-answer sentence.
+Step(:skip, <<"article", _>>, text, out) -> (:part, out)
+Step(:skip, "p", <<"Your puzzle answer was", tail>>, out)
+    -> (:answer, [tail, "Your puzzle answer was", ..out])
+Step(:skip, _, _, out) -> (:skip, out)
+
+Step(:answer, "/p", _, out)       -> (:skip, ["\n\n", ..out])
+Step(:answer, "code", text, out)  -> (:answer, [text, "`", ..out])
+Step(:answer, "/code", text, out) -> (:answer, [text, "`", ..out])
+Step(:answer, _, text, out)       -> (:answer, [text, ..out])
+
+// Inside <pre> the text is the puzzle's own layout, so nothing is added to it.
+Step(:pre, "/pre", _, out) -> (:part, ["```\n\n", ..out])
+Step(:pre, _, text, out)   -> (:pre, [text, ..out])
+
+// Emphasis inside inline code is the page highlighting a value. Marking it
+// would put asterisks inside the backticks, where they are literal.
+Step(:code, "/code", text, out) -> (:part, [text, "`", ..out])
+Step(:code, _, text, out)       -> (:code, [text, ..out])
+
+Step(:part, "/article", _, out)        -> (:skip, out)
+Step(:part, <<"h2", _>>, text, out)    -> (:part, [text, "## ", ..out])
+Step(:part, "/h2", _, out)             -> (:part, ["\n\n", ..out])
+Step(:part, "/p", _, out)              -> (:part, ["\n\n", ..out])
+Step(:part, "li", text, out)           -> (:part, [text, "- ", ..out])
+Step(:part, "/li", _, out)             -> (:part, ["\n", ..out])
+Step(:part, "ul", _, out)              -> (:part, out)
+Step(:part, "/ul", _, out)             -> (:part, ["\n", ..out])
+Step(:part, "pre", text, out)          -> (:pre, [text, "```\n", ..out])
+Step(:part, "code", text, out)         -> (:code, [text, "`", ..out])
+Step(:part, "em", text, out)           -> (:part, [text, "**", ..out])
+Step(:part, <<"em ", _>>, text, out)   -> (:part, [text, "**", ..out])
+Step(:part, "/em", text, out)          -> (:part, [text, "**", ..out])
+Step(:part, _, text, out)              -> (:part, [text, ..out])
+
+// The five entities a puzzle page uses. `&amp;` goes last, so that `&amp;lt;`
+// comes out as the four characters it stands for and not as `<`.
+private binary Plain(binary text)
+Plain(text) ->
+    text
+    |> :binary.replace("&lt;", "<", [:global])
+    |> :binary.replace("&gt;", ">", [:global])
+    |> :binary.replace("&quot;", "\"", [:global])
+    |> :binary.replace("&#39;", "'", [:global])
+    |> :binary.replace("&amp;", "&", [:global])

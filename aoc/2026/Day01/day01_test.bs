@@ -1,0 +1,9 @@
+// The puzzle's own worked example, and the answer the puzzle text gives for it.
+// The example input is not in this repository: it is puzzle text. Copy it from
+// puzzle.md into example.txt beside this file.
+
+public Check.Verdict TestPartOne(binary example)
+TestPartOne(example) -> Check.Equal(PartOne(example), 186276)
+
+public Check.Verdict TestPartTwo(binary example)
+TestPartTwo(example) -> Check.Equal(PartTwo(example), 193050)

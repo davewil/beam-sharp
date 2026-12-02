@@ -1,0 +1,14 @@
+// What a test answers, for every day of 2026.
+//
+// B# has no test construct and nothing that collects tests: ticket 24 decided
+// that a test is ordinary B#. So a test here is a public function that returns
+// a `Verdict`, and `aoc/bin/day.sh` is what runs each one and reads the answer.
+
+module Check
+
+type Verdict = :pass | (:fail, int, int)
+
+// `:pass`, or what came back and what was wanted, in that order.
+public Verdict Equal(int got, int want)
+Equal(got, == got) -> :pass
+Equal(got, want)   -> (:fail, got, want)

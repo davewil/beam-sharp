@@ -1,0 +1,19 @@
+// What Day01's files share. An index holds declarations and never a function.
+
+module Day01
+
+using Input
+using Check
+
+// How often each ID has been seen. B# cannot read a `map<K, V>` itself yet, so
+// the tally is OTP's map, and a foreign return may promise no more than
+// `map<term, term>`. That is the type it has everywhere it travels: the keys
+// and counts are `int` only by what this module puts in.
+type Tally = map<term, term>
+
+using :maps {
+    Tally new()
+    Tally put(term key, term value, Tally tally)
+    term get(term key, Tally tally, term fallback)
+    list<term> to_list(Tally tally)
+}

@@ -49,3 +49,13 @@ manifest.run.json
 # tracked directory, so committing it would be the same content under a second
 # name — and an untracked one makes every `/frontier` run report a dirty tree.
 .agents/
+
+# Advent of Code asks that a posted repository carry neither the puzzle text
+# nor your inputs, and this repository is public. `aoc/bin/fetch.sh` writes the
+# first two of these for a day; the third is the worked example, copied out of
+# the puzzle text by hand. None is committed. The 2019 and 2025 inputs were
+# tracked before these lines were written, and an ignore rule does not untrack
+# them (David, 2026-12-02: leave them).
+aoc/[0-9]*/*/input.txt
+aoc/[0-9]*/*/puzzle.md
+aoc/[0-9]*/*/example*.txt
