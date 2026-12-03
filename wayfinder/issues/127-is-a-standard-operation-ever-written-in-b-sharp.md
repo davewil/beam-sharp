@@ -1,9 +1,9 @@
 # 127 — Is a standard operation ever written in B#?
 
 Type: grilling
-Status: open — [ENG-1136](https://linear.app/davewil/issue/ENG-1136). Raised 2026-12-03 by David,
+Status: resolved 2026-12-03 — [ENG-1136](https://linear.app/davewil/issue/ENG-1136). Raised 2026-12-03 by David,
 as `File.Read` ([ENG-1128](https://linear.app/davewil/issue/ENG-1128)) was about to be built; one
-round, two questions, waiting on him
+round, two questions
 Blocked by: —
 
 ## Why this is raised
@@ -126,3 +126,40 @@ argument is easier to hold than two, and OTP's reason already says what went wro
 - Under a yes to Q1, which other qualifiers move into B#. None is asked here.
 - Whether reading a file's lines is a standard operation. `Input.Lines` does it for the days.
 - What ticket 120 left unasked: `File.?Read`, and `File.Write`.
+
+**Answered 2026-12-03 (David): Q1 no, Q2 yes.** His words were *"Q1 no, Q2 yes"*. The lean put
+to him was no to the first and yes to the second, and each was in this file under its question
+when he answered.
+
+- **Q1.** The compiler does not ship `File` as a module written in B#. `File.Read` is the
+  `generated` row ticket 120 described: a function written into the module that calls it, and
+  no `File.beam`. Tickets 67, 96 and 120 stand as they were.
+- **Q2.** A file that cannot be read raises the pair of OTP's reason and the path:
+  `File.Read("/no/such.txt")` raises `(:enoent, "/no/such.txt")`, and `bsc` prints
+  `crashed: enoent "/no/such.txt"`.
+
+The question was asked of `File` and of no other qualifier. Nothing held is asked here.
+
+## Decisions entry
+
+<!-- This ticket's entry. Read whole, here; the map (ENG-165) carries one line. -->
+
+```decisions-entry
+- [Is a standard operation ever written in B#?](issues/127-is-a-standard-operation-ever-written-in-b-sharp.md)
+  — **the compiler does not ship `File` as a module written in B#, and a file that cannot be
+  read raises the pair of OTP's reason and the path: `File.Read("/no/such.txt")` raises
+  `(:enoent, "/no/such.txt")`, which `bsc` prints as `crashed: enoent "/no/such.txt"`.**
+  `File.Read` stays the `generated` row ticket [120](issues/120-reading-a-file.md) described, a
+  function written into the module that calls it, so tickets
+  [67](issues/67-stdlib-shape-as-a-principle.md) and
+  [96](issues/96-standard-environment-breadth.md) are not amended. The crash is the shape
+  ticket [123](issues/123-what-a-failed-conversion-raises.md) gave `Int.FromString`: what went
+  wrong, then the text that was handed in. Raised 2026-12-03 by David, who offered a standard
+  library written in B# as a way to build `File.Read`; resolved the same day in one round of
+  two questions. An author's own `module File` in B# over `file:read_file/1` compiled and ran
+  when it was measured, so what a yes would have cost was the carrying: `bsc` holds no B#
+  source and reads one source root. Asked of `File` only. Not asked: whether any other
+  qualifier is ever written in B#, whether reading a file's lines is a standard operation,
+  `File.?Read`, and `File.Write`. Not built —
+  [ENG-1128](https://linear.app/davewil/issue/ENG-1128).
+```

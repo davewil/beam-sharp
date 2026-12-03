@@ -109,6 +109,7 @@ decision.
   each module that read a file declared `file:read_file/1` for itself in a `using :file` block.
   Raised 2026-12-02 by Advent of Code 2026, where every program starts by reading a file;
   resolved 2026-12-03 by David in one round of one question, accepting the recommendation. Not
-  asked: what `File.?Read` returns, whether `File.Write` is a row, and the term the crash raises.
+  asked: what `File.?Read` returns, and whether `File.Write` is a row. The term the crash
+  raises is ticket [127](issues/127-is-a-standard-operation-ever-written-in-b-sharp.md)'s.
   Not built — [ENG-1128](https://linear.app/davewil/issue/ENG-1128).
 ```
