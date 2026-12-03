@@ -73,8 +73,11 @@ ships and no `using` line is written. The program is `examples/Fields/`, and
   has every `String` row return a `string`, so the row is a local function that joins them,
   written into the module that calls it as `List.Insert` is. Ticket 122's round stated this
   cost and did not ask it. See *Findings* for the join.
-- **Each row takes and returns `string`, never `binary`** (ENG-455). A `binary` argument is
-  refused at the call as an argument the row does not accept.
+- **Every argument is a `string` and never a `binary`, and so is what comes back** (ENG-455):
+  `Split` answers a `list<string>` and `Replace` one `string`. A `binary` is refused at the call,
+  in any position, as an argument the row does not accept. The tests hand each position a
+  `binary` in turn, because a `string` is accepted where a `binary` is declared (F74): a row
+  signed with `binary` passes every test that only hands it text.
 - **Looking for `e` does not find an `e` that carries a combining accent.** Neither OTP function
   is a byte search, so `String.Split` of `x`, `e`, U+0301, `y` at `"e"` is one piece and
   `String.Replace` of it from `"e"` to `"o"` is the text unchanged. Elixir's `String.split`
@@ -150,9 +153,12 @@ wanted, not the first alone.
   only (measured, including non-ASCII text), so `iolist_to_binary/1` joins every `string` to
   the same bytes. The two part only on bytes that are not UTF-8, which no `string` holds: the
   first answers OTP's error triple and the second the bytes. The one way seen to reach that is
-  the CLI, which takes a binary for a `string` parameter unchecked:
-  `bsc P Go '<<97,45,255,45,98>>'` over `String.Replace(s, "-", "+")` prints
-  `(:error, "a+", [<<"ÿ">>, "+", "b"])`. No test pins it and nothing promises it.
+  a call from outside B#, such as the CLI's, because a `string` parameter has no test at the
+  boundary: `bsc P Go '<<97,45,255,45,98>>'` over `String.Replace(s, "-", "+")` prints
+  `(:error, "a+", [<<"ÿ">>, "+", "b"])`. That is on record and is not this feature's: the
+  `binary` kind test is owed ([F24](F24-boundary-kind.md) §5), and it would not stop these
+  bytes, since [ticket 49](../../wayfinder/issues/49-what-the-valve-keys-on.md) measured that
+  `binary \ string` has no BEAM guard. No test pins it and nothing promises it.
 - **The residual of a wrong return is `[string, ..]`.** `String.Split` returned as `list<int>`
   is refused naming a list with at least one string in it, because the empty list is a
   `list<int>` as well.
@@ -178,7 +184,7 @@ wanted, not the first alone.
 | F76.6 | `String.Replace(s, "-", "+")` of `"a-b-c"`; of `"a--b"`; of `"abc"`; of `""`; `String.Replace(s, "-", "")` of `"a-b-c"` | `"a+b+c"`; `"a++b"`; `"abc"`; `""`; `"abc"` |
 | F76.7 | `String.Replace("naïve café", "é", "è") == "naïve cafè"`; the same against `"naïve café"` | `:true`; `:false` |
 | F76.8 | `String.Replace` of `x`, `e` with a combining accent, `y`, from `"e"` to `"o"`, compared with the text it was given | `:true` |
-| F76.9 | `String.Replace` returned as `string`; as `int`; its answer handed to `String.Split`; a `binary` as its replacement; `s \|> String.Replace("-", "+")` | compiles; refused; `["a", "b", "c"]`; refused as argument 3 the row does not accept; as the direct call |
+| F76.9 | `String.Replace` returned as `string`; as `int`; its answer handed to `String.Split`; a `binary` as its text, as its pattern, as its replacement; `s \|> String.Replace("-", "+")` | compiles; refused: *"returns a value its signature does not declare"*; `["a", "b", "c"]`; each refused once, as argument 1 the row does not accept, as argument 2, as argument 3; as the direct call |
 | F76.10 | one program calling both rows | its import chunk holds `string:split/3` and `string:replace/4` and no capitalised module; no `String.beam` is written |
 | F76.11 | `module String`; `module Shop.Text.String` with its own `Split` | refused: *"`String` is a reserved qualifier"*; compiles and runs |
 | F76.12 | `String.Split(s, ",")` under `using Shop.Text`; `Shop.Text.String.Split(s, ",")` in full | refused: *"`String` means two things here"*, printing `Shop.Text.String.Split(`; runs the user's function |

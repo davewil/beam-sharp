@@ -2132,8 +2132,8 @@ Entries(counts) -> Map.ToList(counts)
 ```
 
 `Term.Compare` returns `:lt | :eq | :gt` — the universal-order escape, and an ordinary union a
-`switch` must cover; no OTP function answers in those terms, so it is the one operation generated
-into the module that uses it. `List.Map`, `List.Filter` and `List.Fold` take a function value
+`switch` must cover; no OTP function answers in those terms, so it is generated into the module
+that uses it, as `List.Insert` and `String.Replace` are. `List.Map`, `List.Filter` and `List.Fold` take a function value
 (§9), and `List.Fold`'s callback takes the accumulator first, `(acc, x)`, though `lists:foldl`
 calls its fun the other way round. Standard-library breadth is in scope, one row per
 operation; the rows built today are `Sum`, `Length`, `Reverse`, `Sort`, `Map`, `Filter`, `Fold`,
@@ -2164,8 +2164,8 @@ OfMixed(line) -> line |> String.Replace(";", ",") |> String.Split(",")
 
 `String.Split` cuts at every separator, so `"a,,b"` is three pieces with an empty one in the
 middle. `String.Replace` replaces every occurrence of its pattern and answers one `string`, so
-`OfMixed` of `"a;b;c,d"` is four pieces. Each takes and returns `string`; a `binary` is refused,
-since nothing says its bytes are text. The names are Elixir's and the behaviour is that of OTP's
+`OfMixed` of `"a;b;c,d"` is four pieces. Every argument is a `string`, and so is the answer or
+each piece of it; a `binary` is refused in any position, since nothing says its bytes are text. The names are Elixir's and the behaviour is that of OTP's
 `string:split/3` and `string:replace/4`, which are not byte searches: looking for `e` does not
 find an `e` that carries a combining accent.
 

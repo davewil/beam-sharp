@@ -39,6 +39,7 @@ bad_rc(Out)   -> ?assert(string:find(Out, "rc:1") =/= nomatch).
 has(Out, S)   -> ?assert(string:find(Out, S) =/= nomatch).
 hasnt(Out, S) -> ?assertEqual(nomatch, string:find(Out, S)).
 value(Out)    -> string:trim(hd(string:split(Out, "\n"))).
+errors(Out)   -> length(string:split(Out, "error:", all)) - 1.
 
 caller(Body) -> {"P.bs", "module P\n" ++ Body}.
 
@@ -182,12 +183,20 @@ replace_is_a_string_test() ->
                            "Go(s) -> String.Split(String.Replace(s, \";\", \",\"), \",\")\n",
                            "Go '\"a;b,c\"'"))).
 
+%% All three are `string`. A `string` is accepted where a `binary` is
+%% declared, so a row signed with `binary` anywhere passes every test that
+%% hands it text: only a `binary` in that position tells the two apart.
 replace_refuses_a_binary_test() ->
-    Out = compile("public string Go(string s, binary b)\n"
-                  "Go(s, b) -> String.Replace(s, \"-\", b)\n"),
-    bad_rc(Out),
-    has(Out, "hands String.Replace an argument it does not accept"),
-    has(Out, "argument 3").
+    [begin
+         Out = compile("public string Go(string s, binary b)\n"
+                       "Go(s, b) -> String.Replace(" ++ Args ++ ")\n"),
+         bad_rc(Out),
+         has(Out, "hands String.Replace an argument it does not accept"),
+         has(Out, "argument " ++ N ++ " is not covered"),
+         ?assertEqual({N, 1}, {N, errors(Out)})
+     end || {N, Args} <- [{"1", "b, \"-\", \"+\""},
+                          {"2", "s, b, \"+\""},
+                          {"3", "s, \"-\", b"}]].
 
 replace_takes_its_text_from_a_pipe_test() ->
     ?assertEqual("\"a+b\"",

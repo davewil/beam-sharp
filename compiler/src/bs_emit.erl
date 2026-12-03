@@ -2158,20 +2158,14 @@ reserved_form({'List', 'Insert', 3}) ->
            "        end,\n"
            "    {Before, After} = lists:split(N, Xs),\n"
            "    Before ++ [X | After].\n",
-    {ok, Toks, _} = erl_scan:string(Text),
-    {ok, {function, _, _, 3, Clauses}} = erl_parse:parse_form(Toks),
-    [erl_parse:map_anno(fun(_) -> ?A end,
-                        {function, ?A, reserved_name('List', 'Insert', 3), 3, Clauses})];
+    erl_text_form({'List', 'Insert', 3}, Text);
 %% `string:replace/4` answers the pieces around each replacement, as a list.
 %% Every piece is a `string` the caller passed or a slice of one, so joining
 %% them is a `string` again. `all` is ticket 122's answer.
 reserved_form({'String', 'Replace', 3}) ->
     Text = "replace(S, Pattern, Replacement) ->\n"
            "    unicode:characters_to_binary(string:replace(S, Pattern, Replacement, all)).\n",
-    {ok, Toks, _} = erl_scan:string(Text),
-    {ok, {function, _, _, 3, Clauses}} = erl_parse:parse_form(Toks),
-    [erl_parse:map_anno(fun(_) -> ?A end,
-                        {function, ?A, reserved_name('String', 'Replace', 3), 3, Clauses})];
+    erl_text_form({'String', 'Replace', 3}, Text);
 reserved_form({'Term', 'Compare', 2}) ->
     A = {var, ?A, 'Bs@a'},
     B = {var, ?A, 'Bs@b'},
@@ -2179,6 +2173,14 @@ reserved_form({'Term', 'Compare', 2}) ->
       [{clause, ?A, [A, B], [[{op, ?A, '<', A, B}]], [{atom, ?A, lt}]},
        {clause, ?A, [A, B], [[{op, ?A, '>', A, B}]], [{atom, ?A, gt}]},
        {clause, ?A, [{var, ?A, '_'}, {var, ?A, '_'}], [], [{atom, ?A, eq}]}]}].
+
+%% A generated row written as one Erlang function. The text's own name is
+%% dropped for the row's `bs@` name, and its arity must be the row's.
+erl_text_form({Q, Fn, Arity}, Text) ->
+    {ok, Toks, _} = erl_scan:string(Text),
+    {ok, {function, _, _, Arity, Clauses}} = erl_parse:parse_form(Toks),
+    [erl_parse:map_anno(fun(_) -> ?A end,
+                        {function, ?A, reserved_name(Q, Fn, Arity), Arity, Clauses})].
 
 %% `ParseAtom` matches the atom's name without source quoting.
 atom_name_pattern(L, A) ->

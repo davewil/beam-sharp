@@ -491,4 +491,4 @@ probe "$W"
 probe_added "$W"
 out="$(judge "$W"; judge_added "$W")"
 if [ -n "$out" ]; then echo "$out"; exit 1; fi
-echo "  ok         List/Term/Map/Float/String are reserved qualifiers, lowered to OTP at the site and refused when shadowed; Map's rows lower to maps and String's to string"
+echo "  ok         List/Term/Map/Float/String are reserved qualifiers, lowered to OTP at the site or through a function written into the module, and refused when shadowed; Map's rows lower to maps and String's to string"
