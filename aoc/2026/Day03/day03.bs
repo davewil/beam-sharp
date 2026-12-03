@@ -4,12 +4,19 @@
 // holds a tree or does not.
 //   part one: how many squares, lined up with the grid, have a tree at each
 //             of their four corners
+//   part two: the same count when a square may be turned to any angle
 //
 // THE APPROACH (David, 2026-12-03): pairs in one row. Two trees in the same
 // row can be the top edge of one square only, the one as tall as the two are
 // far apart. So every two trees in a row are taken in turn, and the two
 // positions that far below them are looked up. A square is counted once, by
 // its top edge.
+//
+// Part two is that rule with one condition loosened (David, the same day):
+// any two trees are a side. The second tree is to the right of the first and
+// not above it, in any row, and the two positions looked up are a quarter
+// turn round from the pair. Every square has one side that points that way,
+// so a square is still counted once.
 
 // How many squares each map in the file holds. The real input is one map. The
 // worked examples are ten, with a blank line between one and the next, so the
@@ -19,6 +26,13 @@ Counts(path) -> Input.Groups(path) |> List.Map(Squares/1)
 
 public int PartOne(binary path)
 PartOne(path) -> List.Sum(Counts(path))
+
+// The same for part two, where a square may be turned.
+public list<int> CountsTurned(binary path)
+CountsTurned(path) -> Input.Groups(path) |> List.Map(SquaresTurned/1)
+
+public int PartTwo(binary path)
+PartTwo(path) -> List.Sum(CountsTurned(path))
 
 private int Squares(list<string> rows)
 Squares(rows) -> Closed(Trees(rows), Edges(rows))
@@ -35,10 +49,32 @@ Closed(trees, edges) -> edges |> List.Filter(e => Below(trees, e)) |> List.Lengt
 private bool Below(map<(int, int), bool> trees, (int, int, int) edge)
 Below(trees, (r, a, b)) -> Map.Has(trees, (r + b - a, a)) and Map.Has(trees, (r + b - a, b))
 
+private int SquaresTurned(list<string> rows)
+SquaresTurned(rows) -> ClosedTurned(Trees(rows), Sides(Spots(rows)))
+
+// Every two trees where the second is to the right of the first and not above
+// it, as `(row, column, down, across)`: where the first is, and the step from
+// it to the second.
+private list<(int, int, int, int)> Sides(list<(int, int)> spots)
+Sides(spots) -> [(r, c, r2 - r, c2 - c) for (r, c) in spots for (r2, c2) in spots when c2 > c when r2 >= r]
+
+private int ClosedTurned(map<(int, int), bool> trees, list<(int, int, int, int)> sides)
+ClosedTurned(trees, sides) -> sides |> List.Filter(s => Turned(trees, s)) |> List.Length()
+
+// A quarter turn of the step `(down, across)` is `(across, -down)`, and the
+// other two corners are that far from each end of the side. With `down` at 0
+// they are the two straight below, which is part one.
+private bool Turned(map<(int, int), bool> trees, (int, int, int, int) side)
+Turned(trees, (r, c, down, across)) -> Map.Has(trees, (r + across, c - down)) and Map.Has(trees, (r + down + across, c + across - down))
+
 // Where the trees are, as `(row, column)`, to look a position up in. Only the
 // keys are read: every value is `true`.
 private map<(int, int), bool> Trees(list<string> rows)
-Trees(rows) -> Map.FromList([((r, c), true) for (r, row) in Numbered(rows) for int c in Cols(row, 0)])
+Trees(rows) -> Map.FromList([((r, c), true) for (r, c) in Spots(rows)])
+
+// The same positions as a list, to take two from.
+private list<(int, int)> Spots(list<string> rows)
+Spots(rows) -> [(r, c) for (r, row) in Numbered(rows) for int c in Cols(row, 0)]
 
 // The columns of one row that hold a tree, counting from `at`.
 //

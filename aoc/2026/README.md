@@ -87,6 +87,10 @@ No puzzle has needed it.
 
 Day 1's part two added no row: it is the same ranking read from the other end, and cost one line.
 
+Day 3's part two added none either. It is part one's rule with one condition loosened: any two
+trees are a side, where part one took two in one row. The pairs come from one list of positions,
+and the comprehension that takes them has two `when`s in a row.
+
 **What the puzzles did not need to leave the language for**, since a tally of gaps says nothing
 about this.
 
