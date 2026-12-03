@@ -71,6 +71,15 @@ from_string_names_whichever_text_it_was_given_test() ->
     ?assertEqual("crashed: badarg \"twelve\"",
                  value(run(quantity(), "Quantity '\"twelve\"'"))).
 
+%% Text beyond ASCII is named too: a currency sign, and a digit
+%% `binary_to_integer/1` does not read. The CLI's output is UTF-8 bytes.
+from_string_names_text_beyond_ascii_test() ->
+    Euro = run(quantity(), "Quantity '\"€5\"'"),
+    ?assertEqual(binary_to_list(<<"crashed: badarg \"€5\""/utf8>>), value(Euro)),
+    bad_rc(Euro),
+    ?assertEqual(binary_to_list(<<"crashed: badarg \"٣\""/utf8>>),
+                 value(run(quantity(), "Quantity '\"٣\"'"))).
+
 %% F77.3 — the answer is an `int`, and the text is a `string`.
 from_string_is_an_int_test() ->
     ok_rc(compile(quantity())),

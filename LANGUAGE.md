@@ -2186,7 +2186,7 @@ Total(line) -> List.Sum([Int.FromString(f) for f in String.Split(line, ",")])
 text: `Quantity` of `"1x"` raises `(:badarg, "1x")`, which `bsc` prints as `crashed: badarg "1x"`,
 and `Total` of `"10,2o,30"` prints `crashed: badarg "2o"`, the field and not the line. Its text is
 a `string`; a `binary` is refused.
-<!-- Ticket 97 named the row and ticket 123 decided what the plain form raises. -->
+<!-- decided by ticket 97 (the row) and ticket 123 (what the plain form raises); built by F77 -->
 
 Looking for a value the collection cannot hold is refused, because the answer is known before the
 program runs:

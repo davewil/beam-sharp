@@ -1,7 +1,9 @@
 # F77 — `Int.FromString`, the plain form
 
-**Status**      **built 2026-12-03**, not closed — 16 tests in `int_rows_tests`, 14 red on
-                `03fddb6` and two controls green before and after.
+**Status**      **built 2026-12-03**, not closed — 17 tests in `int_rows_tests`. Of the first
+                16, 14 were red on `03fddb6` and two controls green before and after; the
+                seventeenth came from the cold review and was red until `bsc`'s crash line
+                could print text beyond Latin-1.
                 `check-reserved-qualifiers.sh` judges `Int` beside `String` and reads one
                 output more for it, what a failed conversion prints; seen red on `03fddb6`
                 over five of the six outputs, with four red cases over `Int` in its self-test
@@ -117,10 +119,17 @@ built as a mutant and printed exactly its stub's line, and each turned the same 
   its newline cut before it is converted. The tests pin `"42"`, `"-7"` and `"0"`, and four
   refusals; nothing pins the rest.
 - **The generated function writes the BIF with its module**, `erlang:binary_to_integer(S)`,
-  where ticket 123's delta wrote it bare. The two compile to the same call; the module is there
-  so that no function of the author's can be the one called. F77.10 is the shape the Advent of
-  Code programs will pass through: a module that still declares
+  where ticket 123's delta wrote it bare. The two compile to the same call and nothing an author
+  writes could change which function it is: a B# function's name starts with a capital. F77.10
+  is the shape the Advent of Code programs will pass through: a module that still declares
   `using :erlang { int binary_to_integer(binary b) }` and calls the row beside it.
+- **`bsc`'s crash line could not print text beyond Latin-1** (found by the cold review).
+  `Quantity` of `"€5"` raised the right pair and then the CLI itself died in `io:format`, exit
+  127, because `report_run/1` printed the detail with `~s`. That clause prints with `~ts` now,
+  and F77.2 holds a currency sign and a digit that is not ASCII. The fault was older than this
+  row and is wider than it: the line that prints a returned value, and five lines in
+  `bs_repl.erl`, still use `~s`, so `Same(s) -> s` of `"€5"` kills the CLI the same way
+  (measured). Those are not touched here.
 - **The comprehension is written `for f in`, not `for string f in`.** The second is refused,
   *"`string` cannot name a pattern"*: that is the pattern rule's and no part of this row.
 
@@ -137,7 +146,7 @@ built as a mutant and printed exactly its stub's line, and each turned the same 
 | Id | Given | Then |
 |---|---|---|
 | F77.1 | `Int.FromString(f)` of `"42"`; of `"-7"`; of `"0"` | `42`; `-7`; `0` |
-| F77.2 | `bsc P Quantity '"1x"'`; the same of `""`, `"1.5"` and `"twelve"` | prints `crashed: badarg "1x"` and exits 1; `crashed: badarg ""`, `crashed: badarg "1.5"`, `crashed: badarg "twelve"` |
+| F77.2 | `bsc P Quantity '"1x"'`; the same of `""`, `"1.5"` and `"twelve"` | prints `crashed: badarg "1x"` and exits 1; `crashed: badarg ""`, `crashed: badarg "1.5"`, `crashed: badarg "twelve"`; of `"€5"` and of `"٣"`, `crashed: badarg "€5"` and `crashed: badarg "٣"` |
 | F77.3 | `Int.FromString(f) + 1` of `"42"`; the call returned as `string`; a `binary` as its text; an `int` | `43`; refused: *"returns a value its signature does not declare"*; refused as argument 1 the row does not accept; refused the same way |
 | F77.4 | `f \|> Int.FromString()` | as the direct call |
 | F77.5 | `List.Sum([Int.FromString(f) for f in String.Split(line, ",")])` of `"10,20,30"`; of `"10,2o,30"` | `60`; `crashed: badarg "2o"`, exit 1 |

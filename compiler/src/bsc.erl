@@ -634,8 +634,9 @@ beam_for(Path, Beams) ->
 report_run({ok, Value}) ->
     io:format("~s~n", [bs_run:format_value(Value)]),
     exit_with(0);
+%% `~ts`: the detail may be text beyond Latin-1, which `~s` cannot print.
 report_run({crashed, error, {Tag, Detail}, _}) when is_atom(Tag) ->
-    io:format(standard_error, "crashed: ~p ~s~n", [Tag, bs_run:format_value(Detail)]),
+    io:format(standard_error, "crashed: ~p ~ts~n", [Tag, bs_run:format_value(Detail)]),
     exit_with(1);
 report_run({crashed, Class, Reason, _}) ->
     io:format(standard_error, "crashed: ~p:~p~n", [Class, Reason]),

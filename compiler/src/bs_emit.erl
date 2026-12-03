@@ -2167,9 +2167,7 @@ reserved_form(Key = {'String', 'Replace', 3}) ->
            "    unicode:characters_to_binary(string:replace(S, Pattern, Replacement, all)).\n",
     erl_text_form(Key, Text);
 %% OTP's `badarg` names nothing. Ticket 123: the row raises the tagged pair
-%% that carries the text, which `bsc` prints as `crashed: badarg "1x"`. The
-%% BIF is written with its module so that no function of the author's can be
-%% the one called.
+%% that carries the text, which `bsc` prints as `crashed: badarg "1x"`.
 reserved_form(Key = {'Int', 'FromString', 1}) ->
     Text = "from_string(S) ->\n"
            "    try erlang:binary_to_integer(S)\n"
