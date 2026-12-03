@@ -66,7 +66,7 @@ built in is Linear's, and is not kept here.
 | read a file | Day 1, Day 2 and Day 3, through `Input` | `using :file` | decided 2026-12-03, unbuilt — `File.Read`, [ticket 120](../../wayfinder/issues/120-reading-a-file.md), [ENG-1128](https://linear.app/davewil/issue/ENG-1128) |
 | say what a test expected, and crash when it got something else | Day 1, Day 2, Day 3, through `Check` | `Check.Equal` and `Check.Each`, which `raise` what was wanted and what was got: `(:expected, want, :got, got)`, or `(:expected_count, m, :got, n)` for two lists of different lengths | [Ticket 24](../../wayfinder/issues/24-testing-story.md) §7's example calls `Assert` and `Fail`. Neither exists: a call to either is refused as one to a function nothing declares, and no ticket says what they are (grepped 2026-12-03). [ENG-1130](https://linear.app/davewil/issue/ENG-1130) |
 | hand a day's tests to a runner | Day 1, Day 2, Day 3 | `aoc/bin/day.sh`: `bsc -o`, then `erl -eval` calling `eunit:test/1` | not a gap in the language. Ticket 24 says any BEAM runner runs a B# test, and EUnit does: [ticket 121](../../wayfinder/issues/121-who-finds-a-modules-tests.md), withdrawn, has the transcripts. `bsc` has no command for the step between. [ENG-1131](https://linear.app/davewil/issue/ENG-1131) |
-| number the items of a list | Day 3 | two helpers. `Numbered` zips the rows with `List.Seq(0, List.Length(rows) - 1)`, and `Cols` carries a count through its clause heads as it walks a row's bytes | asked, and not answered: [ticket 126](../../wayfinder/issues/126-numbering-a-lists-items.md), raised 2026-12-03. No ticket named one before it. Grepped the same three that day for `WithIndex`, `with_index`, `Indexed` and `Enumerate`, and [ticket 96](../../wayfinder/issues/96-standard-environment-breadth.md)'s roster and [ticket 118](../../wayfinder/issues/118-the-list-and-map-rows-that-need-a-decision.md) have no row for it. `List.Indexed` and `List.WithIndex`, two guesses at a name, are each refused with *`List` has no operation of that name*. [ENG-1133](https://linear.app/davewil/issue/ENG-1133) |
+| number the items of a list | Day 3 | two helpers. `Numbered` zips the rows with `List.Seq(0, List.Length(rows) - 1)`, and `Cols` carries a count through its clause heads as it walks a row's bytes | decided, and not built: [ticket 126](../../wayfinder/issues/126-numbering-a-lists-items.md) says it is `Enum.WithIndex`, the item first and its place second, counting from 0. No ticket named one before it. Grepped the same three that day for `WithIndex`, `with_index`, `Indexed` and `Enumerate`, and [ticket 96](../../wayfinder/issues/96-standard-environment-breadth.md)'s roster and [ticket 118](../../wayfinder/issues/118-the-list-and-map-rows-that-need-a-decision.md) have no row for it. `List.Indexed` and `List.WithIndex`, two guesses at a name, are each refused with *`List` has no operation of that name*. [ENG-1133](https://linear.app/davewil/issue/ENG-1133) |
 
 **Gaps the puzzles have closed.** A row moves here when the workaround has left the solution.
 
@@ -120,9 +120,9 @@ about this.
   positions are the keys of a `map<(int, int), bool>`, every value is `true`, and the map is
   only asked `Map.Has`. The same positions as a list, asked with `List.Contains`, give both
   answers, and part two then takes 2.3 seconds where the map takes 0.2 (measured 2026-12-03 on
-  the real input, compile included). A set would say what the map is for. Whether B# has one is
-  asked, and not answered, by [ticket 125](../../wayfinder/issues/125-is-there-a-set.md), raised
-  2026-12-03. It is logged and not built: [ENG-1132](https://linear.app/davewil/issue/ENG-1132).
+  the real input, compile included). A set would say what the map is for. [Ticket 125](../../wayfinder/issues/125-is-there-a-set.md)
+  decided on 2026-12-03 that B# has one, and left undecided what it is at run time and what its
+  operations are called. It is not built: [ENG-1132](https://linear.app/davewil/issue/ENG-1132).
 
 ## Before any puzzle: what the tooling needed
 

@@ -1,7 +1,7 @@
 # 126 — Is numbering a list's items written `Enum.WithIndex`?
 
 Type: grilling
-Status: open — [ENG-1135](https://linear.app/davewil/issue/ENG-1135). Raised 2026-12-03 by David,
+Status: resolved 2026-12-03 — [ENG-1135](https://linear.app/davewil/issue/ENG-1135). Raised 2026-12-03 by David,
 after AoC 2026 Day 3 numbered its rows with a helper
 ([ENG-1133](https://linear.app/davewil/issue/ENG-1133)); one round, two questions
 Blocked by: —
@@ -108,3 +108,36 @@ another.
   124 held about `Enum.SortBy` over a map. The row this ticket decides is the `list` one.
 - A second argument saying where the count starts. Elixir's `Enum.with_index(xs, 1)` and OTP's
   `lists:enumerate/2` each take one. No program here needs it.
+
+**Answered 2026-12-03 (David): Q1 yes, Q2 yes.** The lean put to him was yes to each, and it
+was in this file under each question when he answered. His words were *"Yes to all three"*,
+given once to these two and to the one in [125](125-is-there-a-set.md).
+
+- **Q1.** Numbering a list's items is `Enum.WithIndex`. `List.WithIndex` is refused as an
+  operation `List` does not have.
+- **Q2.** It gives the item first and its place second, counting from 0:
+  `Enum.WithIndex(["a", "b"])` is `[("a", 0), ("b", 1)]`. The row is `generated`.
+
+The two held questions are not asked here. The row this decides is the `list` one.
+
+## Decisions entry
+
+<!-- This ticket's entry. Read whole, here; the map (ENG-165) carries one line. -->
+
+```decisions-entry
+- [Is numbering a list's items written `Enum.WithIndex`?](issues/126-numbering-a-lists-items.md)
+  — **numbering a list's items is `Enum.WithIndex`, and it gives the item first and its place
+  second, counting from 0: `Enum.WithIndex(["a", "b"])` is `[("a", 0), ("b", 1)]`, and
+  `List.WithIndex` is refused as an operation `List` does not have.** Elixir's name and
+  behaviour, as ticket [124](issues/124-where-sort-by-lives.md) chose for `SortBy` and ticket
+  [118](issues/118-the-list-and-map-rows-that-need-a-decision.md) for `Zip`, `Flatten`, `Insert`
+  and `Update`. No OTP function answers in that order (`lists:enumerate/1` gives the place
+  first, counting from 1), so the row is `generated`, a local function written into the module
+  that calls it, as `List.Insert` is; its signature is
+  `list<(T, int)> WithIndex<T>(list<T> xs)`. Raised 2026-12-03 by David after AoC 2026 Day 3
+  numbered its rows with a helper; resolved the same day in one round of two questions. The
+  row decided is the `list` one. Not asked: what `Enum.WithIndex` does over a map, and a second
+  argument saying where the count starts. Not built —
+  [ENG-1133](https://linear.app/davewil/issue/ENG-1133), which waits on `Enum` itself
+  ([ENG-453](https://linear.app/davewil/issue/ENG-453)).
+```

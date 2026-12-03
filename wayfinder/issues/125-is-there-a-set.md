@@ -1,7 +1,7 @@
 # 125 — Is there a `set<T>`?
 
 Type: grilling
-Status: open — [ENG-1134](https://linear.app/davewil/issue/ENG-1134). Raised 2026-12-03 by David,
+Status: resolved 2026-12-03 — [ENG-1134](https://linear.app/davewil/issue/ENG-1134). Raised 2026-12-03 by David,
 after AoC 2026 Day 3 kept its positions in a map of `true`
 ([ENG-1132](https://linear.app/davewil/issue/ENG-1132)); one round, one question
 Blocked by: —
@@ -163,3 +163,38 @@ been here"* often enough for the map of `true` to be written again.
   JSON.
 - Equality, and a set as a map's key. On OTP 28 two sets built in different orders are equal:
   `sets:from_list([1,2,3]) == sets:from_list([3,2,1])` is `true` (measured).
+
+**Answered 2026-12-03 (David): Q1 yes.** The lean put to him was yes, and it was in this file
+under the question when he answered. His words were *"Yes to all three"*, given once to this
+question and to the two in [126](126-numbering-a-lists-items.md).
+
+- **Q1.** B# has a `set<T>`, built from a list and asked whether a value is in it.
+
+The answer does not choose what was held, and none of it is asked here. `Set.FromList` and
+`Set.Has` are the names the program used, and not names this ticket decided. What `set<T>`
+resolves to is not decided either, so the delta above is still incomplete: a build needs that
+answered first, by a ticket. Nothing is built, and
+[ENG-1132](https://linear.app/davewil/issue/ENG-1132) waits for a program that needs it.
+
+## Decisions entry
+
+<!-- This ticket's entry. Read whole, here; the map (ENG-165) carries one line. -->
+
+```decisions-entry
+- [Is there a `set<T>`?](issues/125-is-there-a-set.md)
+  — **B# has a `set<T>`, built from a list and asked whether a value is in it.** Raised
+  2026-12-03 by David after AoC 2026 Day 3 kept its positions in a `map<(int, int), bool>` of
+  `true`; resolved the same day in one round of one question. An author has three ways today,
+  and none gives a set that carries its element type, holds nothing else and is fast to ask: a
+  list with `List.Contains` is slow, their own `Set` module over `map<T, bool>` lets a `false`
+  in, and OTP's `sets` through `using` loses the element type at the boundary. Not decided,
+  because each exists only under this yes and none was asked: what `set<T>` resolves to (OTP
+  28's set is a map from each element to `[]`, a type the algebra already writes), the two
+  operations' names and the rest of the roster, a literal, whether a comprehension and `Enum`
+  range over one, how one prints, how one crosses a boundary, and equality. Whatever qualifier
+  holds its operations becomes reserved (ticket
+  [96](issues/96-standard-environment-breadth.md) Q6); the program wrote `Set`, and an author's
+  module of that name would stop compiling. Not built —
+  [ENG-1132](https://linear.app/davewil/issue/ENG-1132), which needs the first of those
+  answered by a ticket before any build.
+```
