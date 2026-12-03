@@ -125,11 +125,14 @@ built as a mutant and printed exactly its stub's line, and each turned the same 
   `using :erlang { int binary_to_integer(binary b) }` and calls the row beside it.
 - **`bsc`'s crash line could not print text beyond Latin-1** (found by the cold review).
   `Quantity` of `"€5"` raised the right pair and then the CLI itself died in `io:format`, exit
-  127, because `report_run/1` printed the detail with `~s`. That clause prints with `~ts` now,
-  and F77.2 holds a currency sign and a digit that is not ASCII. The fault was older than this
-  row and is wider than it: the line that prints a returned value, and five lines in
-  `bs_repl.erl`, still use `~s`, so `Same(s) -> s` of `"€5"` kills the CLI the same way
-  (measured). Those are not touched here.
+  127, because `report_run/1` printed the detail with `~s`. That clause prints with `~ts` now.
+  What it prints follows the terminal: `crashed: badarg "€5"` where the locale is UTF-8, and
+  `crashed: badarg "\x{20AC}5"`, Erlang's escape, under `C` or no locale at all. F77.2 pins
+  both by setting the locale itself. The fault was older than this row and is wider than it:
+  the line that prints a returned value, and four lines in `bs_repl.erl`, still use `~s`, so
+  `Same(s) -> s` of `"€5"` kills the CLI the same way (measured). Those are not touched here:
+  the returned value is [ENG-610](https://linear.app/davewil/issue/ENG-610), open since before
+  this row.
 - **The comprehension is written `for f in`, not `for string f in`.** The second is refused,
   *"`string` cannot name a pattern"*: that is the pattern rule's and no part of this row.
 
@@ -146,7 +149,7 @@ built as a mutant and printed exactly its stub's line, and each turned the same 
 | Id | Given | Then |
 |---|---|---|
 | F77.1 | `Int.FromString(f)` of `"42"`; of `"-7"`; of `"0"` | `42`; `-7`; `0` |
-| F77.2 | `bsc P Quantity '"1x"'`; the same of `""`, `"1.5"` and `"twelve"` | prints `crashed: badarg "1x"` and exits 1; `crashed: badarg ""`, `crashed: badarg "1.5"`, `crashed: badarg "twelve"`; of `"€5"` and of `"٣"`, `crashed: badarg "€5"` and `crashed: badarg "٣"` |
+| F77.2 | `bsc P Quantity '"1x"'`; the same of `""`, `"1.5"` and `"twelve"` | prints `crashed: badarg "1x"` and exits 1; `crashed: badarg ""`, `crashed: badarg "1.5"`, `crashed: badarg "twelve"`; of `"€5"` and of `"٣"` under a UTF-8 locale, `crashed: badarg "€5"` and `crashed: badarg "٣"`; of `"€5"` under `LC_ALL=C`, `crashed: badarg "\x{20AC}5"` |
 | F77.3 | `Int.FromString(f) + 1` of `"42"`; the call returned as `string`; a `binary` as its text; an `int` | `43`; refused: *"returns a value its signature does not declare"*; refused as argument 1 the row does not accept; refused the same way |
 | F77.4 | `f \|> Int.FromString()` | as the direct call |
 | F77.5 | `List.Sum([Int.FromString(f) for f in String.Split(line, ",")])` of `"10,20,30"`; of `"10,2o,30"` | `60`; `crashed: badarg "2o"`, exit 1 |

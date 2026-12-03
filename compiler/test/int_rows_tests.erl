@@ -71,14 +71,32 @@ from_string_names_whichever_text_it_was_given_test() ->
     ?assertEqual("crashed: badarg \"twelve\"",
                  value(run(quantity(), "Quantity '\"twelve\"'"))).
 
-%% Text beyond ASCII is named too: a currency sign, and a digit
-%% `binary_to_integer/1` does not read. The CLI's output is UTF-8 bytes.
+%% F77.2 — text beyond ASCII is named too, in whichever spelling the
+%% terminal's encoding has: itself under UTF-8, Erlang's escape otherwise.
+%% The locale is set here and the argument is written as octal bytes for the
+%% shell's `printf`, so the test reads the same from any shell.
 from_string_names_text_beyond_ascii_test() ->
-    Euro = run(quantity(), "Quantity '\"€5\"'"),
-    ?assertEqual(binary_to_list(<<"crashed: badarg \"€5\""/utf8>>), value(Euro)),
-    bad_rc(Euro),
-    ?assertEqual(binary_to_list(<<"crashed: badarg \"٣\""/utf8>>),
-                 value(run(quantity(), "Quantity '\"٣\"'"))).
+    Euro = "\\342\\202\\2545",
+    Utf8 = quantity_in("en_US.UTF-8", Euro),
+    ?assertEqual(<<"crashed: badarg \"€5\""/utf8>>, first_line(Utf8)),
+    bad_rc(Utf8),
+    Plain = quantity_in("C", Euro),
+    ?assertEqual(<<"crashed: badarg \"\\x{20AC}5\"">>, first_line(Plain)),
+    bad_rc(Plain),
+    %% ARABIC-INDIC DIGIT THREE: a digit `binary_to_integer/1` does not read.
+    ?assertEqual(<<"crashed: badarg \"٣\""/utf8>>,
+                 first_line(quantity_in("en_US.UTF-8", "\\331\\243"))).
+
+%% The output's first line as the bytes the CLI wrote.
+first_line(Out) -> iolist_to_binary(value(Out)).
+
+quantity_in(Locale, Octal) ->
+    {Root, Main} = in_dir([caller(quantity())]),
+    {Rc, Out} = bs_test_support:run_command_result(
+                  "env LC_ALL=" ++ Locale ++ " " ++ bs_test_support:escript()
+                  ++ " --src-root " ++ Root ++ " " ++ Main
+                  ++ " Quantity \"$(printf '\"" ++ Octal ++ "\"')\""),
+    Out ++ "rc:" ++ integer_to_list(Rc) ++ "\n".
 
 %% F77.3 — the answer is an `int`, and the text is a `string`.
 from_string_is_an_int_test() ->
