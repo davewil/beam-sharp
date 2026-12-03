@@ -156,8 +156,10 @@ reserved, gets the accurate message: *`Map` has no operation of that name*.
 
 Advent of Code asks that a posted repository include neither the puzzle text nor your inputs, and
 this one is public. `puzzle.md`, `input.txt` and `example*.txt` under any `aoc/YEAR/DayNN/` are
-ignored. A solution's comments say what the code does and do not quote the puzzle. The session
-cookie `fetch.sh` uses is kept in `~/.config/adventofcode/`, outside the repository.
+ignored. A solution's comments say what the code does and do not quote the puzzle. A test carries
+the answers the puzzle gives for its worked example, and nothing else of the example (David,
+2026-12-03: keep them). The session cookie `fetch.sh` uses is kept in `~/.config/adventofcode/`,
+outside the repository.
 
 The 2019 and 2025 inputs under `aoc/` were committed before that rule was written, and an ignore
 rule does not untrack them. They stay (David, 2026-12-02).
