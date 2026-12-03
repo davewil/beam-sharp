@@ -19,12 +19,14 @@
 # that no spelling of "follow redirects" gets past.
 #
 # Four things get past them, and ENG-1127 says what each would take. They do
-# not read the environment curl is run in, so a proxy named there passes. They
-# look for the session as it is written, so one cut in two or encoded before
-# it went into an argument passes. They read curl's arguments only, so the
-# session in the arguments of some other program fetch.sh ran passes. And they
-# read what curl had been asked by the time they run, so a request fetch.sh
-# starts, does not wait for, and makes after the last of them has run passes.
+# not read the environment curl is run in. A proxy named there passes, and
+# the stand-in is itself a script run in that environment, so what fetch.sh
+# exports can change what gets recorded. They look for the session as it is
+# written, so one cut in two or encoded before it went into an argument
+# passes. They read curl's arguments only, so the session in the arguments of
+# some other program fetch.sh ran passes. And the tests of every call, at the
+# end, read the calls recorded when they begin, so a request fetch.sh starts,
+# does not wait for, and makes later than that passes.
 #
 # EVERY FIXTURE IS MADE UP. No puzzle text, input, worked example or answer is
 # in this file. The days are in a year with no puzzles, and the page
@@ -33,17 +35,18 @@
 # NOTHING LEAVES THE MACHINE. fetch.sh runs with a `curl` of this file's own
 # first on PATH. That one records how it was called and answers from files, so
 # fetch.sh makes no request. The session it is handed is a made-up value in a
-# made-up config directory, under a made-up HOME, and yours is never read. The
-# made-up HOME once had a cost: a version manager's `escript` could not find
-# its Erlang there and downloaded one on every run. The Erlang already here
-# now goes first on PATH, and a test at the end fails if anything was written
-# to that HOME.
+# config directory made for this run, and yours is never read. Its HOME is
+# made for this run as well, and that once had a cost. Started inside the
+# repository, where `.tool-versions` names an Erlang, mise's `escript` could
+# not find that Erlang under such a HOME and downloaded it, on every run. The
+# Erlang already here now goes first on PATH, and a test at the end fails if
+# anything was written to that HOME.
 #
-# One request could still leave it: from a process that a changed fetch.sh
-# left running after this file had ended. This file takes its `curl` away as
-# it ends, and the next `curl` on PATH is the real one. fetch.sh as written
-# starts nothing it does not wait for. Anyone trying a changed copy against
-# this file must see that theirs does not either.
+# All of that is said of fetch.sh as written. The stand-in answers a bare
+# `curl`, found through the PATH this file sets, and only while this file is
+# running: it takes the stand-in away as it ends. A changed copy of fetch.sh
+# that finds curl any other way, or that leaves a process running after this
+# file has ended, reaches the real one. fetch.sh as written does neither.
 #
 # This is not one of the repository's gates and bin/verify.sh does not run it:
 # it needs a built compiler and about fifteen seconds. Exits 1 if any test
@@ -61,10 +64,13 @@ if [ ! -x "$BSC" ]; then
 fi
 
 # The compiler is an escript. fetch.sh is given a made-up HOME further down,
-# and a version manager's `escript` (mise, asdf) looks for its installs under
-# HOME: finding none, it downloads Erlang. So the directory of the Erlang that
-# runs here is found now, while HOME is the real one, and goes first on PATH
-# for everything this file runs.
+# and mise's `escript` looks for its installs under HOME. Finding none, and
+# started inside the repository, where `.tool-versions` names the Erlang it
+# must be, it downloads that Erlang. mise is the one version manager this was
+# seen with. So the directory of the Erlang that runs here is found now,
+# while HOME is the real one, and goes first on PATH for everything this file
+# runs. `erl` is asked from the repository's root so that the answer is the
+# Erlang `.tool-versions` names, wherever this file was started from.
 if ! ERLANG_BIN="$(cd "$ROOT" && erl -noshell -eval 'io:format("~s/bin", [code:root_dir()]), halt().')" ||
    [ ! -x "$ERLANG_BIN/escript" ]; then
   echo "No Erlang to run the compiler with: \`erl\` did not say where it is installed." >&2
@@ -89,10 +95,10 @@ failures=0
 out=""
 status=0
 
-# The session fetch.sh is handed. Under its name, a failure prints what a
-# script printed or what curl was given, and this value is taken out of those
-# lines wherever it turned up. `LC_ALL=C` because that output need not be
-# text, and sed stops at a byte that is not, in a locale that minds.
+# The session fetch.sh is handed. Under the test's name, a failure prints what
+# a script printed or what curl was given, and this value is taken out of
+# those lines wherever it turned up. `LC_ALL=C` because that output need not
+# be text, and in a UTF-8 locale sed stops at a byte that is not.
 SESSION="madeUpSession0123456789"
 
 ok() { echo "  ok    $1"; }
@@ -391,6 +397,10 @@ same "the text is the two parts and the accepted answer, and nothing else" "$T/g
 # line of the record even when it holds a newline: written plainly, such an
 # argument would read as two, and the option after it as its value.
 #
+# The loop gives up at 99 and says so. Every scenario here together makes 9
+# calls, so reaching 99 means `mkdir` is failing for some other reason, and
+# without an end the loop would spin.
+#
 # It writes a canned body where --output says, and prints a canned status.
 # Which body and status is chosen by whether the URL asks for the input or the
 # page.
@@ -613,9 +623,9 @@ else
   ok "there are curl calls to read, and each has its arguments and its config"
 
   # A call made behind a fetch's back, one it did not wait for, can land after
-  # that fetch's requests were counted. If it has landed by now it is a record
-  # here. One that lands later still is seen by nothing: the header's fourth
-  # limit.
+  # that fetch's requests were counted. If it had landed when the records were
+  # put away, just above, it is a record here. One that lands later than that
+  # is seen by nothing: the header's fourth limit.
   if [ "${#records[@]}" = "$counted" ]; then
     ok "there are as many as the fetches above were counted to make"
   else
@@ -668,12 +678,16 @@ else
 fi
 
 # A program that keeps its own files under HOME finds none in a made-up one.
-# A version manager's `escript` is such a program, and its answer to finding
-# no Erlang there is to download one. Whatever was looked for, it left
-# something behind, so an empty directory says nothing went looking.
+# mise's `escript` is such a program: started inside the repository and
+# finding no Erlang there, it set about installing one, and left `.local` and
+# `Library` behind. So anything in the directory fails this test. It is a
+# test of the PATH lines above only for a run started inside the repository:
+# started outside, the suite was seen green with those lines taken out. And
+# an empty directory does not show that nothing looked there: a program that
+# looks, finds nothing and does nothing leaves nothing.
 echo "fetch.sh: the made-up HOME it was given"
 run ls -A "$T/home"
-none "is still empty: nothing went there for its own files and set about fetching them" "$out"
+none "is still empty" "$out"
 
 echo
 if [ "$failures" -gt 0 ]; then
