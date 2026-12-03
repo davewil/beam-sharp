@@ -313,9 +313,9 @@ same "the text is the two parts and the accepted answer, and nothing else" "$T/g
 
 SESSION="madeUpSession0123456789"
 
-# A curl that makes no request. It records its arguments and the config it is
-# given on stdin, writes a canned body where --output says, and prints a
-# canned status. Which body and status is chosen by whether the URL asks for
+# A curl that makes no request. It records its arguments, once as a line to a
+# call and once as a line to an argument, and the config it is given on stdin.
+# It writes a canned body where --output says, and prints a canned status. Which body and status is chosen by whether the URL asks for
 # the input or the page.
 cat > "$SHIM/curl" <<'EOF'
 #!/usr/bin/env bash
@@ -324,6 +324,7 @@ S="$(dirname "$0")"
 n=$(($(cat "$S/calls") + 1))
 echo "$n" > "$S/calls"
 printf '%s\n' "$*" >> "$S/argv"
+printf '%s\n' "$@" > "$S/args.$n"
 cat > "$S/stdin.$n"
 out=""
 while [ $# -gt 0 ]; do
@@ -340,7 +341,7 @@ chmod +x "$SHIM/curl"
 # site PAGE_STATUS INPUT_STATUS [PAGE_BODY] — what the site answers next, and
 # forget every call made so far.
 site() {
-  rm -f "$SHIM"/argv "$SHIM"/stdin.*
+  rm -f "$SHIM"/argv "$SHIM"/args.* "$SHIM"/stdin.*
   : > "$SHIM/argv"
   echo 0 > "$SHIM/calls"
   printf '%s' "$1" > "$SHIM/page.status"
@@ -389,14 +390,48 @@ if grep -qvE '^(-q|--disable) ' "$SHIM/argv"; then
 else
   ok "every curl call starts by turning ~/.curlrc off"
 fi
-# The ways to ask: `--location` and its longer forms, `-L` alone or among
-# other short options (`-s4L`), and any of those as a line of the config on
-# stdin, where the long form may drop its dashes.
-if grep -qE '(^| )(-[A-Za-z0-9]*L[A-Za-z0-9]*|--location[a-z-]*)( |$)' "$SHIM/argv" ||
-  grep -qE '^ *(-[A-Za-z0-9]*L|-*location)' "$SHIM"/stdin.*; then
-  bad "no call asks curl to follow redirects" "$(cat "$SHIM/argv" "$SHIM"/stdin.* | grep -v Cookie)"
+# curl can be told to follow a redirect in more ways than a list of them
+# holds: `-L` alone or anywhere in a run of short options (`-s4L`, `-s#L`),
+# `--location` and its longer forms, and any of those as a line of the config,
+# with or without its dashes, after a space or a tab. So the next two tests
+# say what curl may be given, and fail on anything else.
+#
+# known_call FILE — is this call made only of options known here? FILE holds
+# one call, an argument to a line. `--config` may only name stdin, since a
+# file could hold anything, and `--proto` may only allow https.
+known_call() {
+  local arg takes=""
+  while IFS= read -r arg; do
+    case "$takes" in
+      "") ;;
+      --config) [ "$arg" = "-" ] || return 1; takes=""; continue ;;
+      --proto)  [ "$arg" = "=https" ] || return 1; takes=""; continue ;;
+      *)        takes=""; continue ;;
+    esac
+    case "$arg" in
+      -q | --disable | --silent | --show-error) ;;
+      --max-time | --proto | --output | --write-out | --config) takes="$arg" ;;
+      *) return 1 ;;
+    esac
+  done < "$1"
+  [ -z "$takes" ]
+}
+unknown=""
+for call in "$SHIM"/args.*; do
+  if ! known_call "$call"; then unknown="$unknown$(tr '\n' ' ' < "$call")"$'\n'; fi
+done
+if [ -n "$unknown" ]; then
+  bad "every curl call is made only of options known here, and none of those follows a redirect" "$unknown"
 else
-  ok "no call asks curl to follow redirects"
+  ok "every curl call is made only of options known here, and none of those follows a redirect"
+fi
+# The config: three kinds of line, each starting in the first column.
+CONFIG='^(url = "https://adventofcode\.com/[^"]*"|user-agent = "[^"]*"|header = "Cookie: session=[^"]*")$'
+if grep -qvE "$CONFIG" "$SHIM"/stdin.*; then
+  bad "every line of curl's config is a URL on adventofcode.com, the user agent or the cookie" \
+    "$(grep -hvE "$CONFIG" "$SHIM"/stdin.*)"
+else
+  ok "every line of curl's config is a URL on adventofcode.com, the user agent or the cookie"
 fi
 
 echo "fetch.sh: a second fetch"
