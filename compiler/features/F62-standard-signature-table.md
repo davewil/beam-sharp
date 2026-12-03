@@ -23,7 +23,8 @@
                 `Map`, `Filter`, `Fold`, `FoldRight` and `Term.Compare` keep their clauses.
                 **F76 built the first two of `String`'s rows (2026-12-03)**, `Split` and
                 `Replace`. **F77 built the first conversion that can fail (2026-12-03)**, the
-                plain form of `Int.FromString`
+                plain form of `Int.FromString`. **F78 built `Enum`'s first row
+                (2026-12-03)**, `SortBy` over a list
 
 ## The program
 

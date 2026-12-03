@@ -382,6 +382,9 @@ built(Path, {Sev, Line, Fn, {sought_never_found, Op, Pos, Shape, Sought, Part, H
                                position => Pos, shape => Shape,
                                sought => bs_types:to_string(Sought),
                                part => Part, held => bs_types:to_string(Held)};
+built(Path, {Sev, Line, Fn, {enum_two_kinds, Op, Ty}}) ->
+    (at(Sev, Path, Line, Fn))#{tag => enum_two_kinds, operation => Op,
+                               type => bs_types:to_string(Ty)};
 built(Path, {Sev, Line, Fn, {duplicate_field, Key}}) ->
     (at(Sev, Path, Line, Fn))#{tag => duplicate_field, field => Key};
 %% Ticket 111: `members` is every member as text, map members first; `records`
@@ -1445,6 +1448,14 @@ message(#{tag := sought_never_found, file := P, line := L, column := C, function
           one  -> io_lib:format("argument ~p", [Pos]);
           each -> io_lib:format("an element of argument ~p", [Pos])
       end]};
+%% F78: `Enum` picks a list's operation or a map's from the argument's type.
+message(#{tag := enum_two_kinds, file := P, line := L, column := C, function := Fn,
+          operation := Op, type := Ty}) ->
+    {"~s:~p:~p: error: ~s hands ~s a collection that may be a list or a map~n"
+     "  argument 1 is ~s~n"
+     "  the operation over a list and the one over a map are chosen when~n"
+     "  the program is compiled, so the argument must be one of the two.~n",
+     [P, L, C, Fn, Op, Ty]};
 %% F57: a map literal would keep the last value; the brace expression refuses.
 message(#{tag := duplicate_field, file := P, line := L, column := C, function := Fn,
           field := Key}) ->

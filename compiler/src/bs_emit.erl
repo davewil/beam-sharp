@@ -2174,6 +2174,13 @@ reserved_form(Key = {'Int', 'FromString', 1}) ->
            "    catch error:badarg -> erlang:error({badarg, S})\n"
            "    end.\n",
     erl_text_form(Key, Text);
+%% `lists:sort/2` keeps equal elements in the order they came when its
+%% function answers true for them, so the keys are compared with `=<`: under
+%% `<` it would put the later of two equal keys first (ticket 124).
+reserved_form(Key = {'Enum', 'SortBy', 2}) ->
+    Text = "sort_by(Xs, Key) ->\n"
+           "    lists:sort(fun(A, B) -> Key(A) =< Key(B) end, Xs).\n",
+    erl_text_form(Key, Text);
 reserved_form({'Term', 'Compare', 2}) ->
     A = {var, ?A, 'Bs@a'},
     B = {var, ?A, 'Bs@b'},

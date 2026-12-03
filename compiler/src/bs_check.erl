@@ -1696,7 +1696,7 @@ implements_advice(P, Name) ->
 %%% Rationale: compiler/features/F32-reserved-qualifiers.md.
 
 %% `Map` is reserved even without operations.
-reserved_qualifiers() -> ['List', 'Map', 'Term', 'Float', 'String', 'Int'].
+reserved_qualifiers() -> ['List', 'Map', 'Term', 'Float', 'String', 'Int', 'Enum'].
 
 %% The standard environment's rows: `{Qualifier, Name, Arity}` and the OTP
 %% function that already does it, or `generated` where none answers in B#'s
@@ -1763,7 +1763,12 @@ declared_rows() ->
      %% Text that is no integer raises `(:badarg, text)` (ticket 123), so the
      %% row is generated around `binary_to_integer/1` to catch its bare `badarg`.
      {{'Int', 'FromString', 1}, generated,          [1],
-      "int FromString(string s)"}].
+      "int FromString(string s)"},
+     %% Stable (ticket 124): no OTP function sorts by a key, so the row is
+     %% generated around `lists:sort/2`. Only a list has a row; `two_kinds/2`
+     %% refuses an argument that may also be a map (ticket 96 Q5).
+     {{'Enum', 'SortBy', 2},    generated,          [1, 2],
+      "list<T> SortBy<T, K>(list<T> xs, fn(T) -> K key)"}].
 
 reserved_table() -> [K || {K, _} <- standard_table()].
 
@@ -3308,10 +3313,31 @@ reserved_call(L, Q, Fun, Args, S, C) ->
 reserved_op(L, Q, Fun, Args, S, C) ->
     case declared_sig({Q, Fun, length(Args)}) of
         {ok, Sig} ->
-            {Ret, D, ATys} = declared_op(L, qualified_name(Q, Fun), Sig, Args, S, C),
-            {Ret, D ++ sought_diags(L, Q, Fun, ATys, D, C)};
+            Shown = qualified_name(Q, Fun),
+            {Ret, Own, ArgD, ATys} = declared_op(L, Shown, Sig, Args, S, C),
+            case two_kinds(Q, ATys) of
+                %% The row's own complaints are about a list; this one replaces them.
+                true ->
+                    {reported(),
+                     ArgD ++ [{error, L, C#ctx.fname, {enum_two_kinds, Shown, hd(ATys)}}]};
+                false ->
+                    D = Own ++ ArgD,
+                    {Ret, D ++ sought_diags(L, Q, Fun, ATys, D, C)}
+            end;
         none -> written_op(L, Q, Fun, Args, S, C)
     end.
+
+%% `Enum` chooses its row from the first argument's type when the program is
+%% compiled (ticket 96 Q5), so a value that may be a list or a map, and
+%% nothing else, has no row to choose. A record is no map here, and `term` is
+%% more than the two.
+two_kinds('Enum', [Ty | _]) ->
+    Lists = bs_types:list(bs_types:term()),
+    Maps = bs_types:map_dom(bs_types:term(), bs_types:term()),
+    bs_types:is_subtype(Ty, bs_types:union(Lists, Maps))
+        andalso not bs_types:is_none(bs_types:intersect(Ty, Lists))
+        andalso not bs_types:is_none(bs_types:intersect(Ty, Maps));
+two_kinds(_Q, _ATys) -> false.
 
 %% Only two inhabited types with no overlap are refused. An empty collection
 %% says nothing, an argument already refused has its diagnostic, and a type
@@ -3354,7 +3380,7 @@ declared_op(L, Shown, {signature, _, _, R, Ps, _, TV}, Args, S, C) ->
                    [] -> undefined;
                    _  -> template(TV, Ps, R, Env)
                end,
-    checked_call_typed(L, Shown, Args, erased_sig(Ps, R, TV, Env), Template, S, C).
+    checked_call_parts(L, Shown, Args, erased_sig(Ps, R, TV, Env), Template, S, C).
 
 written_op(L, Q, Fun, Args, S, C) ->
     {ATys, D} = reserved_args(Q, Fun, Args, S, C),
@@ -4417,29 +4443,31 @@ call(L, Key, Shown, Args, S, C) ->
     end.
 
 %% A resolved callee's arguments against its signature, solving its template
-%% first when it has one. A declared standard row arrives here too, and keeps
-%% the argument types for its own checks.
+%% first when it has one.
 checked_call(L, Shown, Args, Sig, Template, S, C) ->
-    {Ret, D, _ATys} = checked_call_typed(L, Shown, Args, Sig, Template, S, C),
-    {Ret, D}.
+    {Ret, Own, ArgD, _ATys} = checked_call_parts(L, Shown, Args, Sig, Template, S, C),
+    {Ret, Own ++ ArgD}.
 
-checked_call_typed(L, Shown, Args, {Ps, Ret}, undefined, S, C) ->
+%% A declared standard row arrives here too. It keeps the argument types for
+%% its own checks, and the call's diagnostics apart from the ones typing the
+%% arguments raised, since a row may replace the first and must keep the second.
+checked_call_parts(L, Shown, Args, {Ps, Ret}, undefined, S, C) ->
     {ATys, D} = expected_all(Args, Ps, S, C),
-    {Ret, arg_diags(L, Shown, Args, ATys, Ps, 1, C) ++ D, ATys};
-checked_call_typed(L, Shown, Args, {Ps, _Ret}, Template = {poly, _, PsT, RetT, _}, S, C) ->
+    {Ret, arg_diags(L, Shown, Args, ATys, Ps, 1, C), D, ATys};
+checked_call_parts(L, Shown, Args, {Ps, _Ret}, Template = {poly, _, PsT, RetT, _}, S, C) ->
     {ATys, D} = poly_args(Template, Args, S, C),
     {Sub, Conflicts} = solution(Template, ATys),
     case Conflicts of
         [] ->
             Inst = [subst_tpl(PT, Sub) || PT <- PsT],
             {subst_tpl(RetT, Sub),
-             poly_arg_diags(L, Shown, Args, ATys, Ps, Inst, C) ++ D, ATys};
+             poly_arg_diags(L, Shown, Args, ATys, Ps, Inst, C), D, ATys};
         _ ->
             {reported(),
              arg_diags(L, Shown, Args, ATys, Ps, 1, C) ++
              [{error, L, C#ctx.fname,
                {instantiation_conflict, Shown, V, LI, Lo, UI, Up}}
-              || {V, {LI, Lo, UI, Up}} <- Conflicts] ++ D, ATys}
+              || {V, {LI, Lo, UI, Up}} <- Conflicts], D, ATys}
     end.
 
 %% Type arguments needing no expectation first, at the template's extent. Use

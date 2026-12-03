@@ -108,5 +108,5 @@ the collection is a map, and what `Enum.SortBy` over a map returns. The row this
   stays under `List`. Raised 2026-12-03 ahead of building the row; resolved the same day by
   David in one round of two questions. Not asked, because they exist only under this yes: what
   the key function receives when the collection is a map, and what `Enum.SortBy` over a map
-  returns. Not built — [ENG-453](https://linear.app/davewil/issue/ENG-453).
+  returns. Built — F78 ([ENG-453](https://linear.app/davewil/issue/ENG-453), in part), 2026-12-03.
 ```

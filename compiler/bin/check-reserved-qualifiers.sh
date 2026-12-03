@@ -261,6 +261,36 @@ Go(n) -> Int.FromString(n)
   ## The same program over text that is no integer: what it raises is ticket
   ## 123's answer, and none of the five outputs above can see it.
   "$BSC" --src-root "$1/Int/src" "$1/Int/src/U" Go '"1x"' > "$1/Int/crash.out" 2>&1 || true
+
+  ## Three even and three odd numbers, so the keys tie: a sort that is not
+  ## stable shows in the value.
+  probe_qualifier "$1" Enum \
+    'module U
+
+public list<int> Go(list<int> xs)
+Go(xs) -> Enum.SortBy(xs, x => x % 2)
+' '[5,3,2,6,1,4]' \
+    'module Shop.Text.Enum
+
+public int SortBy(int n)
+SortBy(n) -> n + 6
+' 'SortBy 1' \
+    'module S
+
+using Shop.Text
+
+public int Go(int n)
+Go(n) -> Enum.SortBy(n)
+'
+  ## An argument that may be a list or a map: `Enum` picks its row when the
+  ## program is compiled (ticket 96 Q5), and none of the five outputs asks.
+  mkdir -p "$1/Enum/src/T"
+  printf '%s' 'module T
+
+public list<int> Go(list<int> | map<string, int> xs)
+Go(xs) -> Enum.SortBy(xs, x => x)
+' > "$1/Enum/src/T/T.bs"
+  "$BSC" --src-root "$1/Enum/src" "$1/Enum/src/T" Go '[1]' > "$1/Enum/kinds.out" 2>&1 || true
 }
 
 ## The probe's text holds two `;` and one `,`, so each row's `all` shows in the
@@ -280,9 +310,22 @@ judge_int() {
     echo "Int crash: Int.FromString of \"1x\" gave '$crash', wanted 'crashed: badarg \"1x\"' — ticket 123 raises the tagged pair naming the text"
 }
 
+## `Enum.SortBy` is `lists:sort/2` over a comparison of the keys with `=<`,
+## which keeps equal keys in the order they came (ticket 124).
+judge_enum() {
+  local kinds
+  judge_qualifier "$1" Enum '[2, 6, 4, 5, 3, 1]' 7 lists:sort/2
+  kinds="$(cat "$1/Enum/kinds.out")"
+  case "$kinds" in
+    *"may be a list or a map"*) ;;
+    *) echo "Enum kinds: an argument typed list | map was not refused naming both (got '$kinds') — 96 Q5 chooses the row when the program is compiled" ;;
+  esac
+}
+
 judge_added() {
   judge_string "$1"
   judge_int "$1"
+  judge_enum "$1"
 }
 
 # ---------------------------------------------------------------------------
@@ -379,10 +422,10 @@ called_functions() {
 }
 
 # ---------------------------------------------------------------------------
-# --self-test — twenty-seven defects and three correct forms.
+# --self-test — thirty-one defects and four correct forms.
 #
 # A check that fires on everything passes the red half and is worthless, so the
-# green half is not optional. Three of the twenty-seven are CRY-WOLF stubs: they
+# green half is not optional. Three of the thirty-one are CRY-WOLF stubs: they
 # satisfy a red probe by being too aggressive, which is the failure mode a gate
 # written only from the refusals cannot see.
 # ---------------------------------------------------------------------------
@@ -406,7 +449,8 @@ if [ "${1:-}" = "--self-test" ]; then
   stub shipped_module "6" "List erlang lists" "$RESERVED" "1" "$COLLIDE" "6"  "$NOOP"
   ## The same shape under `Map`, which had no operation when this stub was written.
   stub shipped_map    "6" "Map erlang lists"  "$RESERVED" "1" "$COLLIDE" "6"  "$NOOP"
-  ## A qualifier ticket 96 adds later, which a list of today's names would miss.
+  ## A qualifier ticket 96 added after this stub was written (F78 built its
+  ## first row), which a list of the names of that day would have missed.
   stub shipped_enum   "6" "Enum erlang lists" "$RESERVED" "1" "$COLLIDE" "6"  "$NOOP"
   ## F32's lowering, which 96 Q1 replaced: the right value from a generated
   ## local walker, and no call into OTP.
@@ -557,8 +601,53 @@ if [ "${1:-}" = "--self-test" ]; then
     echo "  ok green on the correct form of Int"
   fi
 
+  ## judge_enum. As `Int`, `Enum` carries what is its own: master before F78,
+  ## a sort that is not stable, a sort that ignores the key, and an argument
+  ## of two kinds refused only as a list would refuse it.
+  E_VALUE='[2, 6, 4, 5, 3, 1]'
+  E_CALLS="erlang:get_module_info/1 erlang:get_module_info/2 lists:sort/2"
+  E_BARE="error: \`Enum\` is a reserved qualifier, so no module may be called it"
+  E_SHADOW="error: Go calls Enum.SortBy, and \`Enum\` means two things here
+  \`Enum\` is a reserved qualifier — the compiler's own operations —
+  and a \`using\` line also short-qualifies these to it:
+    Shop.Text.Enum.SortBy(...)"
+  E_KINDS="error: Go hands Enum.SortBy a collection that may be a list or a map"
+  estub() {
+    mkdir -p "$W/$1/Enum"
+    printf '%s' "$2" > "$W/$1/Enum/value.out"; printf '%s' "$3" > "$W/$1/Enum/calls.out"
+    printf '%s' "$4" > "$W/$1/Enum/bare.out";  printf '%s' "$5" > "$W/$1/Enum/dotted.out"
+    printf '%s' "$6" > "$W/$1/Enum/shadow.out"; printf '%s' "$7" > "$W/$1/Enum/kinds.out"
+  }
+  #                     value       calls       bare       dotted  shadow       kinds
+  estub e_good          "$E_VALUE"  "$E_CALLS"  "$E_BARE"  "7"     "$E_SHADOW"  "$E_KINDS"
+  ## Master before F78: `Enum` was an unimported module.
+  estub e_no_rows       "error: Enum is called but never imported" "BEAM-UNREADABLE" \
+                                                "1"        "7"     "7" \
+                        "error: Enum is called but never imported"
+  ## The keys compared with `<`: equal keys come back in another order.
+  estub e_unstable      '[4, 6, 2, 1, 3, 5]' "$E_CALLS" "$E_BARE" "7" "$E_SHADOW" "$E_KINDS"
+  ## The elements sorted and the key ignored: `lists:sort/1`.
+  estub e_key_ignored   '[1, 2, 3, 4, 5, 6]' "erlang:get_module_info/1 erlang:get_module_info/2 lists:sort/1" \
+                                                "$E_BARE"  "7"     "$E_SHADOW"  "$E_KINDS"
+  ## Two kinds refused in the words for an argument that is no list, which
+  ## name neither kind.
+  estub e_kinds_unnamed "$E_VALUE"  "$E_CALLS"  "$E_BARE"  "7"     "$E_SHADOW" \
+                        "error: Go hands Enum.SortBy an argument it does not accept"
+  for bad in e_no_rows e_unstable e_key_ignored e_kinds_unnamed; do
+    if [ -z "$(judge_enum "$W/$bad")" ]; then
+      echo "  x SELF-TEST: '$bad' produced no complaint - the gate cannot see it"; fail=1
+    else
+      echo "  ok red on $bad"
+    fi
+  done
+  if [ -n "$(judge_enum "$W/e_good")" ]; then
+    echo "  x SELF-TEST: the CORRECT form of Enum was rejected -"; judge_enum "$W/e_good"; fail=1
+  else
+    echo "  ok green on the correct form of Enum"
+  fi
+
   [ "$fail" -eq 0 ] || { echo "self-test FAILED"; exit 1; }
-  echo "self-test passed: twenty-seven defects seen, all three correct forms accepted"
+  echo "self-test passed: thirty-one defects seen, all four correct forms accepted"
   exit 0
 fi
 
@@ -568,4 +657,4 @@ probe "$W"
 probe_added "$W"
 out="$(judge "$W"; judge_added "$W")"
 if [ -n "$out" ]; then echo "$out"; exit 1; fi
-echo "  ok         List/Term/Map/Float/String/Int are reserved qualifiers, lowered to OTP at the site or through a function written into the module, and refused when shadowed; Map's rows lower to maps, String's to string, and Int.FromString raises (:badarg, text)"
+echo "  ok         List/Term/Map/Float/String/Int/Enum are reserved qualifiers, lowered to OTP at the site or through a function written into the module, and refused when shadowed; Map's rows lower to maps, String's to string, Int.FromString raises (:badarg, text), and Enum.SortBy is stable and refuses a list-or-map argument"

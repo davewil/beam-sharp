@@ -1,0 +1,18 @@
+// `Enum.SortBy` orders a list by a key each element gives. The sort is
+// stable (ticket 124): teams level on points keep the order they came in,
+// so `Rovers` stays ahead of `Albion`. No `Enum.beam` ships and no `using`
+// line is written; `Enum` is a reserved qualifier, as `List` is.
+module Standings
+
+public list<(string, int)> Table(list<(string, int)> results)
+
+Table(results) -> Enum.SortBy(results, Rank)
+
+// Most points first: the smaller key sorts earlier.
+int Rank((string, int) result)
+
+Rank((team, points)) -> 0 - points
+
+public list<string> Names(list<(string, int)> results)
+
+Names(results) -> [team for (team, points) in Table(results)]

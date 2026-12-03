@@ -240,6 +240,7 @@ Float.FromInt|qualified|Float.FromInt(n)
 Map.Get|qualified|Map.Get([1], 1)
 String.Split|qualified|String.Split("a,b", ",")
 Int.FromString|qualified|Int.FromString("1")
+Enum.SortBy|qualified|Enum.SortBy([1], x => x)
 EOF
 }
 
