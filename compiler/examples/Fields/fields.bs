@@ -12,3 +12,9 @@ Of(line) -> String.Split(line, ",")
 public int Count(string line)
 
 Count(line) -> line |> String.Split(",") |> List.Length()
+
+// Some exports separate their fields with `;`. `String.Replace` changes every
+// one of them (ticket 122), so `"a;b;c,d"` is four fields.
+public list<string> OfMixed(string line)
+
+OfMixed(line) -> line |> String.Replace(";", ",") |> String.Split(",")

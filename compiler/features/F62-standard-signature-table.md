@@ -21,7 +21,8 @@
                 next row that adds a polymorphic signature owes that move. **F75 made it
                 (2026-10-21)** for `Sum`, `Length`, `Reverse`, `Sort` and `Float.FromInt`;
                 `Map`, `Filter`, `Fold`, `FoldRight` and `Term.Compare` keep their clauses.
-                **F76 built the first of `String`'s rows (2026-12-03)**, `Split`
+                **F76 built the first two of `String`'s rows (2026-12-03)**, `Split` and
+                `Replace`
 
 ## The program
 

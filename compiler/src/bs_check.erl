@@ -1755,7 +1755,11 @@ declared_rows() ->
      %% piece are `string`, never `binary` (ENG-455). `all` is ticket 96 Q1's
      %% own spelling.
      {{'String', 'Split', 2},   {string, split},    [1, 2, {atom, all}],
-      "list<string> Split(string s, string separator)"}].
+      "list<string> Split(string s, string separator)"},
+     %% Every occurrence (ticket 122). `string:replace/4` hands back the
+     %% pieces, so the row is generated around it to answer one `string`.
+     {{'String', 'Replace', 3}, generated,          [1, 2, 3],
+      "string Replace(string s, string pattern, string replacement)"}].
 
 reserved_table() -> [K || {K, _} <- standard_table()].
 

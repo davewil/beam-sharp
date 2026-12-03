@@ -83,6 +83,6 @@ So the join is the cost the round stated, and not something this answer decided.
   cost and did not ask it: under either answer the row is a generated function that joins the
   pieces OTP answers into a `string` with `unicode:characters_to_binary/1`. Raised 2026-12-03 by
   the F76 build, which held the row back; resolved the same day by David in one round of one
-  question. Not built — [ENG-455](https://linear.app/davewil/issue/ENG-455). The build exists
-  as the `Replace` half of commit `f6b105f`, with eight tests, taken out when this was raised.
+  question. Built — F76 ([ENG-455](https://linear.app/davewil/issue/ENG-455), in part),
+  2026-12-03.
 ```
