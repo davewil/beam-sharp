@@ -3,7 +3,7 @@
 **Status**      **built 2026-12-03**, not closed — 16 tests in `string_rows_tests`, 14 red on
                 master and two controls green before and after;
                 `check-reserved-qualifiers.sh` gained the per-qualifier probes, seen red on
-                master for four reasons, nine red stubs and one green beside them
+                master for four reasons, ten red cases and one green beside them
 **Implements**  [ticket 96](../../wayfinder/issues/96-standard-environment-breadth.md) Q1 (a row
                 is OTP's own function), Q2 (Elixir's names) and Q6 (the qualifier is
                 reserved). Decides nothing: the one row that needed a decision was held back
@@ -49,8 +49,8 @@ is written. The program is `examples/Fields/`.
 - **`Split` cuts at every separator.** Ticket 96 Q1 wrote the call out: *"`String.Split` as
   `string:split(S, P, all)`"*. `all` is the row's constant third argument (F75's `{atom, A}`
   order entry).
-- **The row takes and returns `string`, never `binary`** (ENG-455). A `binary` argument is
-  refused at the call as an argument the row does not accept.
+- **The text and the separator are `string`, and so is each piece; never `binary`** (ENG-455).
+  A `binary` argument is refused at the call as an argument the row does not accept.
 - **Looking for `e` does not find an `e` that carries a combining accent.** `string:split/3` is
   not a byte search, so `String.Split` of `x`, `e`, U+0301, `y` at `"e"` is one piece. Elixir's
   `String.split` gives two (measured, Elixir 1.20.4). Ticket 96 Q1 chose the OTP function, so
@@ -71,9 +71,9 @@ which one `String.Replace` is. The first build of this feature, `f6b105f`, took 
 it a reading of the issue; both reviews of that commit called it a decision. The row came out
 again and the question is [ticket 122](../../wayfinder/issues/122-string-replace-every-occurrence.md).
 
-The ticket also records that either answer needs a `generated` row. `string:replace/4` answers
-the pieces around each replacement as a list, and ENG-455 has every `String` row return a
-`string`, so something has to join them.
+Either answer costs a `generated` row, and the ticket's delta says so for David to weigh:
+`string:replace/4` answers the pieces around each replacement as a list, and ENG-455 has every
+`String` row return a `string`, so something has to join them. That is not decided here either.
 
 ## The gate
 
@@ -91,17 +91,22 @@ The value is held by its own stub, `q_first_cut_only`: the row lowered with `lea
 imports the same `string:split/3` and answers `["a", "b,c"]`. With the value check deleted from
 `judge_qualifier`, the self-test fails on that stub and no other.
 
+`String` has one row, so no stub can lower one row and not another. The tenth red case stands in
+for it: the correct form judged as though `string:replace/4` were wanted too.
+
 ## Findings
 
 - **Printing a string with a character above U+00FF crashes `bsc`**
   ([ENG-610](https://linear.app/davewil/issue/ENG-610)). `bsc P Go` on a function returning
   `"a → b"` dies in `bsc:report_run/1`, whose `io:format("~s~n", ...)` needs `~ts`. It is on
-  master before this feature and is not fixed here. The tests print `é` and `ï`, which are below
-  the line, and count the pieces where they need a combining accent.
-- **A separator is found inside a grapheme cluster when the match ends where the cluster
-  does.** Measured on OTP 28: `x`, `e`, U+0301, `y` split at U+0301 alone is two pieces, `"xe"`
-  and `"y"`. `"a\r\nb"` split at `"\n"` is two pieces and at `"\r"` is one. So *"by grapheme
-  cluster"* is not the rule, and LANGUAGE.md does not say it. No test pins these three.
+  master before this feature and is not fixed here. The same line prints `é` as the byte `e9`
+  when no locale is set and as UTF-8 under `en_US.UTF-8` (measured), so the tests print no
+  character above ASCII: they compare non-ASCII pieces inside the program and count them where
+  they need a combining accent.
+- **Where `string:split/3` finds a separator is not *"by grapheme cluster"*, and no rule is
+  claimed here.** Three measurements, OTP 28: `x`, `e`, U+0301, `y` split at U+0301 alone is
+  two pieces, `"xe"` and `"y"`; `"a\r\nb"` split at `"\n"` is two pieces; split at `"\r"` it
+  is one. LANGUAGE.md says only what F76.3 pins. No test pins these three.
 - **An empty separator matches nowhere.** `String.Split("abc", "")` is `["abc"]`, which is what
   `string:split/3` does. Elixir's `String.split("abc", "")` is `["", "a", "b", "c", ""]`
   (measured, Elixir 1.20.4). No ticket reaches this, so OTP's stands, as F75 left
@@ -125,11 +130,12 @@ imports the same `string:split/3` and answers `["a", "b,c"]`. With the value che
 | Id | Given | Then |
 |---|---|---|
 | F76.1 | `String.Split(s, ",")` of `"a,b,,c"`; of `"abc"`; of `""`; `String.Split("a, b", ", ")` | `["a", "b", "", "c"]`; `["abc"]`; `[""]`; `["a", "b"]` |
-| F76.2 | `String.Split("café;naïve", ";")`; `String.Split("1é2é3", "é")` | `["café", "naïve"]`; `["1", "2", "3"]` |
+| F76.2 | `String.Split("café;naïve", ";") == ["café", "naïve"]`; the same against `["caf", "naïve"]`; `String.Split("1é2é3", "é")` | `:true`; `:false`; `["1", "2", "3"]` |
 | F76.3 | the number of pieces of `String.Split` of `x`, `e` with a combining accent, `y`, at `"e"` | `1` |
 | F76.4 | `String.Split` returned as `list<string>`; as `list<int>`; a `binary` as its text; as its separator | compiles; refused, naming `[string, ..]`; refused as argument 1 the row does not accept; as argument 2 |
 | F76.5 | `s \|> String.Split(",")` | as the direct call |
-| F76.6 | a program calling the row | its import chunk holds `string:split/3` and no capitalised module; no `String.beam` is written |
-| F76.7 | `module String`; `module Shop.Text.String` with its own `Split` | refused: *"`String` is a reserved qualifier"*; compiles and runs |
-| F76.8 | `String.Split(s, ",")` under `using Shop.Text`; `Shop.Text.String.Split(s, ",")` in full | refused: *"`String` means two things here"*, printing `Shop.Text.String.Split(`; runs the user's function |
-| F76.9 | `String.Frobnicate(s)`; `String.Split(s)` | *"`String` has no operation of that name"*, with no import advice; *"`String.Split` takes 2 arguments"* |
+| F76.6 to F76.9 | `String.Replace`'s four, as `f6b105f` numbered them | held with the row, on ticket 122 |
+| F76.10 | a program calling the row | its import chunk holds `string:split/3` and no capitalised module; no `String.beam` is written |
+| F76.11 | `module String`; `module Shop.Text.String` with its own `Split` | refused: *"`String` is a reserved qualifier"*; compiles and runs |
+| F76.12 | `String.Split(s, ",")` under `using Shop.Text`; `Shop.Text.String.Split(s, ",")` in full | refused: *"`String` means two things here"*, printing `Shop.Text.String.Split(`; runs the user's function |
+| F76.13 | `String.Frobnicate(s)`; `String.Split(s)` | *"`String` has no operation of that name"*, with no import advice; *"`String.Split` takes 2 arguments"* |

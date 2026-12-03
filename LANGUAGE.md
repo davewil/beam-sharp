@@ -2150,19 +2150,20 @@ and `List.Flatten` of a `list<int | list<int>>` is a `list<int>`.
 `String` holds the text operations, over OTP's `string` module. One is built:
 
 ```csharp
-module Rows
+module Fields
 
-public list<string> Fields(string line)
-Fields(line) -> String.Split(line, ",")
+public list<string> Of(string line)
+Of(line) -> String.Split(line, ",")
 
-public int Width(string line)
-Width(line) -> line |> String.Split(",") |> List.Length()
+public int Count(string line)
+Count(line) -> line |> String.Split(",") |> List.Length()
 ```
 
 `String.Split` cuts at every separator, so `"a,,b"` is three pieces with an empty one in the
-middle. It takes and returns `string`; a `binary` is refused, since nothing says its bytes are
-text. The name is Elixir's and the behaviour is that of OTP's `string:split/3`, which is not a
-byte search: looking for `e` does not find an `e` that carries a combining accent.
+middle. The text and the separator are `string`, and so is each piece; a `binary` is refused,
+since nothing says its bytes are text. The name is Elixir's and the behaviour is that of OTP's
+`string:split/3`, which is not a byte search: looking for `e` does not find an `e` that carries a
+combining accent.
 
 Looking for a value the collection cannot hold is refused, because the answer is known before the
 program runs:
@@ -3820,7 +3821,7 @@ the parser accepts back exactly what the printer emits. **shipped**
 | the query mode (`--api`) | **shipped** — F17 |
 | reserved qualifiers — `List.Sum` / `Length` / `Reverse` / `Sort` / `Map` / `Filter` / `Fold` / `FoldRight` lowered to OTP's own function, and `Term.Compare` | **shipped** — F32, F62 |
 | `List.Seq` / `Concat` / `Zip` / `Flatten` / `Insert` / `Contains` / `Delete` / `Duplicate`; `Map.FromList` / `ToList` / `Put` / `Remove` / `Update` / `Has` / `Keys` / `Values` / `Size` / `Merge` / `Take` / `Drop` | **built** — F75, not closed |
-| `String.Split`, over OTP's `string` | **built** — F76, not closed. The rest of `String` (`Replace`, `Length`, `Trim`, `Join` and the others) is not started |
+| `String.Split`, over OTP's `string` | **built** — F76, not closed. `String.Replace` is held for a decision; the rest of `String` (`Length`, `Trim`, `Join` and the others) is not started |
 | `Map.Get` and the other operations that can find nothing (`Map.Find`, `List.First` / `Last` / `At`) | not started — the crash-free half is spelled with a `?` after the qualifier's dot, `Map.?Get`, and the `?` is not built. The `map<K, V>` type itself is **shipped** — F33 — and `ValidateAs` walks one — F43 |
 | `behaviour GenServer` — the attribute, callback names, and mandatory-callback presence | **shipped** — F10 |
 | behaviour contract checked as a **type** | not started — Dialyzer does it at the boundary today |

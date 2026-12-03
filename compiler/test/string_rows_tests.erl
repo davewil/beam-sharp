@@ -72,10 +72,17 @@ split_takes_a_separator_of_any_length_test() ->
                            "Go(s) -> String.Split(s, \", \")\n", "Go '\"a, b\"'"))).
 
 %% F76.2 — non-ASCII text comes back whole, and a non-ASCII separator cuts.
+%% The pieces are compared inside the program: what `bsc` prints for `é`
+%% depends on the terminal's locale, and this test must not.
 split_keeps_non_ascii_pieces_whole_test() ->
-    ?assertEqual(utf8("[\"café\", \"naïve\"]"),
-                 value(run("public list<string> Go(int n)\n"
-                           "Go(n) -> String.Split(\"café;naïve\", \";\")\n", "Go 1"))).
+    ?assertEqual(":true",
+                 value(run("public bool Go(int n)\n"
+                           "Go(n) -> String.Split(\"café;naïve\", \";\") == "
+                           "[\"café\", \"naïve\"]\n", "Go 1"))),
+    ?assertEqual(":false",
+                 value(run("public bool Go(int n)\n"
+                           "Go(n) -> String.Split(\"café;naïve\", \";\") == "
+                           "[\"caf\", \"naïve\"]\n", "Go 1"))).
 
 split_cuts_at_a_non_ascii_separator_test() ->
     ?assertEqual("[\"1\", \"2\", \"3\"]",
@@ -121,7 +128,7 @@ split_takes_its_text_from_a_pipe_test() ->
 
 %%% The artefact
 
-%% F76.6 — the row is a call into OTP's `string`, and no `String` ships.
+%% F76.10 — the row is a call into OTP's `string`, and no `String` ships.
 the_row_calls_otps_string_module_test() ->
     {Root, Out} = compile_set_([caller(split_on_comma())]),
     ok_rc(Out),
@@ -138,7 +145,7 @@ shop_text_string() ->
      "public int Split(string s, string sep)\n"
      "Split(s, sep) -> 7\n"}.
 
-%% F76.7 — `String` is taken as a whole module name, and only as that.
+%% F76.11 — `String` is taken as a whole module name, and only as that.
 a_module_called_string_is_refused_test() ->
     Out = compile_set([{"String.bs", "module String\n"
                                      "public int Go(int n)\n"
@@ -149,7 +156,7 @@ a_module_called_string_is_refused_test() ->
 a_path_ending_in_string_is_still_a_module_test() ->
     ?assertEqual("7", value(run_set([shop_text_string()], "Split '\"a\"' '\",\"'"))).
 
-%% F76.8 — a namespace import that short-qualifies a module to `String`
+%% F76.12 — a namespace import that short-qualifies a module to `String`
 %% makes the call mean two things, and the refusal hands over the full path.
 a_namespace_import_shadowing_string_is_refused_at_the_call_test() ->
     Out = compile_set([{"R.bs",
@@ -172,7 +179,7 @@ the_full_path_reaches_the_users_module_test() ->
                                 shop_text_string()],
                                "Go '\"a\"'"))).
 
-%% F76.9 — an operation `String` lacks is refused by name, and never as a
+%% F76.13 — an operation `String` lacks is refused by name, and never as a
 %% missing import: `using String` is advice that cannot work.
 an_operation_string_lacks_is_refused_by_name_test() ->
     Out = compile("public string Go(string s)\n"

@@ -240,8 +240,10 @@ Go(n) -> String.Split(n)
 '
 }
 
+judge_string() { judge_qualifier "$1" String '["a", "b", "c"]' 7 string:split/3; }
+
 judge_added() {
-  judge_qualifier "$1" String '["a", "b", "c"]' 7 string:split/3
+  judge_string "$1"
 }
 
 # ---------------------------------------------------------------------------
@@ -338,10 +340,10 @@ called_functions() {
 }
 
 # ---------------------------------------------------------------------------
-# --self-test — twenty-one defects and two correct forms.
+# --self-test — twenty-two defects and two correct forms.
 #
 # A check that fires on everything passes the red half and is worthless, so the
-# green half is not optional. Three of the twenty-one are CRY-WOLF stubs: they
+# green half is not optional. Three of the twenty-two are CRY-WOLF stubs: they
 # satisfy a red probe by being too aggressive, which is the failure mode a gate
 # written only from the refusals cannot see.
 # ---------------------------------------------------------------------------
@@ -443,7 +445,7 @@ if [ "${1:-}" = "--self-test" ]; then
   ## The row lowered with `leading` where 96 Q1 wrote `all`: the import is the
   ## same `string:split/3`, and only the answer differs.
   qstub q_first_cut_only '["a", "b,c"]' "$Q_CALLS" "$Q_BARE" "7"    "$Q_SHADOW"
-  ## The rows built and the name left free.
+  ## The row built and the name left free.
   qstub q_not_reserved   "$Q_VALUE"  "$Q_CALLS"  "1"        "7"     "$Q_SHADOW"
   ## CRY-WOLF: the path segment burnt, which 67 Q6 declined.
   qstub q_over_reserved  "$Q_VALUE"  "$Q_CALLS"  "$Q_BARE"  "$Q_BARE" "$Q_SHADOW"
@@ -452,7 +454,7 @@ if [ "${1:-}" = "--self-test" ]; then
   ## Refused, with nothing an author can write instead.
   qstub q_no_path        "$Q_VALUE"  "$Q_CALLS"  "$Q_BARE"  "7" \
                          "error: \`String\` is a reserved qualifier"
-  judge_q() { judge_qualifier "$W/$1" String "$Q_VALUE" 7 string:split/3; }
+  judge_q() { judge_string "$W/$1"; }
   for bad in q_no_rows q_shipped q_generated q_byte_rows q_first_cut_only q_not_reserved \
              q_over_reserved q_no_collision q_no_path; do
     if [ -z "$(judge_q "$bad")" ]; then
@@ -466,9 +468,17 @@ if [ "${1:-}" = "--self-test" ]; then
   else
     echo "  ok green on the correct qualifier form"
   fi
+  ## Every function named is wanted, not the first alone. `String` has one row,
+  ## so the correct form is judged as though `Replace` were built too, over a
+  ## function its beam does not call.
+  if [ -z "$(judge_qualifier "$W/q_good" String "$Q_VALUE" 7 string:split/3 string:replace/4)" ]; then
+    echo "  x SELF-TEST: a second wanted function the beam does not call produced no complaint"; fail=1
+  else
+    echo "  ok red on a second wanted function the beam does not call"
+  fi
 
   [ "$fail" -eq 0 ] || { echo "self-test FAILED"; exit 1; }
-  echo "self-test passed: twenty-one defects seen, both correct forms accepted"
+  echo "self-test passed: twenty-two defects seen, both correct forms accepted"
   exit 0
 fi
 

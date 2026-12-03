@@ -4,7 +4,6 @@ Type: grilling
 Status: open — [ENG-1119](https://linear.app/davewil/issue/ENG-1119). Raised 2026-12-03 by the
 F76 build ([ENG-455](https://linear.app/davewil/issue/ENG-455), in part); round 1 asked, one
 question
-Blocked by: —
 
 ## Why this is raised
 
@@ -45,16 +44,18 @@ Compiler delta, the same either way but for that one atom: one row in
 `bs_emit:reserved_form/1` clause.
 
 The row is `generated`, a local function written into the module that calls it, as `List.Insert`
-is. `string:replace/4` answers the pieces around each replacement as a list,
-`[<<"a">>, <<"-">>, <<"b c">>]`, and ENG-455 has every `String` row return a `string`, so the
-function joins them with `unicode:characters_to_binary/1`. That is a form the compiler writes
-where 96 Q1 preferred the OTP function alone. 118 Q3 took a generated row for `List.Insert`
-because no OTP function inserts at an index; here one does everything but the join. The beam
-still imports `string:replace/4`, and `check-reserved-qualifiers.sh` gains that function in
-`String`'s line.
+is. Neither answer avoids that, and this question does not ask it: ENG-455 names
+`string:replace/4` and has every `String` row return a `string`, and that function answers the
+pieces around each replacement as a list (`[<<"a">>, <<"-">>, <<"b c">>]` under `leading`, five
+pieces under `all`). So the function joins them with `unicode:characters_to_binary/1`. It is
+stated here because 96 Q1 preferred the OTP function alone to a form the compiler writes, and
+this row is the OTP function and one line more. The beam still imports `string:replace/4`, and
+`check-reserved-qualifiers.sh` gains that function in `String`'s line and a stub for a beam
+that calls only one of the two.
 
-The yes build exists. It is the `Replace` half of commit `f6b105f`, with eight tests, taken out
-again by the commit after it.
+The yes build exists. It is the `Replace` half of commit `f6b105f` (*F76: String.Split and
+String.Replace over OTP's string*), with eight tests, taken out again when this ticket was
+raised.
 
 ## Decisions entry
 
