@@ -37,7 +37,8 @@
 # WHAT IS FETCHED WHEN. An input never changes, so input.txt is fetched once
 # and never again. puzzle.md is fetched once, and again only with --refresh,
 # which is what you want after solving part one. One run makes at most two
-# requests, and --check makes exactly one whatever is already here.
+# requests. With a session saved, --check makes exactly one whatever is
+# already here; with none saved it makes none and says so.
 #
 # This script only reads. It does not submit an answer.
 #
@@ -111,8 +112,9 @@ get() {
 
 # ----------------------------------------------------------------- --check
 # The input request is the one the site refuses without a working session, so
-# it is the one to ask. The body is thrown away. This always makes its request:
-# a check that read the files already here would pass on a dead session.
+# it is the one to ask. The body is thrown away. With a session saved this
+# always makes its request: a check that read the files already here would
+# pass on a dead session.
 if [ "$mode" = "check" ]; then
   if [ -z "$session" ]; then
     echo "No session is saved; run $WIZARD." >&2
@@ -124,7 +126,8 @@ if [ "$mode" = "check" ]; then
     exit 0
   fi
   if [ "$status" = "404" ]; then
-    # The site answers 404 for a day that is not open, whoever asks.
+    # Measured 2026-12-03 with a working session: the site answers 404 for
+    # the input of a day that is not open yet.
     echo "The input request answered HTTP 404: that day is not unlocked yet, or there is no such day." >&2
     echo "That says nothing about the session. Check against a day that is open." >&2
     exit 1

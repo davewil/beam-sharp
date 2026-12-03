@@ -13,11 +13,13 @@
 # `bsc --api` is what lists them, so a test added to the module is run without
 # this script being told about it.
 #
-# THIS SCRIPT IS A WORKAROUND, AND IT IS A FINDING. B# has no test construct
-# and nothing that collects or runs tests; a failing test here still exits 0
-# from `bsc`, because to the compiler it is a function that returned a tuple.
-# Finding the tests, running each and turning `(:fail, ...)` into a red exit
-# status is all done in shell, below.
+# THIS SCRIPT IS A WORKAROUND. Ticket 24 says any BEAM runner runs a B# test,
+# and EUnit does find one that takes no arguments and is named `Sum_test`
+# (ticket 121). These tests are not that shape: each takes a path and returns
+# a verdict, and a failing one still exits 0 from `bsc`, because to the
+# compiler it is a function that returned a tuple. So finding the tests,
+# running each and turning `(:fail, ...)` into a red exit status is all done
+# in shell, below.
 #
 # Exits 1 if a test failed or could not be run, or if a part crashed, and 0
 # otherwise. A part that is not written yet, or whose input has not been
@@ -62,9 +64,11 @@ trap 'rm -rf "$out"' EXIT
 if ! "$BSC" --src-root "$src" -o "$out" "$mod"; then exit 1; fi
 
 # Every public function of the module, one name per line. A line of `--api`
-# is a type and then `Name(parameter types)`, and a function's name starts
-# with a capital, which no type inside the parentheses does.
-names="$("$BSC" --src-root "$src" --api "$mod" | sed -n 's/^.* \([A-Z][A-Za-z0-9_]*\)(.*$/\1/p')"
+# is a type and then `Name(parameter types)`, or `Name<T>(...)` for a function
+# with a type parameter. A function's name starts with a capital and is
+# followed by `(` or `<...>(`, which no type inside the parentheses is.
+names="$("$BSC" --src-root "$src" --api "$mod" |
+  sed -n 's/^.* \([A-Z][A-Za-z0-9_]*\)\(<[^(]*>\)\{0,1\}(.*$/\1/p')"
 
 # call FUNCTION FILE — run one public function on one file's path. Prints what
 # `bsc` printed and ends as `bsc` ended, so a crash is told from an answer.

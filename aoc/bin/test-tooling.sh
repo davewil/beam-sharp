@@ -8,6 +8,8 @@
 # Every test drives a script or a module the way a person does: a command line
 # in, output and an exit status out. None of them knows how a script is
 # written, so they hold while a script is rewritten and its behaviour kept.
+# fetch.sh has a second way out, the curl call it makes, so its tests also
+# read the arguments and the config that curl was given.
 #
 # EVERY FIXTURE IS MADE UP. No puzzle text, input, worked example or answer is
 # in this file. The days are in a year with no puzzles, and the page
@@ -19,7 +21,8 @@
 # config directory, and yours is never read.
 #
 # This is not one of the repository's gates and bin/verify.sh does not run it:
-# it needs a built compiler and about a minute. Exits 1 if any test failed.
+# it needs a built compiler and about fifteen seconds. Exits 1 if any test
+# failed.
 
 set -euo pipefail
 
@@ -77,8 +80,16 @@ lacks() { # NAME TEXT
 file_has() { # NAME FILE TEXT
   if grep -qF -- "$3" "$2" 2>/dev/null; then ok "$1"; else bad "$1" "${2#"$T"/} lacks: $3"; fi
 }
+# A file that is not there fails this: it would otherwise pass for the wrong
+# reason.
 file_lacks() { # NAME FILE TEXT
-  if grep -qF -- "$3" "$2" 2>/dev/null; then bad "$1" "${2#"$T"/} holds: $3"; else ok "$1"; fi
+  if [ ! -e "$2" ]; then
+    bad "$1" "${2#"$T"/} is not there"
+  elif grep -qF -- "$3" "$2"; then
+    bad "$1" "${2#"$T"/} holds: $3"
+  else
+    ok "$1"
+  fi
 }
 same() { # NAME GOT WANT
   if cmp -s "$2" "$3"; then ok "$1"; else bad "$1" "$(diff "$3" "$2" || true)"; fi
@@ -141,13 +152,33 @@ has "lists of different lengths are shown as the two lengths" "FAIL  TestCount  
 has "the first answer that differs is the one shown" "FAIL  TestEach  (example.txt)  (:fail, 2, 5)"
 has "a day with no input says so" "there is no input.txt"
 
-echo "day.sh: a failing test whose name has an underscore"
+echo "day.sh: failing tests whose names are more than letters"
 new_day 03
 a_test 03 TestPartOne 'Check.Equal(PartOne(example), 6)'
 a_test 03 Test_Under 'Check.Equal(PartOne(example), 7)'
+printf 'public Check.Verdict TestGeneric<T>(T example)\nTestGeneric(example) -> Check.Equal(1, 2)\n\n' \
+  >> "$YEAR/Day03/day03_test.bs"
 day 3
 status_is "exits 1" 1
-has "the test is run and reported" "FAIL  Test_Under"
+has "a name with an underscore is run and reported" "FAIL  Test_Under"
+has "a name with a type parameter is run and reported" "FAIL  TestGeneric"
+
+echo "day.sh: a test that crashes"
+new_day 08
+a_test 08 TestACrash 'Check.Equal(PartOne("nowhere.txt"), 6)'
+a_test 08 TestPartOne 'Check.Equal(PartOne(example), 6)'
+printf '4\n5\n' > "$YEAR/Day08/input.txt"
+day 8
+status_is "exits 1" 1
+has "the crash is a failure" "FAIL  TestACrash"
+has "the tests after it still run" "pass  TestPartOne"
+has "and so do the parts" "part one: 9"
+
+echo "day.sh: a day with no tests"
+new_day 09
+day 9
+status_is "exits 1" 1
+has "says there are none" "none: the module has no public function named Test"
 
 echo "day.sh: a part that crashes"
 new_day 04
@@ -157,6 +188,15 @@ day 4
 status_is "exits 1" 1
 has "the crash is not printed as an answer" "part one: CRASHED"
 has "the other part is still answered" "part two: 2"
+
+echo "day.sh: a part with a type parameter, which crashes"
+new_day 10 none
+a_test 10 TestPartOne 'Check.Equal(PartOne(example), 6)'
+printf '\npublic int PartTwo<T>(T path)\nPartTwo(path) -> raise :boom\n' >> "$YEAR/Day10/day10.bs"
+printf '4\n5\n' > "$YEAR/Day10/input.txt"
+day 10
+status_is "exits 1" 1
+has "the part is found, and its crash is reported" "part two: CRASHED"
 
 echo "day.sh: a day with part two not written yet"
 new_day 05 none
@@ -340,12 +380,20 @@ file_has "the input is asked for by its URL" "$SHIM/stdin.2" 'url = "https://adv
 file_has "the session reaches curl on stdin" "$SHIM/stdin.2" "Cookie: session=$SESSION"
 file_lacks "the session is not in curl's arguments" "$SHIM/argv" "$SESSION"
 lacks "the session is not printed" "$SESSION"
-if grep -qv '^-q ' "$SHIM/argv"; then
-  bad "every curl call starts with -q, so a ~/.curlrc cannot add to it" "$(cat "$SHIM/argv")"
+# `-q` and `--disable` are one option, and it only works as the first.
+if grep -qvE '^(-q|--disable) ' "$SHIM/argv"; then
+  bad "every curl call starts by turning ~/.curlrc off" "$(cat "$SHIM/argv")"
 else
-  ok "every curl call starts with -q, so a ~/.curlrc cannot add to it"
+  ok "every curl call starts by turning ~/.curlrc off"
 fi
-file_lacks "no call follows redirects" "$SHIM/argv" "--location"
+# Three ways to ask: `--location`, `-L` alone or among other short options,
+# and a `location` line in the config on stdin.
+if grep -qE '(^| )(-[A-Za-z]*L[A-Za-z]*|--location[a-z-]*)( |$)' "$SHIM/argv" ||
+  grep -qiE '^ *-*location' "$SHIM"/stdin.*; then
+  bad "no call asks curl to follow redirects" "$(cat "$SHIM/argv" "$SHIM"/stdin.* | grep -v Cookie)"
+else
+  ok "no call asks curl to follow redirects"
+fi
 
 echo "fetch.sh: a second fetch"
 site 200 200
@@ -392,18 +440,21 @@ signed_in
 fetch --check 2099 20
 status_is "a session the site accepts exits 0" 0
 has "and says so" "The site accepted the saved session."
+lacks "and does not print it" "$SESSION"
 requests_are "after one request, though input.txt is already here" 1
 
 site 200 400
 fetch --check 2099 20
 status_is "a session the site refuses exits 1" 1
 has "and says so" "The site did not accept the saved session"
+lacks "and does not print it" "$SESSION"
 
 site 200 404
 fetch --check 2099 20
 status_is "a day that is not unlocked exits 1" 1
 has "and says the day is the cause" "not unlocked"
 lacks "and does not blame the session" "did not accept the saved session"
+lacks "and does not print it" "$SESSION"
 
 echo "fetch.sh: a saved session that is not a session"
 site 200 200
