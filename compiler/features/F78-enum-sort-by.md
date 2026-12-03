@@ -4,8 +4,9 @@
                 `2528d7d` and four controls green before and after.
                 `check-reserved-qualifiers.sh` judges `Enum` beside `String` and `Int` and
                 reads one output more for it, what an argument that may be a list or a map
-                prints; seen red on `2528d7d` over all six outputs, with four red cases over
-                `Enum` in its self-test and one green beside them
+                prints; seen red on `2528d7d` over five of the six outputs (the sixth, a
+                user's own `Shop.Text.Enum`, is the control), with four red cases over `Enum`
+                in its self-test and one green beside them
 **Implements**  [ticket 124](../../wayfinder/issues/124-where-sort-by-lives.md) (sorting by a
                 key is `Enum.SortBy`, stable, and `List.SortBy` is refused),
                 [ticket 96](../../wayfinder/issues/96-standard-environment-breadth.md) Q5 (one
@@ -98,8 +99,10 @@ No `Enum.beam` ships and no `using` line is written.
 
 ENG-453's delta, from ticket 96 Q5, is that *"the signature table's key gains the argument's
 kind, `{Enum, Map, 2, list}` and `{Enum, Map, 2, map}`, and the checker picks the row after typing
-the first argument"*. The key here is `{'Enum', 'SortBy', 2}`, as every other row's is, and
-nothing is picked: one kind has a row.
+the first argument"*. Ticket 124's Q1 wrote the same for this row: *"The row is keyed by its
+argument's kind, `{'Enum', 'SortBy', 2, list}`"*. The key here is `{'Enum', 'SortBy', 2}`, as
+every other row's is, and nothing is picked: one kind has a row. This departs from both, and is
+David's to overrule.
 
 That is the simpler of two builds, taken because no program can tell them apart while only a
 list has a row. No test and no mutant of the kinded key could be written that the plain key
@@ -136,9 +139,11 @@ Two mutants were built, and each printed exactly its self-test stub's line:
 | the keys compared with `<` | the value `[4, 6, 2, 1, 3, 5]` | F78.2's two |
 | no check for two kinds | the row's ordinary refusal, *"hands Enum.SortBy an argument it does not accept"* | F78.5 |
 
-The emitted code of every example was compared with what `2528d7d`'s compiler emits, as
-`.abstr`, and nothing differs: splitting a call's own diagnostics from its arguments' moved no
-other call.
+Each of the 38 module directories under `examples/` was compiled by this compiler and by
+`2528d7d`'s. The 33 modules both emit are the same as `.abstr`, once the checkout's path is taken
+out of the `file` attribute, and the directories that do not compile alone print the same
+diagnostics. `Standings` is the one difference. So splitting a call's own diagnostics from its
+arguments' moved no other call in the corpus.
 
 ## Findings
 
