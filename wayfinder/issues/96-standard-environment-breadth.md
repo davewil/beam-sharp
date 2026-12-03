@@ -241,10 +241,12 @@ one holds, and David answered `Enum.SortBy`.
 
 What this ticket decided about the operation stands: it is `lists:sort/2` over a comparison of
 the two keys, one table row, and no B# beam ships. Only the qualifier changes. Read
-`List.SortBy` as `Enum.SortBy` where this ticket writes it in a program, in the roster and in its
-entry. The refusal Q1 quotes for `List.SortBy` is what the compiler printed that day, and stands
-as written. `List.Sort` stays under `List`. Ticket 124 also
-decided that the sort is stable, which this ticket did not say either way.
+`List.SortBy` as `Enum.SortBy` wherever this ticket says what the operation is: Q1's program and
+Q2's, the sentences under each, the roster, and the entry's *"`List.SortBy` is `lists:sort/2`"*.
+Two places keep `List.SortBy` as written, because they are about that spelling: the refusal Q1
+quotes, which is what the compiler printed that day, and the words this amendment put in the
+entry, that `List.SortBy` is refused. `List.Sort` stays under `List`. Ticket 124 also decided
+that the sort is stable, which this ticket did not say either way.
 
 ## Decisions entry
 

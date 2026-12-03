@@ -224,8 +224,8 @@ status_is "exits 1" 1
 has "it is named as not run" "NOT RUN  Old_test"
 has "the test beside it is still run" "Test passed."
 
-# The tests of a module ran in the order its file gives them (measured), so the
-# crash is written first and "the test after it" has one after it.
+# A crash is that test's failure and stops nothing else: the other test is
+# still run and counted, and so are the parts.
 echo "day.sh: a test that crashes"
 new_day 08
 a_test 08 Crash_test 'Check.Equal(PartOne("nowhere.txt"), 6)'
@@ -234,7 +234,7 @@ printf '4\n5\n' > "$YEAR/Day08/input.txt"
 day 8
 status_is "exits 1" 1
 has "the crash is a failure" "Crash_test...*failed*"
-has "the test after it still runs" "Failed: 1.  Skipped: 0.  Passed: 1."
+has "the other test still runs" "Failed: 1.  Skipped: 0.  Passed: 1."
 has "and so do the parts" "part one: 9"
 
 echo "day.sh: a day with no tests"
@@ -270,9 +270,9 @@ status_is "exits 0" 0
 has "part one is answered" "part one: 9"
 has "part two is reported as not written" "part two: not written yet"
 
-# A test names its own example, so day.sh no longer knows which file that is.
-# A missing one is the test's crash, with OTP's reason and without the path.
-# EUnit names a module's only test with its module beside it (measured).
+# A test names its own example, so day.sh does not know which file that is.
+# A missing one is the test's crash, with OTP's reason and without the file's
+# name. EUnit names a module's only test with its module beside it (measured).
 echo "day.sh: a day with no worked example"
 new_day 06
 a_test 06 PartOne_test 'Check.Equal(PartOne("example.txt"), 6)'
@@ -280,7 +280,8 @@ rm "$YEAR/Day06/example.txt"
 day 6
 status_is "exits 1" 1
 has "the test that reads it fails" "PartOne_test (module 'Day06')...*failed*"
-has "with OTP's reason" "enoent"
+has "with OTP's reason" "**error:{case_clause,{error,enoent}}"
+lacks "and nothing printed names the file" "example.txt"
 
 echo "day.sh: a day with no input"
 new_day 07

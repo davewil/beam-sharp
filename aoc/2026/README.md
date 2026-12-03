@@ -61,7 +61,7 @@ built in is Linear's, and is not kept here.
 | sort by something other than the value itself | Day 1, Day 2 | Day 1: each `(id, count)` swapped to `(count, id)`, then `List.Sort` and `List.Reverse`. Day 2: each colour turned into its sort key, sorted, and turned back | decided 2026-12-03, unbuilt — `Enum.SortBy`, and equal keys keep their order: [ticket 124](../../wayfinder/issues/124-where-sort-by-lives.md), which amends [ticket 96](../../wayfinder/issues/96-standard-environment-breadth.md)'s `List.SortBy`. [ENG-453](https://linear.app/davewil/issue/ENG-453) |
 | a line of text to an `int` | Day 1, through `Input` | `:erlang.binary_to_integer` | decided, unbuilt — `Int.FromString`, [ticket 97](../../wayfinder/issues/97-conversions.md), [ENG-462](https://linear.app/davewil/issue/ENG-462). On text that is not a number it raises `(:badarg, text)`, decided 2026-12-03: [ticket 123](../../wayfinder/issues/123-what-a-failed-conversion-raises.md) |
 | read a file | Day 1 and Day 2, through `Input` | `using :file` | decided 2026-12-03, unbuilt — `File.Read`, [ticket 120](../../wayfinder/issues/120-reading-a-file.md), [ENG-1128](https://linear.app/davewil/issue/ENG-1128) |
-| say what a test expected, and crash when it got something else | Day 1, Day 2, through `Check` | `Check.Equal` and `Check.Each`, which `raise (:expected, want, :got, got)` | [Ticket 24](../../wayfinder/issues/24-testing-story.md) §7's example calls `Assert` and `Fail`. Neither exists: a call to either is refused as one to a function nothing declares, and no ticket says what they are (grepped 2026-12-03). [ENG-1130](https://linear.app/davewil/issue/ENG-1130) |
+| say what a test expected, and crash when it got something else | Day 1, Day 2, through `Check` | `Check.Equal` and `Check.Each`, which `raise` what was wanted and what was got: `(:expected, want, :got, got)`, or `(:expected_count, m, :got, n)` for two lists of different lengths | [Ticket 24](../../wayfinder/issues/24-testing-story.md) §7's example calls `Assert` and `Fail`. Neither exists: a call to either is refused as one to a function nothing declares, and no ticket says what they are (grepped 2026-12-03). [ENG-1130](https://linear.app/davewil/issue/ENG-1130) |
 | hand a day's tests to a runner | Day 1, Day 2 | `aoc/bin/day.sh`: `bsc -o`, then `erl -eval` calling `eunit:test/1` | not a gap in the language. Ticket 24 says any BEAM runner runs a B# test, and EUnit does: [ticket 121](../../wayfinder/issues/121-who-finds-a-modules-tests.md), withdrawn, has the transcripts. `bsc` has no command for the step between. [ENG-1131](https://linear.app/davewil/issue/ENG-1131) |
 
 **Gaps the puzzles have closed.** A row moves here when the workaround has left the solution.
@@ -161,20 +161,27 @@ module to EUnit, with the day's directory as the working directory, so a test wr
 verdict, and `day.sh` found the tests with `bsc --api` and read what each one printed. A part that
 crashes is still exit 1.
 
-What is left outside the language, measured 2026-12-03 on OTP 28.5 with eunit 2.10.3.
-`test-tooling.sh` holds the second, third and fourth on every run. The rest were measured by hand.
+What is left outside the language, measured 2026-12-03 on OTP 28.5 with eunit 2.10.3. A line
+says so where `test-tooling.sh` holds it on every run. The rest was measured by hand.
 
 - **`Check` stands in for `Assert` and `Fail`**, as the table above says.
-- **`day.sh` catches two things EUnit calls green.** A function named `..._test` that takes an
-  argument is never run and never mentioned. A module with no test gets *There were no tests to
-  run* and `ok`. The script reports both and exits 1.
-- **A failing test is printed in Erlang's notation**: `**error:{expected,7,got,6}`. Above it are
-  stack frames, which name the `.bs` file and line and then EUnit's own modules. The frames were
-  read by hand and no check holds them.
+- **`day.sh` catches two things EUnit calls green.** Handed a module, EUnit never runs or
+  mentions a function named `..._test` that takes an argument, and for a module with no test it
+  prints *There were no tests to run* and answers `ok`. The script reports each and exits 1, and
+  `test-tooling.sh` holds that much.
+- **A failing test is printed in Erlang's notation**: `**error:{expected,7,got,6}`, which
+  `test-tooling.sh` holds. It is a cost with no workaround in a solution, so it is here and not in
+  the table: [ENG-1131](https://linear.app/davewil/issue/ENG-1131) lists it.
+- **The stack frames of a wrong answer do not name the test's file.** They name `Check`'s own
+  line and then EUnit's modules. A test's call to `Check` is its last, a tail call, and the BEAM
+  keeps no frame for one. The line before the frames does name the test, `Wrong_test...*failed*`.
 - **A missing worked example does not say which file.** The test crashes with
-  `**error:{case_clause,{error,enoent}}`, because `Input` reads through `:file` and the crash is a
-  match that failed. `File.Read` is decided to crash naming the path
-  ([ticket 120](../../wayfinder/issues/120-reading-a-file.md)) and is not built.
+  `**error:{case_clause,{error,enoent}}` and nothing printed names the file, which
+  `test-tooling.sh` holds. `Input` reads through `:file`, and the crash is a match that failed.
+  `File.Read` is decided to crash naming the path
+  ([ticket 120](../../wayfinder/issues/120-reading-a-file.md)) and is not built. Before the
+  conversion `day.sh` looked for `example.txt` itself and said to copy it out of `puzzle.md`. A
+  test names its own file now, so the script does not know which to look for.
 - **A test that runs longer than five seconds is stopped.** EUnit reports it `*timed out*`, does
   not run the tests after it in the module, and prints *One or more tests were cancelled*. The
   test slept for six seconds.
