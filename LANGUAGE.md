@@ -2222,7 +2222,7 @@ Ordered(scores) -> Enum.SortBy(scores, s => s)
 <!-- decided by ticket 96 Q5 (one `Enum`, chosen by the argument's type) and ticket 124
      (`Enum.SortBy`, stable); built by F78 -->
 
-`File` holds what a program does with a file. One operation is built:
+One operation is built under `File`:
 
 ```csharp
 module Slurp

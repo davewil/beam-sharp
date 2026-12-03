@@ -21,8 +21,9 @@
 
 ## Why this one now
 
-Every Advent of Code 2026 program starts by reading a file, through a foreign declaration,
-`using :file { (:ok, binary) read_file(binary path) }`, and a clause that unwraps `(:ok, binary)`.
+Every Advent of Code 2026 program starts by reading a file. Until this row they read through a
+foreign declaration, `using :file { (:ok, binary) read_file(binary path) }`, and a clause that
+unwraps `(:ok, binary)`.
 A path that could not be read ended `crashed: case_clause (:error, :enoent)`, which gives the
 reason and not the file. `File.Read(path)` was refused with *"File is called but never imported:
 add `using File`"*, advice that could not work. David asked for it on 2026-12-03: *"getting the
@@ -44,8 +45,9 @@ Split((:error, _)) -> raise :not_text
 Split(text) -> String.Split(text, "\n")
 ```
 
-For a file holding `10`, `20` and `30` on three lines, `bsc Slurp Lines '"n.txt"'` prints
-`["10", "20", "30"]`. `bsc Slurp Read '"/no/such.txt"'` prints `crashed: enoent "/no/such.txt"`
+For a file holding `10`, `20` and `30` on three lines with no newline after the last,
+`bsc Slurp Lines '"n.txt"'` prints `["10", "20", "30"]`. A final newline adds an empty piece,
+`""`, as `String.Split` does for any text that ends in its separator. `bsc Slurp Read '"/no/such.txt"'` prints `crashed: enoent "/no/such.txt"`
 and exits 1. The program is `examples/Slurp/`.
 
 `Read` compiles to a call to `'bs@File@Read@1'`, a function written into the module:
@@ -119,15 +121,16 @@ the ticket declined.
 - **What OTP's reason is for a few paths** (measured through the row, OTP 28, macOS): a path
   that is not there and the empty path are `enoent`, and a directory is `eisdir`. The tests pin
   the first and the third.
-- **A program that returns the bytes of a file that is not ASCII can still kill `bsc`.** The line
-  that prints a returned value uses `~s`
-  ([ENG-610](https://linear.app/davewil/issue/ENG-610), open since before this row), so the
-  tests and the gate read ASCII files. The crash line prints with `~ts` since F77, and F79.2 reads
+- **A program that returns a file's text beyond Latin-1 can still kill `bsc`.** A file holding
+  `€ 5` is read, and then the line that prints a returned value fails in `~s`, exit 127
+  ([ENG-610](https://linear.app/davewil/issue/ENG-610), open since before this row). Latin-1
+  text and bytes that are not UTF-8 print. The tests and the gate read ASCII files. The crash line prints with `~ts` since F77, and F79.2 reads
   a path beyond ASCII through it.
 - **`rebar3` wants the pinned OTP.** Run with Homebrew's `bin` ahead of the mise shims, it took
   Homebrew's newer `erl` and `bs_types.erl` did not compile: three warnings that the pinned OTP
   does not raise, under warnings-as-errors. The escript on disk stayed the old one, and the tests
-  and the gate read it as if nothing had been built. Not touched here.
+  and the gate read it as if nothing had been built. Not touched here:
+  [ENG-1138](https://linear.app/davewil/issue/ENG-1138).
 
 ## Left
 
@@ -141,7 +144,7 @@ the ticket declined.
 | F79.2 | `bsc P Read` of a path that is not there; of a directory; of `"/no/such/café.txt"` under a UTF-8 locale | prints `crashed: enoent "<the path>"` and exits 1; `crashed: eisdir "<the path>"`, exit 1; `crashed: enoent "/no/such/café.txt"`, exit 1 |
 | F79.3 | the call returned as `binary`; returned as `string`; a `binary` as its path; an `int` | compiles; refused: *"returns a value its signature does not declare"*; refused as argument 1 the row does not accept; refused the same way |
 | F79.4 | `path \|> File.Read()` | as the direct call |
-| F79.5 | `Split(ValidateAs<string>(File.Read(path)))` of a file of three lines; of a path that is not there | `["10", "20", "30"]`; `crashed: enoent "<the path>"`, exit 1 |
+| F79.5 | `Split(ValidateAs<string>(File.Read(path)))` of a file of three lines, no newline after the last; of a path that is not there | `["10", "20", "30"]`; `crashed: enoent "<the path>"`, exit 1 |
 | F79.6 | a program calling the row | its import chunk holds `file:read_file/1` and no capitalised module; no `File.beam` is written |
 | F79.7 | `module File`; `module Shop.Disk.File` with its own `Read` | refused: *"`File` is a reserved qualifier"*; compiles and runs |
 | F79.8 | `File.Read(s)` under `using Shop.Disk`; `Shop.Disk.File.Read(s)` in full | refused: *"`File` means two things here"*, printing `Shop.Disk.File.Read(`; runs the user's function |

@@ -49,7 +49,8 @@
 # not, and a namespace import that short-qualifies a module to `<Q>` is refused at
 # the call with the full path printed. `String` is the first (F76) and `Int` the
 # second (F77), which adds one output of its own: what a failed conversion
-# raises. `File` is the fourth (F79), and its one output more is what a file that
+# raises. `Enum` is the third (F78), and its one more is what an argument of two
+# kinds is told. `File` is the fourth (F79), and its one output more is what a file that
 # cannot be read raises (ticket 127 Q2). The probe reads the beam's imports as
 # `module:function/arity`, because `erlang` is in every beam and a row over a BIF
 # would pass a check on the module alone.

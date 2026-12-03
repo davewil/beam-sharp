@@ -172,7 +172,7 @@ Everything that touches the text itself is OTP's:
 |---|---|---|
 | cut the page at every `<` | `:binary.split/3`, through `ValidateAs<list<binary>>` and an error arm that cannot be reached | `String.Split` would do it today. Left on OTP until the two rows below can move with it, so the module changes once: [ENG-1123](https://linear.app/davewil/issue/ENG-1123) |
 | cut a piece at its first `>` | `:binary.split/2`, the same way | no row: ticket 96's roster names none that cuts at the first separator only. `String.Split` cuts at every one, and putting the rest back together needs `String.Join`, which is in that roster and not built ([ENG-455](https://linear.app/davewil/issue/ENG-455)) |
-| decode `&lt;` and the other four entities | `:binary.replace/4`, five times in a pipeline | named by ticket 96, unbuilt — `String.Replace`. It replaces every occurrence, decided 2026-12-03: [ticket 122](../../wayfinder/issues/122-string-replace-every-occurrence.md) |
+| decode `&lt;` and the other four entities | `:binary.replace/4`, five times in a pipeline | `String.Replace` is built ([F76](../../compiler/features/F76-string-rows.md)) and takes a `string`; the module has not moved onto it. It replaces every occurrence: [ticket 122](../../wayfinder/issues/122-string-replace-every-occurrence.md) |
 | read the page, write the text | `File.Read`, `:file.write_file/2` | reading is built: F79. Writing has not been asked |
 
 One thing it tripped on: a foreign parameter cannot be called `with`, because `with` is a keyword.
@@ -219,12 +219,13 @@ says so where `test-tooling.sh` holds it on every run. The rest was measured by 
 - **A test file with nothing in it crashes the compiler**, where a diagnostic was owed. So does one
   that is only a comment. [ENG-1129](https://linear.app/davewil/issue/ENG-1129).
 
-**One error message sends you the wrong way.** `Int.FromString(s)` is refused with *Int is called
-but never imported: add `using Int`*, and `Enum.SortBy(xs, f)` with the same words about `Enum`.
-Tickets 96 and 97 decided both qualifiers, but neither is reserved until a row under it is built,
-so the compiler takes each for a module of yours. `String` was a third until F76 reserved it.
-`String.Replace` now gets the accurate message, *`String` has no operation of that name*, as
-`Map.Get` and `List.SortBy` do under theirs.
+**One error message sent you the wrong way, and no longer does for these.** Until 2026-12-03
+`Int.FromString(s)` was refused with *Int is called but never imported: add `using Int`*, and
+`Enum.SortBy(xs, f)` and `File.Read(path)` with the same words about `Enum` and `File`. A
+qualifier is not reserved until a row under it is built, so the compiler took each for a module
+of yours. F76, F77, F78 and F79 reserved `String`, `Int`, `Enum` and `File`, and an operation one
+of them lacks now gets the accurate message, *`File` has no operation of that name*, as `Map.Get`
+and `List.SortBy` do under theirs.
 
 ## The 2026 inputs and puzzle text are not in this repository
 

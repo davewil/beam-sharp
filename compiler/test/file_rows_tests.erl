@@ -144,9 +144,9 @@ a_missing_file_crashes_before_anything_is_split_test() ->
     ?assertEqual("crashed: enoent \"" ++ Path ++ "\"", value(Out)),
     bad_rc(Out).
 
-%% F79.10 — the Advent of Code programs read their files through a foreign
-%% declaration of the same OTP function. A module moving over to the row has
-%% both for a while, and the two do not meet.
+%% F79.10 — a module may still declare the same OTP function for itself, as
+%% the Advent of Code programs did until they moved onto the row. The two do
+%% not meet.
 the_row_stands_beside_a_foreign_declaration_of_its_otp_function_test() ->
     {_, Out} = run_on("using :file {\n"
                       "    (:ok, binary) read_file(string path)\n"

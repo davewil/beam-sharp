@@ -307,6 +307,12 @@ run "$BSC" --src-root "$YEAR" -o "$T/beam" "$YEAR/Input" Lines "\"$T/nowhere.txt
 status_is "crashes" 1
 has "with OTP's reason and the path" "crashed: enoent \"$T/nowhere.txt\""
 
+echo "Input: a line that is not an integer"
+printf '4\n2x\n' > "$T/bad-ints.txt"
+run "$BSC" --src-root "$YEAR" -o "$T/beam" "$YEAR/Input" Ints "\"$T/bad-ints.txt\""
+status_is "crashes" 1
+prints "and the crash carries the line" 'crashed: badarg "2x"'
+
 echo "Input: the lines of a file"
 printf 'one\n\ntwo\nthree' > "$T/lines.txt"
 run "$BSC" --src-root "$YEAR" -o "$T/beam" "$YEAR/Input" Lines "\"$T/lines.txt\""
@@ -420,6 +426,13 @@ run "$BSC" --src-root "$ROOT/aoc/tools" -o "$T/beam" "$ROOT/aoc/tools/PuzzleText
     Convert "\"$T/page.html\"" "\"$T/got.md\""
 status_is "exits 0" 0
 same "the text is the two parts and the accepted answer, and nothing else" "$T/got.md" "$T/page.md"
+
+echo "PuzzleText: a page that is not there"
+run "$BSC" --src-root "$ROOT/aoc/tools" -o "$T/beam" "$ROOT/aoc/tools/PuzzleText" \
+    Convert "\"$T/no-page.html\"" "\"$T/never.md\""
+status_is "crashes" 1
+prints "naming the page" "crashed: enoent \"$T/no-page.html\""
+if [ -e "$T/never.md" ]; then bad "and writes nothing" "never.md exists"; else ok "and writes nothing"; fi
 
 # ============================================================== fetch.sh
 

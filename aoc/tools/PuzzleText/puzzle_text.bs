@@ -11,11 +11,12 @@
 // one step of a five-state walk, and which step is decided by clause heads on
 // the tag's own spelling.
 //
-// WHAT CROSSES INTO OTP, AND WHY IT IS WORTH READING. This is a text program,
-// and B# has one text operation of its own so far, `String.Split` (F76).
-// Replacing inside a string, cutting one at its first separator only, and
-// writing a file all go through `using`, and each crossing below is a row B#
-// would need to do this job itself. Reading the page is `File.Read` (F79).
+// WHAT CROSSES INTO OTP, AND WHY IT IS WORTH READING. This is a text program
+// over a `binary`, the page as it was read. Replacing inside it, cutting it at
+// a first separator only, and writing a file all go through `using`. Reading
+// the page is `File.Read` (F79). B#'s own text operations, `String.Split` and
+// `String.Replace` (F76), take a `string`, and this module has not moved onto
+// them (ENG-1123).
 //
 // The cut at every `<` could be `String.Split` today. It is left on OTP
 // until the cut at a piece's first `>` and the replacing can move with it, so
@@ -44,11 +45,9 @@ using :binary {
 //   :answer   inside an accepted-answer paragraph, which sits outside the parts
 type Mode = :skip | :part | :pre | :code | :answer
 
-public atom Convert(string from, string to)
-Convert(from, to) -> Write(to, File.Read(from))
-
-private atom Write(string to, binary html)
-Write(to, html) -> :file.write_file(to, List.Reverse(Walk(Pieces(html, "<"), :skip, [])))
+public atom Convert(string from, binary to)
+Convert(from, to) ->
+    :file.write_file(to, List.Reverse(Walk(Pieces(File.Read(from), "<"), :skip, [])))
 
 // A page cut at one pattern. `:binary.split` on a binary returns binaries and
 // nothing else, so the error arm cannot be reached; the type says it can. It
