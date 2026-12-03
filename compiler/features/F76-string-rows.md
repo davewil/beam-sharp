@@ -73,9 +73,10 @@ it a reading of the issue; both reviews of that commit called it a decision. The
 again and the question was [ticket 122](../../wayfinder/issues/122-string-replace-every-occurrence.md),
 answered 2026-12-03: every occurrence. The row has not been put back.
 
-Either answer costs a `generated` row, and the ticket's delta says so for David to weigh:
+Either answer cost a `generated` row, and the ticket's delta said so:
 `string:replace/4` answers the pieces around each replacement as a list, and ENG-455 has every
-`String` row return a `string`, so something has to join them. That is not decided here either.
+`String` row return a `string`, so something has to join them. The ticket stated that and did not
+ask it, and it is not decided here either.
 
 ## The gate
 

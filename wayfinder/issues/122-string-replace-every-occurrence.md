@@ -63,7 +63,11 @@ words were *"Accept recommendations"*, given once to this ticket, to
 [120](120-reading-a-file.md), [123](123-what-a-failed-conversion-raises.md) and
 [124](124-where-sort-by-lives.md), and to [ENG-1122](https://linear.app/davewil/issue/ENG-1122).
 So `String.Replace` replaces every occurrence: `Slug("a b c")` is `"a-b-c"`, and the row is
-`string:replace(S, Pattern, Replacement, all)`, joined to a `string`.
+`string:replace(S, Pattern, Replacement, all)`.
+
+That is all the question asked. The round also says the row is a generated function that joins
+OTP's pieces into a `string`, under either answer, and says *"this question does not ask it"*.
+So the join is the cost the round stated, and not something this answer decided.
 
 ## Decisions entry
 
@@ -72,11 +76,12 @@ So `String.Replace` replaces every occurrence: `Slug("a b c")` is `"a-b-c"`, and
 ```decisions-entry
 - [Does `String.Replace` replace every occurrence?](issues/122-string-replace-every-occurrence.md)
   — **`String.Replace` replaces every occurrence of the pattern: the row is
-  `string:replace(S, Pattern, Replacement, all)`, a generated function that joins the pieces
-  OTP answers into a `string` with `unicode:characters_to_binary/1`.** It is what `String.Split`
-  beside it does with its separator and what Elixir's `String.replace/3` does by default. Ticket
+  `string:replace(S, Pattern, Replacement, all)`.** It is what `String.Split` beside it does
+  with its separator and what Elixir's `String.replace/3` does by default. Ticket
   [96](issues/96-standard-environment-breadth.md) named `Replace` in `String`'s roster with no
-  call beside it, and `string:replace/4`'s fourth argument has no default. Raised 2026-12-03 by
+  call beside it, and `string:replace/4`'s fourth argument has no default. The round stated one
+  cost and did not ask it: under either answer the row is a generated function that joins the
+  pieces OTP answers into a `string` with `unicode:characters_to_binary/1`. Raised 2026-12-03 by
   the F76 build, which held the row back; resolved the same day by David in one round of one
   question. Not built — [ENG-455](https://linear.app/davewil/issue/ENG-455). The build exists
   as the `Replace` half of commit `f6b105f`, with eight tests, taken out when this was raised.
