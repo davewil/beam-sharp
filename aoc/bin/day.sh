@@ -5,27 +5,28 @@
 #
 #   aoc/bin/day.sh YEAR DAY
 #
-# A TEST is any public function of the day's module whose name starts `Test`.
-# It is handed the path of example.txt and passes when it answers `:pass`.
-# Part two often comes with a worked example of its own, so a test whose name
-# ends `Two` is handed example2.txt when the day has one. A test does not pick
-# the file itself, because it is given a file's path and not the day's
-# directory. Given the directory as a `string` it could: `$"{dir}/example2.txt"`
-# builds the path.
-# `bsc --api` is what lists them, so a test added to the module is run without
-# this script being told about it.
+# A TEST is a public function of the day's module that takes no arguments and
+# whose name ends `_test`. It passes by returning and fails by crashing. That
+# is the shape EUnit finds (ticket 121), so the day is compiled and its module
+# is handed to EUnit, which finds the tests, runs each and reports the ones
+# that crashed. A test added to the module is run without this script being
+# told about it.
 #
-# THIS SCRIPT IS A WORKAROUND. Ticket 24 says any BEAM runner runs a B# test,
-# and EUnit does find one that takes no arguments and is named `Sum_test`
-# (ticket 121). These tests are not that shape: each takes a path and returns
-# a verdict, and a failing one still exits 0 from `bsc`, because to the
-# compiler it is a function that returned a tuple. So finding the tests,
-# running each and turning `(:fail, ...)` into a red exit status is all done
-# in shell, below.
+# The tests are run with the day's directory as the working directory, so a
+# test names the worked example it reads by file name alone: "example.txt", or
+# "example2.txt" where part two comes with an example of its own. A test whose
+# file is missing crashes with OTP's `enoent`, which does not say which file.
 #
-# Exits 1 if a test failed or could not be run, or if a part crashed, and 0
-# otherwise. A part that is not written yet, or whose input has not been
-# fetched, is reported and is not a failure.
+# WHAT IS STILL DONE HERE. `bsc` has no command that hands a module to a
+# runner, so this script compiles the day and starts `erl` on what was
+# written. And EUnit calls two things green that are not. A function named
+# `..._test` that takes an argument is never run and never mentioned, and a
+# module with no test at all gets "There were no tests to run" and `ok`. Both
+# are reported below and fail the run.
+#
+# Exits 1 if a test failed or was not run, if the module has no test, or if a
+# part crashed, and 0 otherwise. A part that is not written yet, or whose
+# input has not been fetched, is reported and is not a failure.
 #
 # aoc/bin/test-tooling.sh tests this script.
 
@@ -61,8 +62,8 @@ fi
 out="$(mktemp -d)"
 trap 'rm -rf "$out"' EXIT
 
-# Compile once on its own, so a compile error is printed once and not once
-# per test.
+# Compile once on its own, so a compile error is printed once, and the beams
+# are there for EUnit to load.
 if ! "$BSC" --src-root "$src" -o "$out" "$mod"; then exit 1; fi
 
 # Every public function of the module, one name per line. A line of `--api`
@@ -80,26 +81,31 @@ call() {
 
 failed=0
 
+# What `erl` is asked to do with the day's module. Its name and its directory
+# come after `-extra`. Every export named `..._test` is looked at first, because
+# EUnit says nothing of one that takes an argument, and answers `ok` for a
+# module where it found no test.
+#
+# The working directory is set in here and not by a `cd` before `erl`. A
+# version manager picks an Erlang by the directory a command is started in, so
+# after a `cd` the tests could run on a different Erlang from the one that
+# compiled them. Seen with mise: OTP 28 inside this repository, 29 outside it.
+RUNNER='
+  [Name, Dir] = init:get_plain_arguments(),
+  ok = file:set_cwd(Dir),
+  M = list_to_atom(Name),
+  Named = [{F, A} || {F, A} <- M:module_info(exports), lists:suffix("_test", atom_to_list(F))],
+  NotRun = [F || {F, A} <- Named, A > 0],
+  [io:format("  NOT RUN  ~s takes an argument, and EUnit runs a test that takes none~n", [F]) || F <- NotRun],
+  Ran = case [F || {F, 0} <- Named] of
+          [] -> io:format("  none: the module has no test, a public function of no arguments named ..._test~n"), error;
+          _ -> eunit:test(M)
+        end,
+  halt(case {Ran, NotRun} of {ok, []} -> 0; _ -> 1 end).'
+
 echo "tests, against the worked examples"
-tests="$(grep '^Test' <<<"$names" || true)"
-if [ -z "$tests" ]; then
-  echo "  none: the module has no public function named Test..."
+if ! erl -noshell -noinput -pa "$out" -eval "$RUNNER" -extra "$(basename "$mod")" "$mod"; then
   failed=1
-elif [ ! -s "$mod/example.txt" ]; then
-  echo "  not run: there is no example.txt. Copy the worked example out of puzzle.md."
-  failed=1
-else
-  for t in $tests; do
-    example="example.txt"
-    if [[ "$t" == *Two ]] && [ -s "$mod/example2.txt" ]; then example="example2.txt"; fi
-    got="$(call "$t" "$mod/$example" || true)"
-    if [ "$got" = ":pass" ]; then
-      echo "  pass  $t  ($example)"
-    else
-      echo "  FAIL  $t  ($example)  $got"
-      failed=1
-    fi
-  done
 fi
 
 # part LABEL FUNCTION — one part's answer for input.txt.

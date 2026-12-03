@@ -1,11 +1,14 @@
 // The puzzle text gives four programs and how far each travels. The programs
 // are puzzle text, so they are not in this repository: put them in example.txt
 // beside this file, one per line, in the order the puzzle gives them.
+//
+// A test names the file it reads, and `aoc/bin/day.sh` runs it in this
+// directory.
 
-public Check.Verdict TestPartOne(binary example)
-TestPartOne(example) -> Check.Each(Distances(example), [16, 11, 30, 35])
+public :ok PartOne_test()
+PartOne_test() -> Check.Each(Distances("example.txt"), [16, 11, 30, 35])
 
 // Part two gives four different programs and how far each travels once its
 // letters are put in the best order. They go in example2.txt, the same way.
-public Check.Verdict TestPartTwo(binary example)
-TestPartTwo(example) -> Check.Each(Furthest(example), [32, 33, 55, 103])
+public :ok PartTwo_test()
+PartTwo_test() -> Check.Each(Furthest("example2.txt"), [32, 33, 55, 103])

@@ -1,30 +1,30 @@
-// What a test answers, for every day of 2026.
+// What a test calls to say what it expected, for every day of 2026.
 //
-// Ticket 24 says a test is ordinary B#. A test here is a public function that
-// returns a `Verdict`, and `aoc/bin/day.sh` is what runs each one and reads the
-// answer. Ticket 24 also has a failing test crash, which these do not do yet.
+// A test is a public function of no arguments whose name ends `_test`. It
+// passes by returning and fails by crashing, which is the shape EUnit finds and
+// runs (ticket 121, measured), and `aoc/bin/day.sh` hands the day's module to
+// EUnit. Ticket 24 §7 writes a test's failure as `Assert(...)` and `Fail(...)`.
+// Neither exists yet: a call to either is refused as one to a function that
+// nothing declares. These two functions stand in, and crash with what was
+// wanted and what was got.
 //
 // aoc/bin/test-tooling.sh tests this module, through made-up days.
 
 module Check
 
-// `:pass`; or `(:fail, got, want)` for the first value that differs; or
-// `(:count, got, want)` when two lists are not the same length.
-type Verdict = :pass | (:fail, int, int) | (:count, int, int)
+public :ok Equal(int got, int want)
+Equal(got, == got) -> :ok
+Equal(got, want)   -> raise (:expected, want, :got, got)
 
-public Verdict Equal(int got, int want)
-Equal(got, == got) -> :pass
-Equal(got, want)   -> (:fail, got, want)
-
-// One answer per example, compared in order. Stops at the first that differs.
-public Verdict Each(list<int> got, list<int> want)
+// One answer per example, compared in order. Crashes at the first that
+// differs, or with the two lengths when the lists are not the same length.
+public :ok Each(list<int> got, list<int> want)
 Each(got, want) -> Walk(got, want, List.Length(got), List.Length(want))
 
-private Verdict Walk(list<int> got, list<int> want, int n, int m)
-Walk([], [], n, m)                 -> :pass
-Walk([g, ..gs], [w, ..ws], n, m)   -> Then(Equal(g, w), gs, ws, n, m)
-Walk(_, _, n, m)                   -> (:count, n, m)
+private :ok Walk(list<int> got, list<int> want, int n, int m)
+Walk([], [], n, m)               -> :ok
+Walk([g, ..gs], [w, ..ws], n, m) -> Then(Equal(g, w), gs, ws, n, m)
+Walk(_, _, n, m)                 -> raise (:expected_count, m, :got, n)
 
-private Verdict Then(Verdict first, list<int> gs, list<int> ws, int n, int m)
-Then(:pass, gs, ws, n, m) -> Walk(gs, ws, n, m)
-Then(other, _, _, _, _)   -> other
+private :ok Then(:ok first, list<int> gs, list<int> ws, int n, int m)
+Then(:ok, gs, ws, n, m) -> Walk(gs, ws, n, m)

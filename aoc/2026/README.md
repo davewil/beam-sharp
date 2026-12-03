@@ -21,14 +21,13 @@ Linear and not built. A gap goes in the table below only when a solution could n
    reported a dictionary gap that F75 had closed six weeks earlier.
 1. `aoc/bin/fetch.sh 2026 N` writes `puzzle.md` and `input.txt` into `DayNN/`.
 2. Copy the worked example out of `puzzle.md` into `DayNN/example.txt`.
-3. Write `TestPartOne` in `dayNN_test.bs` with the answer the puzzle text gives for the example.
+3. Write `PartOne_test` in `dayNN_test.bs` with the answer the puzzle text gives for the example.
    `aoc/bin/day.sh 2026 N` shows it fail.
 4. Solve part one in `dayNN.bs` until the test passes, then read the answer for the real input
    off the same run.
 5. Once the site accepts it, `aoc/bin/fetch.sh --refresh 2026 N` adds part two to `puzzle.md`,
-   and the accepted answer with it. Repeat 3 and 4 for `TestPartTwo`. When part two brings a
-   worked example of its own, that goes in `DayNN/example2.txt`, and `day.sh` hands it to any
-   test whose name ends `Two`.
+   and the accepted answer with it. Repeat 3 and 4 for `PartTwo_test`. When part two brings a
+   worked example of its own, that goes in `DayNN/example2.txt`, and the test names that file.
 
 `fetch.sh` needs your session saved once: run `aoc/bin/session-wizard.sh`, and again whenever
 `aoc/bin/fetch.sh --check 2026 N` says the site no longer accepts it.
@@ -37,7 +36,7 @@ Linear and not built. A gap goes in the table below only when a solution could n
 |---|---|---|
 | `index.bs` | the `using` lines the day's files share | yes |
 | `dayNN.bs` | `PartOne` and `PartTwo`, each taking the path of an input | yes |
-| `dayNN_test.bs` | `TestPartOne` and `TestPartTwo`, each taking the path of the example | yes |
+| `dayNN_test.bs` | `PartOne_test` and `PartTwo_test`, each taking no arguments and naming the example it reads | yes |
 | `puzzle.md`, `input.txt`, `example.txt`, `example2.txt` | the puzzle text, your input, the worked example, and part two's when it has its own | no |
 
 ## Results
@@ -62,7 +61,8 @@ built in is Linear's, and is not kept here.
 | sort by something other than the value itself | Day 1, Day 2 | Day 1: each `(id, count)` swapped to `(count, id)`, then `List.Sort` and `List.Reverse`. Day 2: each colour turned into its sort key, sorted, and turned back | decided 2026-12-03, unbuilt — `Enum.SortBy`, and equal keys keep their order: [ticket 124](../../wayfinder/issues/124-where-sort-by-lives.md), which amends [ticket 96](../../wayfinder/issues/96-standard-environment-breadth.md)'s `List.SortBy`. [ENG-453](https://linear.app/davewil/issue/ENG-453) |
 | a line of text to an `int` | Day 1, through `Input` | `:erlang.binary_to_integer` | decided, unbuilt — `Int.FromString`, [ticket 97](../../wayfinder/issues/97-conversions.md), [ENG-462](https://linear.app/davewil/issue/ENG-462). On text that is not a number it raises `(:badarg, text)`, decided 2026-12-03: [ticket 123](../../wayfinder/issues/123-what-a-failed-conversion-raises.md) |
 | read a file | Day 1 and Day 2, through `Input` | `using :file` | decided 2026-12-03, unbuilt — `File.Read`, [ticket 120](../../wayfinder/issues/120-reading-a-file.md), [ENG-1128](https://linear.app/davewil/issue/ENG-1128) |
-| run the tests and fail when one does | Day 1, Day 2 | `aoc/bin/day.sh` | not a gap in the language. [Ticket 24](../../wayfinder/issues/24-testing-story.md) says any BEAM runner runs a B# test, and measured, EUnit finds and runs one that takes no arguments and is named `Sum_test` ([ticket 121](../../wayfinder/issues/121-who-finds-a-modules-tests.md), withdrawn). The tests here take a path and return a verdict, so they are not that shape. That is this tooling's to change |
+| say what a test expected, and crash when it got something else | Day 1, Day 2, through `Check` | `Check.Equal` and `Check.Each`, which `raise (:expected, want, :got, got)` | [Ticket 24](../../wayfinder/issues/24-testing-story.md) §7's example calls `Assert` and `Fail`. Neither exists: a call to either is refused as one to a function nothing declares, and no ticket says what they are (grepped 2026-12-03). [ENG-1130](https://linear.app/davewil/issue/ENG-1130) |
+| hand a day's tests to a runner | Day 1, Day 2 | `aoc/bin/day.sh`: `bsc -o`, then `erl -eval` calling `eunit:test/1` | not a gap in the language. Ticket 24 says any BEAM runner runs a B# test, and EUnit does: [ticket 121](../../wayfinder/issues/121-who-finds-a-modules-tests.md), withdrawn, has the transcripts. `bsc` has no command for the step between. [ENG-1131](https://linear.app/davewil/issue/ENG-1131) |
 
 **Gaps the puzzles have closed.** A row moves here when the workaround has left the solution.
 
@@ -153,14 +153,33 @@ is the assertion, and that any BEAM runner runs it. Measured, that holds: EUnit 
 B# test that takes no arguments and is named for it, `Sum_test`. The transcripts are in
 [ticket 121](../../wayfinder/issues/121-who-finds-a-modules-tests.md), which is withdrawn.
 
-The tests here are not that shape. `TestPartOne` takes the path of the worked example and returns
-`:pass | (:fail, int, int) | (:count, int, int)`, so EUnit does not find it and could not call it.
-`day.sh` does the job: it lists the module's functions with `bsc --api`, runs each one named
-`Test...`, and turns anything other than `:pass` into exit 1. It has to read the output, because
-`bsc` exits 0 on `(:fail, 6, 7)`: to the compiler that is a function that returned a tuple. A part
-that crashes is exit 1 too. Making these tests the shape ticket 24 describes is this tooling's to
-do. David said on 2026-12-03 to convert them, and it is not done:
-[ENG-1122](https://linear.app/davewil/issue/ENG-1122).
+The tests here are that shape since 2026-12-03
+([ENG-1122](https://linear.app/davewil/issue/ENG-1122)). `PartOne_test` takes no arguments, names
+the worked example it reads, and returns `:ok` or crashes. `day.sh` compiles the day and hands its
+module to EUnit, with the day's directory as the working directory, so a test writes
+`"example.txt"` and no path. Before that day each test took the example's path and returned a
+verdict, and `day.sh` found the tests with `bsc --api` and read what each one printed. A part that
+crashes is still exit 1.
+
+What is left outside the language, measured 2026-12-03 on OTP 28.5 with eunit 2.10.3.
+`test-tooling.sh` holds the second, third and fourth on every run. The rest were measured by hand.
+
+- **`Check` stands in for `Assert` and `Fail`**, as the table above says.
+- **`day.sh` catches two things EUnit calls green.** A function named `..._test` that takes an
+  argument is never run and never mentioned. A module with no test gets *There were no tests to
+  run* and `ok`. The script reports both and exits 1.
+- **A failing test is printed in Erlang's notation**: `**error:{expected,7,got,6}`. Above it are
+  stack frames, which name the `.bs` file and line and then EUnit's own modules. The frames were
+  read by hand and no check holds them.
+- **A missing worked example does not say which file.** The test crashes with
+  `**error:{case_clause,{error,enoent}}`, because `Input` reads through `:file` and the crash is a
+  match that failed. `File.Read` is decided to crash naming the path
+  ([ticket 120](../../wayfinder/issues/120-reading-a-file.md)) and is not built.
+- **A test that runs longer than five seconds is stopped.** EUnit reports it `*timed out*`, does
+  not run the tests after it in the module, and prints *One or more tests were cancelled*. The
+  test slept for six seconds.
+- **A test file with nothing in it crashes the compiler**, where a diagnostic was owed. So does one
+  that is only a comment. [ENG-1129](https://linear.app/davewil/issue/ENG-1129).
 
 **One error message sends you the wrong way.** `Int.FromString(s)` is refused with *Int is called
 but never imported: add `using Int`*, and `Enum.SortBy(xs, f)` with the same words about `Enum`.

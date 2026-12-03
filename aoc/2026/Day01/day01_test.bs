@@ -1,9 +1,12 @@
 // The puzzle's own worked example, and the answer the puzzle text gives for it.
 // The example input is not in this repository: it is puzzle text. Copy it from
 // puzzle.md into example.txt beside this file.
+//
+// A test names the file it reads, and `aoc/bin/day.sh` runs it in this
+// directory.
 
-public Check.Verdict TestPartOne(binary example)
-TestPartOne(example) -> Check.Equal(PartOne(example), 186276)
+public :ok PartOne_test()
+PartOne_test() -> Check.Equal(PartOne("example.txt"), 186276)
 
-public Check.Verdict TestPartTwo(binary example)
-TestPartTwo(example) -> Check.Equal(PartTwo(example), 193050)
+public :ok PartTwo_test()
+PartTwo_test() -> Check.Equal(PartTwo("example.txt"), 193050)

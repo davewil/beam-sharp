@@ -50,7 +50,7 @@
 # file has ended, reaches the real one. fetch.sh as written does neither.
 #
 # This is not one of the repository's gates and bin/verify.sh does not run it:
-# it needs a built compiler and about fifteen seconds. Exits 1 if any test
+# it needs a built compiler and about ten seconds. Exits 1 if any test
 # failed.
 
 set -euo pipefail
@@ -174,77 +174,78 @@ new_day() {
   printf '1\n2\n3\n' > "$d/example.txt"
 }
 
-# a_test NN NAME BODY — add one test to a day.
+# a_test NN NAME BODY — add one test to a day: a public function of no
+# arguments, which passes by returning and fails by crashing. It names the file
+# it reads, and day.sh runs it in the day's directory.
 a_test() {
-  printf 'public Check.Verdict %s(binary example)\n%s(example) -> %s\n\n' "$2" "$2" "$3" \
-    >> "$YEAR/Day$1/day$1_test.bs"
+  printf 'public :ok %s()\n%s() -> %s\n\n' "$2" "$2" "$3" >> "$YEAR/Day$1/day$1_test.bs"
 }
 
 day() { run "$T/aoc/bin/day.sh" 2099 "$1"; }
 
 echo "day.sh: a day whose tests pass"
 new_day 01
-a_test 01 TestPartOne 'Check.Equal(PartOne(example), 6)'
-a_test 01 TestPartTwo 'Check.Equal(PartTwo(example), 2)'
-a_test 01 TestEach 'Check.Each(Input.Ints(example), [1, 2, 3])'
+a_test 01 PartOne_test 'Check.Equal(PartOne("example.txt"), 6)'
+a_test 01 PartTwo_test 'Check.Equal(PartTwo("example2.txt"), 2)'
+a_test 01 Each_test 'Check.Each(Input.Ints("example.txt"), [1, 2, 3])'
 printf '10\n\n20\n' > "$YEAR/Day01/example2.txt"
 printf '4\n5\n' > "$YEAR/Day01/input.txt"
 day 1
 status_is "exits 0" 0
-has "a test is run on example.txt" "pass  TestPartOne  (example.txt)"
-has "a test named ...Two is run on example2.txt, and a blank line is no line" "pass  TestPartTwo  (example2.txt)"
-has "a list of answers that all match passes" "pass  TestEach  (example.txt)"
+has "each test reads the file it names, in the day's directory, and passes" "All 3 tests passed."
 has "part one is answered from input.txt" "part one: 9"
 has "part two is answered from input.txt" "part two: 2"
 
 echo "day.sh: a day with failing tests"
 new_day 02
-a_test 02 TestPartOne 'Check.Equal(PartOne(example), 6)'
-a_test 02 TestWrong 'Check.Equal(PartOne(example), 7)'
-a_test 02 TestCount 'Check.Each(Input.Ints(example), [1, 2])'
-a_test 02 TestEach 'Check.Each(Input.Ints(example), [1, 5, 3])'
+a_test 02 PartOne_test 'Check.Equal(PartOne("example.txt"), 6)'
+a_test 02 Wrong_test 'Check.Equal(PartOne("example.txt"), 7)'
+a_test 02 Count_test 'Check.Each(Input.Ints("example.txt"), [1, 2])'
+a_test 02 Each_test 'Check.Each(Input.Ints("example.txt"), [1, 5, 3])'
 day 2
 status_is "exits 1" 1
-has "the passing test still passes" "pass  TestPartOne"
-has "a wrong answer is shown as got and wanted" "FAIL  TestWrong  (example.txt)  (:fail, 6, 7)"
-has "lists of different lengths are shown as the two lengths" "FAIL  TestCount  (example.txt)  (:count, 3, 2)"
-has "the first answer that differs is the one shown" "FAIL  TestEach  (example.txt)  (:fail, 2, 5)"
+has "a failing test is named" "Wrong_test...*failed*"
+has "a wrong answer is shown as wanted and got" "**error:{expected,7,got,6}"
+has "lists of different lengths are shown as the two lengths" "**error:{expected_count,2,got,3}"
+has "the first answer that differs is the one shown" "**error:{expected,5,got,2}"
+has "the passing test is counted" "Failed: 3.  Skipped: 0.  Passed: 1."
 has "a day with no input says so" "there is no input.txt"
 
-echo "day.sh: failing tests whose names are more than letters"
+# EUnit runs a test that takes no arguments. One that takes an argument it
+# never mentions, and a module with only that kind gets "There were no tests
+# to run" and `ok` (measured, eunit 2.10.3). day.sh says so and fails.
+echo "day.sh: a test that takes an argument"
 new_day 03
-a_test 03 TestPartOne 'Check.Equal(PartOne(example), 6)'
-a_test 03 Test_Under 'Check.Equal(PartOne(example), 7)'
-printf 'public Check.Verdict TestGeneric<T>(T example)\nTestGeneric(example) -> Check.Equal(1, 2)\n\n' \
+a_test 03 PartOne_test 'Check.Equal(PartOne("example.txt"), 6)'
+printf 'public :ok Old_test(binary example)\nOld_test(example) -> Check.Equal(PartOne(example), 6)\n\n' \
   >> "$YEAR/Day03/day03_test.bs"
 day 3
 status_is "exits 1" 1
-has "a name with an underscore is run and reported" "FAIL  Test_Under"
-has "a name with a type parameter is run and reported" "FAIL  TestGeneric"
+has "it is named as not run" "NOT RUN  Old_test"
+has "the test beside it is still run" "Test passed."
 
-# `bsc --api` lists a module's functions in name order, and day.sh runs them in
-# that order. `TestACrash` is named to come before `TestPartOne`, so that
-# "the tests after it still run" has a test after it.
+# The tests of a module ran in the order its file gives them (measured), so the
+# crash is written first and "the test after it" has one after it.
 echo "day.sh: a test that crashes"
 new_day 08
-a_test 08 TestACrash 'Check.Equal(PartOne("nowhere.txt"), 6)'
-a_test 08 TestPartOne 'Check.Equal(PartOne(example), 6)'
+a_test 08 Crash_test 'Check.Equal(PartOne("nowhere.txt"), 6)'
+a_test 08 PartOne_test 'Check.Equal(PartOne("example.txt"), 6)'
 printf '4\n5\n' > "$YEAR/Day08/input.txt"
 day 8
 status_is "exits 1" 1
-has "the crash is a failure" "FAIL  TestACrash"
-has "the tests after it still run" "pass  TestPartOne"
+has "the crash is a failure" "Crash_test...*failed*"
+has "the test after it still runs" "Failed: 1.  Skipped: 0.  Passed: 1."
 has "and so do the parts" "part one: 9"
 
 echo "day.sh: a day with no tests"
 new_day 09
 day 9
 status_is "exits 1" 1
-has "says there are none" "none: the module has no public function named Test"
+has "says there are none" "none: the module has no test"
 
 echo "day.sh: a part that crashes"
 new_day 04
-a_test 04 TestPartOne 'Check.Equal(PartOne(example), 6)'
+a_test 04 PartOne_test 'Check.Equal(PartOne("example.txt"), 6)'
 printf '4\nnot a number\n' > "$YEAR/Day04/input.txt"
 day 4
 status_is "exits 1" 1
@@ -253,7 +254,7 @@ has "the other part is still answered" "part two: 2"
 
 echo "day.sh: a part with a type parameter, which crashes"
 new_day 10 none
-a_test 10 TestPartOne 'Check.Equal(PartOne(example), 6)'
+a_test 10 PartOne_test 'Check.Equal(PartOne("example.txt"), 6)'
 printf '\npublic int PartTwo<T>(T path)\nPartTwo(path) -> raise :boom\n' >> "$YEAR/Day10/day10.bs"
 printf '4\n5\n' > "$YEAR/Day10/input.txt"
 day 10
@@ -262,24 +263,28 @@ has "the part is found, and its crash is reported" "part two: CRASHED"
 
 echo "day.sh: a day with part two not written yet"
 new_day 05 none
-a_test 05 TestPartOne 'Check.Equal(PartOne(example), 6)'
+a_test 05 PartOne_test 'Check.Equal(PartOne("example.txt"), 6)'
 printf '4\n5\n' > "$YEAR/Day05/input.txt"
 day 5
 status_is "exits 0" 0
 has "part one is answered" "part one: 9"
 has "part two is reported as not written" "part two: not written yet"
 
+# A test names its own example, so day.sh no longer knows which file that is.
+# A missing one is the test's crash, with OTP's reason and without the path.
+# EUnit names a module's only test with its module beside it (measured).
 echo "day.sh: a day with no worked example"
 new_day 06
-a_test 06 TestPartOne 'Check.Equal(PartOne(example), 6)'
+a_test 06 PartOne_test 'Check.Equal(PartOne("example.txt"), 6)'
 rm "$YEAR/Day06/example.txt"
 day 6
 status_is "exits 1" 1
-has "says there is no example" "there is no example.txt"
+has "the test that reads it fails" "PartOne_test (module 'Day06')...*failed*"
+has "with OTP's reason" "enoent"
 
 echo "day.sh: a day with no input"
 new_day 07
-a_test 07 TestPartOne 'Check.Equal(PartOne(example), 6)'
+a_test 07 PartOne_test 'Check.Equal(PartOne("example.txt"), 6)'
 day 7
 status_is "exits 0: a missing input is not a failure" 0
 has "says there is no input" "there is no input.txt"

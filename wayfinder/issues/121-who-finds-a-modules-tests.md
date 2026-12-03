@@ -10,8 +10,8 @@ Blocked by: —
 ## Why this was raised, and why it is withdrawn
 
 Advent of Code 2026 needed its tests found and run on the first day, and did both in shell:
-[`aoc/bin/day.sh`](../../aoc/bin/day.sh) lists a module's functions with `bsc --api` and runs each
-one whose name starts `Test`. This ticket was raised from that, and asked two questions in two
+[`aoc/bin/day.sh`](../../aoc/bin/day.sh) listed a module's functions with `bsc --api` and ran each
+one whose name started `Test`. This ticket was raised from that, and asked two questions in two
 days. Each rested on a claim that was false.
 
 **Q1, 2026-12-02: does a test fail by crashing?** It was asked on the claim that no ticket said
@@ -88,7 +88,9 @@ is EUnit's rule and not B#'s. One named any other way runs when EUnit is handed 
   hand with `-pa` on `bsc`'s output directory.
 - The AoC tests are not the shape EUnit finds. Each takes the path of the worked example and
   returns a verdict from [`aoc/2026/Check`](../../aoc/2026/Check/check.bs), where 24 §7 has a test
-  crash. That is the AoC tooling's to change, and is why `day.sh` exists.
+  crash. That is the AoC tooling's to change, and is why `day.sh` exists. **Changed 2026-12-03**
+  ([ENG-1122](https://linear.app/davewil/issue/ENG-1122)): the tests are that shape now, and
+  `day.sh` hands the day's module to EUnit.
 
 ## The withdrawn questions, as they were put
 
