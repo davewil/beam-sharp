@@ -239,6 +239,23 @@ run "$BSC" --src-root "$YEAR" -o "$T/beam" "$YEAR/Input" Lines "\"$T/nowhere.txt
 status_is "crashes" 1
 has "with OTP's reason" "enoent"
 
+echo "Input: the lines of a file"
+printf 'one\n\ntwo\nthree' > "$T/lines.txt"
+run "$BSC" --src-root "$YEAR" -o "$T/beam" "$YEAR/Input" Lines "\"$T/lines.txt\""
+status_is "exits 0" 0
+has "a blank line is dropped, and the last line needs no newline" '["one", "two", "three"]'
+: > "$T/empty.txt"
+run "$BSC" --src-root "$YEAR" -o "$T/beam" "$YEAR/Input" Lines "\"$T/empty.txt\""
+if [ "$out" = "[]" ]; then ok "an empty file has no lines"; else bad "an empty file has no lines" "$out"; fi
+run "$BSC" --src-root "$YEAR" --api "$YEAR/Input"
+has "each line is text" "list<string> Lines(binary)"
+
+echo "Input: a file that is not text"
+printf 'one\n\377\376\n' > "$T/not-utf8.txt"
+run "$BSC" --src-root "$YEAR" -o "$T/beam" "$YEAR/Input" Lines "\"$T/not-utf8.txt\""
+status_is "crashes" 1
+has "and says the file is not UTF-8" "input_is_not_utf8"
+
 # ============================================================== PuzzleText
 
 # A page with what a puzzle page has: two parts, emphasis, inline code with

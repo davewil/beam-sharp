@@ -12,9 +12,14 @@
 // the tag's own spelling.
 //
 // WHAT CROSSES INTO OTP, AND WHY IT IS WORTH READING. This is a text program,
-// and B# has no text operations of its own yet: cutting a string, replacing
-// inside one, and reading or writing a file all go through `using`. Each
-// crossing below is a row B# would need to do this job itself.
+// and B# has one text operation of its own so far, `String.Split` (F76).
+// Replacing inside a string, cutting one at its first separator only, and
+// reading or writing a file all go through `using`, and each crossing below
+// is a row B# would need to do this job itself.
+//
+// The cut at every `<` could be `String.Split` today. It is left on OTP
+// until the cut at a piece's first `>` and the replacing can move with it, so
+// that this module changes once (ENG-1123).
 //
 // aoc/bin/test-tooling.sh tests this module, on a page written for the test.
 

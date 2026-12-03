@@ -59,21 +59,26 @@ built in is Linear's, and is not kept here.
 
 | Gap | Puzzles that hit it | Workaround in the solution | Where it stands |
 |---|---|---|---|
-| sort by something other than the value itself | Day 1, Day 2 | Day 1: each `(id, count)` swapped to `(count, id)`, then `List.Sort` and `List.Reverse`. Day 2: each colour turned into its sort key, sorted, and turned back | decided, unbuilt — `SortBy`, [ticket 96](../../wayfinder/issues/96-standard-environment-breadth.md); it is in `Enum`'s roster, [ENG-453](https://linear.app/davewil/issue/ENG-453) |
-| a line of text to an `int` | Day 1, through `Input` | `:erlang.binary_to_integer` | decided, unbuilt — `Int.FromString`, [ticket 97](../../wayfinder/issues/97-conversions.md), [ENG-462](https://linear.app/davewil/issue/ENG-462) |
-| split text at a separator | Day 1 and Day 2, through `Input` | `:binary.split/3`, then `ValidateAs<list<binary>>` | decided, unbuilt — `String.Split`, ticket 96, [ENG-455](https://linear.app/davewil/issue/ENG-455) |
+| sort by something other than the value itself | Day 1, Day 2 | Day 1: each `(id, count)` swapped to `(count, id)`, then `List.Sort` and `List.Reverse`. Day 2: each colour turned into its sort key, sorted, and turned back | asked — [ticket 96](../../wayfinder/issues/96-standard-environment-breadth.md) writes it `List.SortBy` in its decisions entry and puts one `Enum` over lists and maps in Q5. Which qualifier it takes, and whether equal keys keep their order, is [ticket 124](../../wayfinder/issues/124-where-sort-by-lives.md) |
+| a line of text to an `int` | Day 1, through `Input` | `:erlang.binary_to_integer` | decided, unbuilt — `Int.FromString`, [ticket 97](../../wayfinder/issues/97-conversions.md), [ENG-462](https://linear.app/davewil/issue/ENG-462). What it raises on text that is not a number is asked: [ticket 123](../../wayfinder/issues/123-what-a-failed-conversion-raises.md) |
 | read a file | Day 1 and Day 2, through `Input` | `using :file` | asked and not yet decided — [ticket 120](../../wayfinder/issues/120-reading-a-file.md) |
 | run the tests and fail when one does | Day 1, Day 2 | `aoc/bin/day.sh` | not a gap in the language. [Ticket 24](../../wayfinder/issues/24-testing-story.md) says any BEAM runner runs a B# test, and measured, EUnit finds and runs one that takes no arguments and is named `Sum_test` ([ticket 121](../../wayfinder/issues/121-who-finds-a-modules-tests.md), withdrawn). The tests here take a path and return a verdict, so they are not that shape. That is this tooling's to change |
 
-Checked on 2026-12-02 at `1cca8c3`. The three operations were each compiled and refused:
-`Enum.SortBy` and `List.SortBy`, `Int.FromString`, `String.Split`. Reading a file had no ticket
-until 120 was raised from this table. Running tests had ticket 24. 121 was raised with that missed, asked two questions that each
-rested on a false claim, and is withdrawn.
+**Gaps the puzzles have closed.** A row moves here when the workaround has left the solution.
+
+| Gap | Puzzles that hit it | What closed it |
+|---|---|---|
+| split text at a separator | Day 1 and Day 2, through `Input` | `String.Split`, built 2026-12-03 ([F76](../../compiler/features/F76-string-rows.md)). `Input` splits with it and its `using :binary` block is gone. Neither day's own file changed |
+
+Checked on 2026-12-03 with the compiler built at `e2da295`. `String.Split` compiles and runs.
+`Enum.SortBy`, `List.SortBy` and `Int.FromString` were each compiled and refused. Reading a file
+had no ticket until 120 was raised from this table. Running tests had ticket 24. 121 was raised
+with that missed, asked two questions that each rested on a false claim, and is withdrawn.
 
 **A dictionary is not in this table.** Day 1's tally is `Map.Update(tally, id, 1, n => n + 1)`
 over a `map<int, int>`, read back with `Map.ToList`, and both are built
 ([F75](../../compiler/features/F75-list-and-map-rows.md)). Reading one key, `Map.Get`, is decided
-([ENG-324](https://linear.app/davewil/issue/ENG-324)) and was refused by the compiler at `1cca8c3`.
+([ENG-324](https://linear.app/davewil/issue/ENG-324)) and was refused by the compiler built at `e2da295`.
 No puzzle has needed it.
 
 Day 1's part two added no row: it is the same ranking read from the other end, and cost one line.
@@ -100,20 +105,30 @@ language to do its job. Where a day's solution goes through one of them, as ever
 
 **Reading an input: [`Input/input.bs`](Input/input.bs).** In August the finding was that *B# can
 express the computation and cannot read the question*. That is no longer true, and it is not yet
-free. Checked against inputs already in the repository: `Ints` over the 2019 Day 1 input sums to
-10077676, which is what `awk` gives, and `Lines` over the 2025 Day 1 input returns 4,732 lines,
-which is what `wc -l` gives. A path that cannot be read crashes with
-`case_clause (:error, :enoent)` and exit 1.
+free. Checked on 2026-12-03 against inputs already in the repository: `Ints` over the 2019 Day 1
+input sums to 10077676, which is what `awk` gives, and `Lines` over the 2025 Day 1 input returns
+4,732 lines, which is what `wc -l` gives. A path that cannot be read crashes with
+`case_clause (:error, :enoent)` and exit 1, and a file that is not UTF-8 with `input_is_not_utf8`.
 
 | Step | What `Input` does today | Where it stands |
 |---|---|---|
 | read the file | `using :file { (:ok, binary) read_file(binary path) }` | asked, not yet decided — [ticket 120](../../wayfinder/issues/120-reading-a-file.md) |
-| split into lines | `:binary.split/3`, returned as `list<term>`, then `ValidateAs<list<binary>>` | decided, unbuilt — `String.Split`, [ticket 96](../../wayfinder/issues/96-standard-environment-breadth.md), [ENG-455](https://linear.app/davewil/issue/ENG-455) |
-| a line to an `int` | `using :erlang { int binary_to_integer(binary b) }` | decided, unbuilt — `Int.FromString`, [ticket 97](../../wayfinder/issues/97-conversions.md), [ENG-462](https://linear.app/davewil/issue/ENG-462) |
+| bytes to text | `ValidateAs<string>` on the file's bytes, raising when they are not UTF-8 | built |
+| split into lines | `String.Split(text, "\n")`, then `List.Filter` to drop the empty pieces | built — [F76](../../compiler/features/F76-string-rows.md) |
+| a line to an `int` | `using :erlang { int binary_to_integer(binary b) }` | decided, unbuilt — `Int.FromString`, [ticket 97](../../wayfinder/issues/97-conversions.md), [ENG-462](https://linear.app/davewil/issue/ENG-462); [ticket 123](../../wayfinder/issues/123-what-a-failed-conversion-raises.md) asks what it raises |
 
-The `String` rows take and return `string` ([ENG-455](https://linear.app/davewil/issue/ENG-455)),
-and a file arrives as `binary`. `ValidateAs<string>` on a `binary` compiles and runs today, so
-`Input` gains that step when the rows land, and is not simply two `using` lines shorter.
+**What moving `Input` to `String.Split` cost, and what it found** (2026-12-03).
+
+- `Input` lost its `using :binary` block and an error arm that could not be reached. It gained the
+  UTF-8 check, because `String.Split` takes `string` and a file arrives as `binary`. That check's
+  error arm can be reached, and is tested.
+- `Lines` returns `list<string>` where it returned `list<binary>`. Day 1 and Day 2 did not change:
+  a `list<string>` goes where a `list<binary>` is asked for, and Day 2 still binds each line as
+  `binary` and reads it with clause heads on its bytes.
+- `String.Split` keeps the empty pieces, the one after a file's last newline among them.
+  `:binary.split/3` had an option that dropped them. Here that is a `List.Filter`.
+- A comprehension cannot bind a `string`. `[l for string l in lines]` is refused with *`string`
+  cannot name a pattern*, and the message goes on to say why and that matching one is not built.
 
 **Turning a puzzle page into text: [`../tools/PuzzleText/puzzle_text.bs`](../tools/PuzzleText/puzzle_text.bs).**
 It cuts the page
@@ -124,8 +139,9 @@ Everything that touches the text itself is OTP's:
 
 | Step | What `PuzzleText` does today | Where it stands |
 |---|---|---|
-| cut the page at `<`, and a piece at its first `>` | `:binary.split/2` and `/3`, each through `ValidateAs<list<binary>>` and an error arm that cannot be reached | `String.Split`, as above |
-| decode `&lt;` and the other four entities | `:binary.replace/4`, five times in a pipeline | decided, unbuilt — `String.Replace`, ticket 96, ENG-455 |
+| cut the page at every `<` | `:binary.split/3`, through `ValidateAs<list<binary>>` and an error arm that cannot be reached | `String.Split` would do it today. Left on OTP until the two rows below can move with it, so the module changes once: [ENG-1123](https://linear.app/davewil/issue/ENG-1123) |
+| cut a piece at its first `>` | `:binary.split/2`, the same way | no row. `String.Split` cuts at every separator, and putting the rest back together needs `String.Join`, which is in ticket 96's roster and not built ([ENG-455](https://linear.app/davewil/issue/ENG-455)) |
+| decode `&lt;` and the other four entities | `:binary.replace/4`, five times in a pipeline | named by ticket 96, unbuilt — `String.Replace`. Whether it replaces every occurrence is asked: [ticket 122](../../wayfinder/issues/122-string-replace-every-occurrence.md) |
 | read the page, write the text | `:file.read_file/1`, `:file.write_file/2` | ticket 120 asks about reading; writing follows only from a yes |
 
 One thing it tripped on: a foreign parameter cannot be called `with`, because `with` is a keyword.
@@ -146,10 +162,11 @@ that crashes is exit 1 too. Making these tests the shape ticket 24 describes is 
 do, and is not done: [ENG-1122](https://linear.app/davewil/issue/ENG-1122).
 
 **One error message sends you the wrong way.** `Int.FromString(s)` is refused with *Int is called
-but never imported: add `using Int`*, and `String.Split(s, "\n")` with the same words about
-`String`. Tickets 96 and 97 decided both names, but neither qualifier is reserved until its rows
-are built, so the compiler takes each for a module of yours. `Map.Get`, under a qualifier that is
-reserved, gets the accurate message: *`Map` has no operation of that name*.
+but never imported: add `using Int`*, and `Enum.SortBy(xs, f)` with the same words about `Enum`.
+Tickets 96 and 97 decided both qualifiers, but neither is reserved until a row under it is built,
+so the compiler takes each for a module of yours. `String` was a third until F76 reserved it.
+`String.Replace` now gets the accurate message, *`String` has no operation of that name*, as
+`Map.Get` and `List.SortBy` do under theirs.
 
 ## The 2026 inputs and puzzle text are not in this repository
 

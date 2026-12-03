@@ -1,19 +1,15 @@
 // Reading a puzzle input, for every day of 2026.
 //
-// THIS MODULE IS A WORKAROUND, AND ITS EXISTENCE IS A FINDING. B# has no file
-// read, no string split and no integer parse of its own yet, so all three
-// cross into OTP here. Two are decided and unbuilt, and one is being asked:
+// THIS MODULE IS A WORKAROUND, AND ITS EXISTENCE IS A FINDING. B# splits text
+// itself, with `String.Split` (F76). It has no file read and no integer parse
+// of its own yet, so those two cross into OTP here:
 //
-//   splitting   `String.Split`   — ticket 96, a row over `string:split/3`
-//   parsing     `Int.FromString` — ticket 97
 //   reading     not yet decided  — ticket 120 asks whether `File.Read` exists
+//   parsing     `Int.FromString` — decided by ticket 97, and not built
 //
 // aoc/bin/test-tooling.sh tests this module, through a made-up day.
 //
-// When one of those ships, the matching `using` line below goes. The `String`
-// rows take `string` and a file arrives as `binary`, so the read will also
-// pass through `ValidateAs<string>`. The aim is that a day calling through
-// here does not change; that is not shown until the rows exist.
+// When one of those ships, the matching `using` line below goes.
 
 module Input
 
@@ -25,30 +21,26 @@ using :file {
     (:ok, binary) read_file(binary path)
 }
 
-// `list<binary>` is more than one guard decides, so the split comes back as
-// `list<term>` and is walked once by `ValidateAs`.
-using :binary {
-    list<term> split(binary subject, binary pattern, list<atom> opts)
-}
-
 using :erlang {
     int binary_to_integer(binary b)
 }
 
-// Every non-empty line of the file, in order.
-public list<binary> Lines(binary path)
-Lines(path) -> Unwrap(:file.read_file(path))
+// Every non-empty line of the file, in order. `String.Split` cuts at every
+// newline and keeps the empty pieces, the one after the last newline among
+// them, so those are dropped here.
+public list<string> Lines(binary path)
+Lines(path) -> String.Split(Text(:file.read_file(path)), "\n") |> List.Filter(l => l != "")
 
-private list<binary> Unwrap((:ok, binary) contents)
-Unwrap((:ok, b)) -> Checked(ValidateAs<list<binary>>(:binary.split(b, "\n", [:global, :trim_all])))
-
-// `:binary.split/3` on a binary returns binaries and nothing else, so the
-// error arm cannot be reached. It is written because the type says it can,
-// and it raises: an empty list here would let a puzzle answer 0 and look
+// A file arrives as `binary` and `String.Split` takes `string`, so the bytes
+// are checked to be UTF-8 once, here. A file that is not UTF-8 is no puzzle
+// input, and it raises: an empty list would let a puzzle answer 0 and look
 // solved.
-private list<binary> Checked(result<list<binary>, ValidationError> r)
-Checked((:error, _)) -> raise :split_returned_no_binaries
-Checked(lines)       -> lines
+private string Text((:ok, binary) contents)
+Text((:ok, b)) -> Utf8(ValidateAs<string>(b))
+
+private string Utf8(result<string, ValidationError> r)
+Utf8((:error, _)) -> raise :input_is_not_utf8
+Utf8(text)        -> text
 
 // A file of one integer per line.
 public list<int> Ints(binary path)
