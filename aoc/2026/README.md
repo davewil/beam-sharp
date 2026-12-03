@@ -50,6 +50,7 @@ A puzzle is **solved** only when the site accepted the answer. `puzzle.md` carri
 |---|---|
 | Day 1 | **solved**, both parts: the site accepted 689672100 and 157068288 |
 | Day 2 | **solved**, both parts: the site accepted 3895 and 6337 |
+| Day 3 | **solved**, both parts: the site accepted 300 and 1219 |
 
 ## What each puzzle needed that B# does not have
 
@@ -65,8 +66,7 @@ built in is Linear's, and is not kept here.
 | read a file | Day 1, Day 2 and Day 3, through `Input` | `using :file` | decided 2026-12-03, unbuilt — `File.Read`, [ticket 120](../../wayfinder/issues/120-reading-a-file.md), [ENG-1128](https://linear.app/davewil/issue/ENG-1128) |
 | say what a test expected, and crash when it got something else | Day 1, Day 2, Day 3, through `Check` | `Check.Equal` and `Check.Each`, which `raise` what was wanted and what was got: `(:expected, want, :got, got)`, or `(:expected_count, m, :got, n)` for two lists of different lengths | [Ticket 24](../../wayfinder/issues/24-testing-story.md) §7's example calls `Assert` and `Fail`. Neither exists: a call to either is refused as one to a function nothing declares, and no ticket says what they are (grepped 2026-12-03). [ENG-1130](https://linear.app/davewil/issue/ENG-1130) |
 | hand a day's tests to a runner | Day 1, Day 2, Day 3 | `aoc/bin/day.sh`: `bsc -o`, then `erl -eval` calling `eunit:test/1` | not a gap in the language. Ticket 24 says any BEAM runner runs a B# test, and EUnit does: [ticket 121](../../wayfinder/issues/121-who-finds-a-modules-tests.md), withdrawn, has the transcripts. `bsc` has no command for the step between. [ENG-1131](https://linear.app/davewil/issue/ENG-1131) |
-| a set: a collection asked only whether a value is in it | Day 3 | the trees' positions are the keys of a `map<(int, int), bool>` built with `Map.FromList`. Every value is `true` and none is read: the map is asked `Map.Has` | no ticket names a set. Grepped `wayfinder/issues/`, `LANGUAGE.md` and `CONTEXT.md` on 2026-12-03 for `Set.`, `set<`, `MapSet` and `` `Set` ``: three hits, each a list of what Elm's ports reject. `set<int>` is refused with *no type named set takes a type argument*, and `Set.Has` as a module never imported. [ENG-1132](https://linear.app/davewil/issue/ENG-1132) |
-| number the items of a list | Day 3 | `Numbered`, which zips the rows with `List.Seq(0, List.Length(rows) - 1)` | no ticket names one. Grepped the same three on 2026-12-03 for `WithIndex`, `with_index`, `Indexed` and `Enumerate`, and [ticket 96](../../wayfinder/issues/96-standard-environment-breadth.md)'s roster and [ticket 118](../../wayfinder/issues/118-the-list-and-map-rows-that-need-a-decision.md) have no row for it. `List.Indexed` and `List.WithIndex`, two guesses at a name, are each refused with *`List` has no operation of that name*. [ENG-1133](https://linear.app/davewil/issue/ENG-1133) |
+| number the items of a list | Day 3 | two helpers. `Numbered` zips the rows with `List.Seq(0, List.Length(rows) - 1)`, and `Cols` carries a count through its clause heads as it walks a row's bytes | no ticket names one. Grepped the same three on 2026-12-03 for `WithIndex`, `with_index`, `Indexed` and `Enumerate`, and [ticket 96](../../wayfinder/issues/96-standard-environment-breadth.md)'s roster and [ticket 118](../../wayfinder/issues/118-the-list-and-map-rows-that-need-a-decision.md) have no row for it. `List.Indexed` and `List.WithIndex`, two guesses at a name, are each refused with *`List` has no operation of that name*. [ENG-1133](https://linear.app/davewil/issue/ENG-1133) |
 
 **Gaps the puzzles have closed.** A row moves here when the workaround has left the solution.
 
@@ -104,7 +104,7 @@ about this.
   raising on a letter that is not a colour. Both parts are one walk over that list, and part two
   is the same walk after a sort. Writing part one's distance as zipped pairs also compiles today
   and is parked in [ENG-1116](https://linear.app/davewil/issue/ENG-1116).
-- **Day 3**: everything apart from reading the input, the set and the numbering. Every two trees
+- **Day 3**: everything apart from reading the input and the numbering. Every two trees
   in a row come out of one comprehension, three generators and a `when` that compares two of
   the names they bind. A row is read into the columns that hold a tree by clause heads on its
   bytes, as Day 2 read its letters. A position is a pair, and a map takes a pair as its key. The
@@ -112,10 +112,16 @@ about this.
   triple apart in its head, `Below(trees, (r, a, b))`. Two things were refused on the way. A
   `when` cannot call a function, which
   [ticket 114](../../wayfinder/issues/114-comprehensions-revisited.md) decided, so the test for
-  a square is a `List.Filter`. And a typed name inside a tuple pattern, `(int r, binary row)`,
+  a square is a `List.Filter`. And a type prefix inside a tuple pattern, `(int r, binary row)`,
   is refused with a message that says it is not built yet, so the names there are bare. The two
   other ways to look for squares, from each tree at every size and from every position at every
   size, were each run once on a made-up grid, and neither needed anything more.
+- **Day 3's map of `true` is not a row above**, because the solution could avoid it. The trees'
+  positions are the keys of a `map<(int, int), bool>`, every value is `true`, and the map is
+  only asked `Map.Has`. The same positions as a list, asked with `List.Contains`, give both
+  answers, and part two then takes 2.3 seconds where the map takes 0.2 (measured 2026-12-03 on
+  the real input, compile included). A set would say what the map is for. No ticket names one,
+  and it is logged and not built: [ENG-1132](https://linear.app/davewil/issue/ENG-1132).
 
 ## Before any puzzle: what the tooling needed
 

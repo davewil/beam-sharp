@@ -30,8 +30,8 @@ using :erlang {
 public list<string> Lines(binary path)
 Lines(path) -> NonEmpty(Text(:file.read_file(path)))
 
-// The file's lines in groups, for a file of several things with blank lines
-// between one and the next. Two newlines in a row end a group. Three or more
+// The file's lines in groups, for a file of several things with empty lines
+// between one and the next. Two newlines in a row end a group. Four or more
 // in a row, or two at either end of the file, cut off a piece with no line in
 // it, and that is no group.
 public list<list<string>> Groups(binary path)
