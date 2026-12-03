@@ -18,8 +18,8 @@ signature over the OTP function that already does it. Its roster names `List`, `
 `Binary`, the conversions, `Process`, `GenServer`, `Supervisor`, `Logger` and a time row. It names
 no file operation. No other ticket does either: [56](56-foreign-value-returned-error.md) and
 [74](74-a-failed-guard-under-a-declared-channel.md) use `file:read_file/1` as their example of a
-foreign call, and 96's own survey counts it among five foreign imports. Linear has no issue for a
-`File` operation other than this one. So whether a B# program
+foreign call, and 96's own survey counts it among five foreign imports. A search of the Linear
+project for `File.Read` returned no other issue on its first page; later pages were not read. So whether a B# program
 reads a file through the standard environment or through a `using :file` block has not been asked.
 
 ## Round 1 — 2026-12-02

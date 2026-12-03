@@ -18,6 +18,10 @@ failing test is or what runs tests. [24](24-testing-story.md) had said both:
 Q1 asked for 24 §7 to be decided again, so it is withdrawn. Its text is kept below because it was
 put to David on 2026-12-02. What is left is narrower: a measurement against 24's second line.
 
+One caution on that reading. 24's `## Decisions entry` says only *"Tests are ordinary beam-sharp,
+no exemption"*. That the crash is the assertion is in §7's body and not in the entry. If §7 is
+read as describing the BEAM's idiom and not as deciding B#'s, Q1 is open after all and comes back.
+
 ## Why this is raised
 
 24 decided that a test is ordinary B#, that its crash is the assertion, and that any BEAM runner
@@ -56,6 +60,9 @@ Expect(got, want)   -> raise (:expected, want, :got, got)
 It compiles today. `TestSum` fails and `TestLength` passes.
 
 ### What a BEAM runner does with it today
+
+Both transcripts are condensed from `erl -noshell -eval` runs: the prompts are added, and EUnit's
+own stack frames are cut.
 
 Handed the module, EUnit finds nothing:
 

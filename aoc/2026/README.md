@@ -67,7 +67,7 @@ built in is Linear's, and is not kept here.
 
 Checked on 2026-12-02 at `1cca8c3`. The three operations were each compiled and refused:
 `Enum.SortBy` and `List.SortBy`, `Int.FromString`, `String.Split`. Reading a file had no ticket
-and no Linear issue until 120 was raised from this table. Running tests had ticket 24, which put
+until 120 was raised from this table. Running tests had ticket 24, which put
 the runner out of scope; 121 was raised with that missed, and corrected the next day.
 
 **A dictionary is not in this table.** Day 1's tally is `Map.Update(tally, id, 1, n => n + 1)`
