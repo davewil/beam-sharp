@@ -1751,14 +1751,10 @@ declared_rows() ->
      {{'Map', 'Merge', 2},      {maps, merge},      [1, 2], "map<K, V> Merge<K, V>(map<K, V> a, map<K, V> b)"},
      {{'Map', 'Take', 2},       {maps, with},       [2, 1], "map<K, V> Take<K, V>(map<K, V> m, list<term> keys)"},
      {{'Map', 'Drop', 2},       {maps, without},    [2, 1], "map<K, V> Drop<K, V>(map<K, V> m, list<term> keys)"},
-     %% OTP's `string` reads text by grapheme cluster and keeps valid UTF-8, so
-     %% each row takes and returns `string` and never `binary` (ENG-455).
+     %% OTP's `string` keeps valid UTF-8, so the row takes and returns `string`
+     %% and never `binary` (ENG-455). `all` is ticket 96 Q1's own spelling.
      {{'String', 'Split', 2},   {string, split},    [1, 2, {atom, all}],
-      "list<string> Split(string s, string separator)"},
-     %% `string:replace/4` hands back the pieces, so the row is generated
-     %% around it to answer one `string`.
-     {{'String', 'Replace', 3}, generated,          [1, 2, 3],
-      "string Replace(string s, string pattern, string replacement)"}].
+      "list<string> Split(string s, string separator)"}].
 
 reserved_table() -> [K || {K, _} <- standard_table()].
 

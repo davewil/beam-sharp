@@ -2139,7 +2139,7 @@ calls its fun the other way round. Standard-library breadth is in scope, one row
 operation; the rows built today are `Sum`, `Length`, `Reverse`, `Sort`, `Map`, `Filter`, `Fold`,
 `FoldRight`, `Seq`, `Concat`, `Zip`, `Flatten`, `Insert`, `Contains`, `Delete` and `Duplicate` under
 `List`; `FromList`, `ToList`, `Put`, `Remove`, `Update`, `Has`, `Keys`, `Values`, `Size`, `Merge`,
-`Take` and `Drop` under `Map`; `Split` and `Replace` under `String`; `Term.Compare` and
+`Take` and `Drop` under `Map`; `Split` under `String`; `Term.Compare` and
 `Float.FromInt`. For `List` and `Map` the names, argument order and
 behaviour are Elixir's, the collection first so a pipe feeds it: `List.Zip` stops at the shorter
 list, `List.Flatten` flattens at every depth, `List.Insert` counts a negative index from the end,
@@ -2147,23 +2147,22 @@ and `Map.Update` takes a default for a missing key. A row keeps its argument's t
 over a `map<string, int>` is a `map<string, int>`, `Map.ToList` of one is a `list<(string, int)>`,
 and `List.Flatten` of a `list<int | list<int>>` is a `list<int>`.
 
-`String` holds the text operations, over OTP's `string` module:
+`String` holds the text operations, over OTP's `string` module. One is built:
 
 ```csharp
-module Slugs
+module Rows
 
 public list<string> Fields(string line)
 Fields(line) -> String.Split(line, ",")
 
-public string Slug(string title)
-Slug(title) -> title |> String.Replace(" ", "-")
+public int Width(string line)
+Width(line) -> line |> String.Split(",") |> List.Length()
 ```
 
 `String.Split` cuts at every separator, so `"a,,b"` is three pieces with an empty one in the
-middle, and `String.Replace` replaces every occurrence. Each takes and returns `string`; a `binary`
-is refused, since nothing says its bytes are text. The names are Elixir's and the behaviour is
-OTP's `string`, which reads text by grapheme cluster and not by byte: an `e` carrying a combining
-accent is one character, so looking for `e` does not find it.
+middle. It takes and returns `string`; a `binary` is refused, since nothing says its bytes are
+text. The name is Elixir's and the behaviour is that of OTP's `string:split/3`, which is not a
+byte search: looking for `e` does not find an `e` that carries a combining accent.
 
 Looking for a value the collection cannot hold is refused, because the answer is known before the
 program runs:
@@ -3821,7 +3820,7 @@ the parser accepts back exactly what the printer emits. **shipped**
 | the query mode (`--api`) | **shipped** — F17 |
 | reserved qualifiers — `List.Sum` / `Length` / `Reverse` / `Sort` / `Map` / `Filter` / `Fold` / `FoldRight` lowered to OTP's own function, and `Term.Compare` | **shipped** — F32, F62 |
 | `List.Seq` / `Concat` / `Zip` / `Flatten` / `Insert` / `Contains` / `Delete` / `Duplicate`; `Map.FromList` / `ToList` / `Put` / `Remove` / `Update` / `Has` / `Keys` / `Values` / `Size` / `Merge` / `Take` / `Drop` | **built** — F75, not closed |
-| `String.Split` / `Replace`, over OTP's `string` | **built** — F76, not closed. The rest of `String` (`Length`, `Trim`, `Join` and the others) is not started |
+| `String.Split`, over OTP's `string` | **built** — F76, not closed. The rest of `String` (`Replace`, `Length`, `Trim`, `Join` and the others) is not started |
 | `Map.Get` and the other operations that can find nothing (`Map.Find`, `List.First` / `Last` / `At`) | not started — the crash-free half is spelled with a `?` after the qualifier's dot, `Map.?Get`, and the `?` is not built. The `map<K, V>` type itself is **shipped** — F33 — and `ValidateAs` walks one — F43 |
 | `behaviour GenServer` — the attribute, callback names, and mandatory-callback presence | **shipped** — F10 |
 | behaviour contract checked as a **type** | not started — Dialyzer does it at the boundary today |

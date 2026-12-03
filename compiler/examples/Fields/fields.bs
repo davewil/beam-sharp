@@ -1,0 +1,14 @@
+// `String.Split` is OTP's `string:split/3` with `all` (ticket 96 Q1): every
+// separator cuts, so `"a,,b"` is three fields with an empty one in the middle.
+// No `String.beam` ships and no `using` line is written; `String` is a
+// reserved qualifier, as `List` is.
+module Fields
+
+public list<string> Of(string line)
+
+Of(line) -> String.Split(line, ",")
+
+// The text comes first, so a pipe feeds it.
+public int Count(string line)
+
+Count(line) -> line |> String.Split(",") |> List.Length()

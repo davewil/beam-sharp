@@ -224,8 +224,8 @@ probe_added() {
     'module U
 
 public list<string> Go(string s)
-Go(s) -> String.Split(String.Replace(s, ";", ","), ",")
-' '"a;b,c"' \
+Go(s) -> String.Split(s, ",")
+' '"a,b,c"' \
     'module Shop.Text.String
 
 public int Split(int n)
@@ -241,7 +241,7 @@ Go(n) -> String.Split(n)
 }
 
 judge_added() {
-  judge_qualifier "$1" String '["a", "b", "c"]' 7 string:split/3 string:replace/4
+  judge_qualifier "$1" String '["a", "b", "c"]' 7 string:split/3
 }
 
 # ---------------------------------------------------------------------------
@@ -341,9 +341,9 @@ called_functions() {
 # --self-test — twenty-one defects and two correct forms.
 #
 # A check that fires on everything passes the red half and is worthless, so the
-# green half is not optional. Two of the twelve are CRY-WOLF stubs: they satisfy
-# a red probe by being too aggressive, which is the failure mode a gate written
-# only from the refusals cannot see.
+# green half is not optional. Three of the twenty-one are CRY-WOLF stubs: they
+# satisfy a red probe by being too aggressive, which is the failure mode a gate
+# written only from the refusals cannot see.
 # ---------------------------------------------------------------------------
 if [ "${1:-}" = "--self-test" ]; then
   W="$(mktemp -d)"; trap 'rm -rf "$W"' EXIT
@@ -408,10 +408,12 @@ if [ "${1:-}" = "--self-test" ]; then
     echo "  ok green on the correct form"
   fi
 
-  ## judge_qualifier, over `String` as the real run judges it. Each stub is the
-  ## correct form with one output changed.
+  ## judge_qualifier, over `String` as the real run judges it. `q_no_rows` is
+  ## master before F76, where four outputs differ. Every other stub is the
+  ## correct form with one output changed, so each of the five opinions is seen
+  ## red on its own.
   Q_VALUE='["a", "b", "c"]'
-  Q_CALLS="erlang:get_module_info/1 erlang:get_module_info/2 string:replace/4 string:split/3 unicode:characters_to_binary/1"
+  Q_CALLS="erlang:get_module_info/1 erlang:get_module_info/2 string:split/3"
   Q_BARE="error: \`String\` is a reserved qualifier, so no module may be called it"
   Q_SHADOW="error: Go calls String.Split, and \`String\` means two things here
   \`String\` is a reserved qualifier — the compiler's own operations —
@@ -435,12 +437,12 @@ if [ "${1:-}" = "--self-test" ]; then
   ## The right value from a walker the compiler wrote, with no call into `string`.
   qstub q_generated      "$Q_VALUE"  "erlang:get_module_info/1 erlang:get_module_info/2" \
                                                  "$Q_BARE"  "7"     "$Q_SHADOW"
-  ## One row lowered and the other not: each named function is wanted.
-  qstub q_half_lowered   "$Q_VALUE"  "erlang:get_module_info/1 string:split/3" \
-                                                 "$Q_BARE"  "7"     "$Q_SHADOW"
   ## A byte splitter: the right value on ASCII, from `binary` and not `string`.
-  qstub q_byte_rows      "$Q_VALUE"  "binary:replace/4 binary:split/3 erlang:get_module_info/1" \
+  qstub q_byte_rows      "$Q_VALUE"  "binary:split/3 erlang:get_module_info/1" \
                                                  "$Q_BARE"  "7"     "$Q_SHADOW"
+  ## The row lowered with `leading` where 96 Q1 wrote `all`: the import is the
+  ## same `string:split/3`, and only the answer differs.
+  qstub q_first_cut_only '["a", "b,c"]' "$Q_CALLS" "$Q_BARE" "7"    "$Q_SHADOW"
   ## The rows built and the name left free.
   qstub q_not_reserved   "$Q_VALUE"  "$Q_CALLS"  "1"        "7"     "$Q_SHADOW"
   ## CRY-WOLF: the path segment burnt, which 67 Q6 declined.
@@ -450,8 +452,8 @@ if [ "${1:-}" = "--self-test" ]; then
   ## Refused, with nothing an author can write instead.
   qstub q_no_path        "$Q_VALUE"  "$Q_CALLS"  "$Q_BARE"  "7" \
                          "error: \`String\` is a reserved qualifier"
-  judge_q() { judge_qualifier "$W/$1" String "$Q_VALUE" 7 string:split/3 string:replace/4; }
-  for bad in q_no_rows q_shipped q_generated q_half_lowered q_byte_rows q_not_reserved \
+  judge_q() { judge_qualifier "$W/$1" String "$Q_VALUE" 7 string:split/3; }
+  for bad in q_no_rows q_shipped q_generated q_byte_rows q_first_cut_only q_not_reserved \
              q_over_reserved q_no_collision q_no_path; do
     if [ -z "$(judge_q "$bad")" ]; then
       echo "  x SELF-TEST: '$bad' produced no complaint - the gate cannot see it"; fail=1

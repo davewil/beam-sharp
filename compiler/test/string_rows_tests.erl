@@ -1,8 +1,8 @@
 %%% Scenarios: compiler/features/F76-string-rows.md
-%%% Each row is read at the boundary: what the call returns, what types the
+%%% The row is read at the boundary: what the call returns, what types the
 %%% site keeps, and which OTP function the compiled module calls. A row over a
-%%% byte splitter would pass every ASCII test here, so the grapheme tests and
-%%% the import chunk are what hold the target.
+%%% byte splitter would pass every ASCII test here, so the accented-letter test
+%%% and the import chunk are what hold the target.
 -module(string_rows_tests).
 
 -include_lib("eunit/include/eunit.hrl").
@@ -47,17 +47,13 @@ imports(Root, Beam) ->
         beam_lib:chunks(Root ++ "/out/" ++ Beam ++ ".beam", [imports]),
     Is.
 
-%% An `e` carrying a combining acute accent: one grapheme cluster, two
-%% codepoints, and three bytes of which the first is an ASCII `e`.
+%% An `e` carrying a combining acute accent: two codepoints, and three bytes
+%% of which the first is an ASCII `e`.
 accented() -> "x" ++ [$e, 16#301] ++ "y".
 
 split_on_comma() ->
     "public list<string> Go(string s)\n"
     "Go(s) -> String.Split(s, \",\")\n".
-
-dash_to_plus() ->
-    "public string Go(string s)\n"
-    "Go(s) -> String.Replace(s, \"-\", \"+\")\n".
 
 %%% String.Split
 
@@ -86,9 +82,9 @@ split_cuts_at_a_non_ascii_separator_test() ->
                  value(run("public list<string> Go(int n)\n"
                            "Go(n) -> String.Split(\"1é2é3\", \"é\")\n", "Go 1"))).
 
-%% F76.3 — the text is read by grapheme cluster, as `string:split/3` reads it:
-%% an accented `e` is not an `e`, so nothing is cut. A byte splitter answers 2.
-split_reads_an_accented_letter_as_one_character_test() ->
+%% F76.3 — looking for `e` does not find an `e` that carries a combining
+%% accent, as `string:split/3` does not. A byte splitter answers 2.
+split_at_a_letter_does_not_cut_its_accented_form_test() ->
     ?assertEqual("1",
                  value(run("public int Go(int n)\n"
                            "Go(n) -> List.Length(String.Split(\"" ++ accented()
@@ -123,72 +119,14 @@ split_takes_its_text_from_a_pipe_test() ->
                  value(run("public list<string> Go(string s)\n"
                            "Go(s) -> s |> String.Split(\",\")\n", "Go '\"a,b\"'"))).
 
-%%% String.Replace
-
-%% F76.6 — every occurrence is replaced, not the first alone, and the answer
-%% is one string rather than the pieces `string:replace/4` hands back.
-replace_changes_every_occurrence_test() ->
-    ?assertEqual("\"a+b+c\"", value(run(dash_to_plus(), "Go '\"a-b-c\"'"))).
-
-replace_of_text_without_the_pattern_is_the_text_test() ->
-    ?assertEqual("\"abc\"", value(run(dash_to_plus(), "Go '\"abc\"'"))).
-
-replace_with_the_empty_string_deletes_test() ->
-    ?assertEqual("\"abc\"",
-                 value(run("public string Go(string s)\n"
-                           "Go(s) -> String.Replace(s, \"-\", \"\")\n",
-                           "Go '\"a-b-c\"'"))).
-
-%% F76.7 — non-ASCII text, pattern and replacement.
-replace_changes_a_non_ascii_pattern_test() ->
-    ?assertEqual(utf8("\"naïve cafè\""),
-                 value(run("public string Go(int n)\n"
-                           "Go(n) -> String.Replace(\"naïve café\", \"é\", \"è\")\n",
-                           "Go 1"))).
-
-%% F76.8 — by grapheme cluster, as `Split`: an accented `e` is left alone.
-replace_reads_an_accented_letter_as_one_character_test() ->
-    Body = "public bool Go(int n)\n"
-           "Go(n) -> String.Replace(\"" ++ accented() ++ "\", \"e\", \"o\") == \""
-           ++ accented() ++ "\"\n",
-    ?assertEqual(":true", value(run(Body, "Go 1"))).
-
-%% F76.9 — the answer is a string, so another row takes it.
-replace_is_a_string_test() ->
-    ok_rc(compile(dash_to_plus())),
-    Out = compile("public int Go(string s)\n"
-                  "Go(s) -> String.Replace(s, \"-\", \"+\")\n"),
-    bad_rc(Out),
-    has(Out, "returns a value its signature does not declare"),
-    ?assertEqual("[\"a\", \"b\", \"c\"]",
-                 value(run("public list<string> Go(string s)\n"
-                           "Go(s) -> String.Split(String.Replace(s, \";\", \",\"), \",\")\n",
-                           "Go '\"a;b,c\"'"))).
-
-replace_refuses_a_binary_test() ->
-    Out = compile("public string Go(string s, binary b)\n"
-                  "Go(s, b) -> String.Replace(s, \"-\", b)\n"),
-    bad_rc(Out),
-    has(Out, "hands String.Replace an argument it does not accept"),
-    has(Out, "argument 3").
-
-replace_takes_its_text_from_a_pipe_test() ->
-    ?assertEqual("\"a+b\"",
-                 value(run("public string Go(string s)\n"
-                           "Go(s) -> s |> String.Replace(\"-\", \"+\")\n",
-                           "Go '\"a-b\"'"))).
-
 %%% The artefact
 
-%% F76.10 — both rows are calls into OTP's `string`, and no `String` ships.
-the_rows_call_otps_string_module_test() ->
-    {Root, Out} = compile_set_([caller(
-        "public list<string> Go(string s)\n"
-        "Go(s) -> String.Split(String.Replace(s, \";\", \",\"), \",\")\n")]),
+%% F76.6 — the row is a call into OTP's `string`, and no `String` ships.
+the_row_calls_otps_string_module_test() ->
+    {Root, Out} = compile_set_([caller(split_on_comma())]),
     ok_rc(Out),
     Is = imports(Root, "P"),
     ?assert(lists:member({string, split, 3}, Is)),
-    ?assert(lists:member({string, replace, 4}, Is)),
     ?assertEqual([], [M || {M, _, _} <- Is, hd(atom_to_list(M)) < $a]),
     ?assertNot(filelib:is_regular(Root ++ "/out/String.beam")).
 
@@ -200,7 +138,7 @@ shop_text_string() ->
      "public int Split(string s, string sep)\n"
      "Split(s, sep) -> 7\n"}.
 
-%% F76.11 — `String` is taken as a whole module name, and only as that.
+%% F76.7 — `String` is taken as a whole module name, and only as that.
 a_module_called_string_is_refused_test() ->
     Out = compile_set([{"String.bs", "module String\n"
                                      "public int Go(int n)\n"
@@ -211,7 +149,7 @@ a_module_called_string_is_refused_test() ->
 a_path_ending_in_string_is_still_a_module_test() ->
     ?assertEqual("7", value(run_set([shop_text_string()], "Split '\"a\"' '\",\"'"))).
 
-%% F76.12 — a namespace import that short-qualifies a module to `String`
+%% F76.8 — a namespace import that short-qualifies a module to `String`
 %% makes the call mean two things, and the refusal hands over the full path.
 a_namespace_import_shadowing_string_is_refused_at_the_call_test() ->
     Out = compile_set([{"R.bs",
@@ -234,7 +172,7 @@ the_full_path_reaches_the_users_module_test() ->
                                 shop_text_string()],
                                "Go '\"a\"'"))).
 
-%% F76.13 — an operation `String` lacks is refused by name, and never as a
+%% F76.9 — an operation `String` lacks is refused by name, and never as a
 %% missing import: `using String` is advice that cannot work.
 an_operation_string_lacks_is_refused_by_name_test() ->
     Out = compile("public string Go(string s)\n"
