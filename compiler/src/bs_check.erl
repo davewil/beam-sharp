@@ -1696,7 +1696,7 @@ implements_advice(P, Name) ->
 %%% Rationale: compiler/features/F32-reserved-qualifiers.md.
 
 %% `Map` is reserved even without operations.
-reserved_qualifiers() -> ['List', 'Map', 'Term', 'Float', 'String'].
+reserved_qualifiers() -> ['List', 'Map', 'Term', 'Float', 'String', 'Int'].
 
 %% The standard environment's rows: `{Qualifier, Name, Arity}` and the OTP
 %% function that already does it, or `generated` where none answers in B#'s
@@ -1759,7 +1759,11 @@ declared_rows() ->
      %% Every occurrence (ticket 122). `string:replace/4` hands back the
      %% pieces, so the row is generated around it to answer one `string`.
      {{'String', 'Replace', 3}, generated,          [1, 2, 3],
-      "string Replace(string s, string pattern, string replacement)"}].
+      "string Replace(string s, string pattern, string replacement)"},
+     %% Text that is no integer raises `(:badarg, text)` (ticket 123), so the
+     %% row is generated around `binary_to_integer/1` to catch its bare `badarg`.
+     {{'Int', 'FromString', 1}, generated,          [1],
+      "int FromString(string s)"}].
 
 reserved_table() -> [K || {K, _} <- standard_table()].
 

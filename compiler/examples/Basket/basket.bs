@@ -1,0 +1,16 @@
+// `Int.FromString` reads text as an integer, as OTP's `binary_to_integer/1`
+// does. Text that is no integer crashes with `(:badarg, text)` (ticket 123),
+// so the line `bsc` prints names what was wrong: `crashed: badarg "1x"`.
+// No `Int.beam` ships and no `using` line is written; `Int` is a reserved
+// qualifier, as `List` is.
+module Basket
+
+public int Quantity(string field)
+
+Quantity(f) -> Int.FromString(f)
+
+// A line of quantities is their total. One bad field crashes naming that
+// field and not the line: `"10,2o,30"` is `crashed: badarg "2o"`.
+public int Total(string line)
+
+Total(line) -> List.Sum([Int.FromString(f) for f in String.Split(line, ",")])

@@ -87,6 +87,6 @@ here.
   `Int.?FromString`, whose `:error` still carries the text alone
   ([97](issues/97-conversions.md) Q2). Raised 2026-12-03 ahead of building the row; resolved
   the same day by David in one round of one question. Asked of `Int.FromString` only:
-  `Float.FromString`'s plain form meets the same question and was not asked. Not built —
-  [ENG-462](https://linear.app/davewil/issue/ENG-462).
+  `Float.FromString`'s plain form meets the same question and was not asked. Built — F77
+  ([ENG-462](https://linear.app/davewil/issue/ENG-462), in part), 2026-12-03.
 ```

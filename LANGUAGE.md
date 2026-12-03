@@ -2139,8 +2139,8 @@ calls its fun the other way round. Standard-library breadth is in scope, one row
 operation; the rows built today are `Sum`, `Length`, `Reverse`, `Sort`, `Map`, `Filter`, `Fold`,
 `FoldRight`, `Seq`, `Concat`, `Zip`, `Flatten`, `Insert`, `Contains`, `Delete` and `Duplicate` under
 `List`; `FromList`, `ToList`, `Put`, `Remove`, `Update`, `Has`, `Keys`, `Values`, `Size`, `Merge`,
-`Take` and `Drop` under `Map`; `Split` and `Replace` under `String`; `Term.Compare` and
-`Float.FromInt`. For `List` and `Map` the names, argument order and
+`Take` and `Drop` under `Map`; `Split` and `Replace` under `String`; `Term.Compare`,
+`Float.FromInt` and `Int.FromString`. For `List` and `Map` the names, argument order and
 behaviour are Elixir's, the collection first so a pipe feeds it: `List.Zip` stops at the shorter
 list, `List.Flatten` flattens at every depth, `List.Insert` counts a negative index from the end,
 and `Map.Update` takes a default for a missing key. A row keeps its argument's types: `Map.Put`
@@ -2169,6 +2169,25 @@ each piece of it; a `binary` is refused in any position, since nothing says its 
 `string:split/3` and `string:replace/4`, which are not byte searches: looking for `e` does not
 find an `e` that carries a combining accent.
 
+`Int` holds the conversions to an integer. One is built:
+
+```csharp
+module Basket
+
+public int Quantity(string field)
+Quantity(f) -> Int.FromString(f)
+
+public int Total(string line)
+Total(line) -> List.Sum([Int.FromString(f) for f in String.Split(line, ",")])
+```
+
+`Int.FromString` reads text as OTP's `binary_to_integer/1` reads it, so `Quantity` of `"42"` is
+`42` and `Total` of `"10,20,30"` is `60`. Text that is no integer crashes, and the crash names the
+text: `Quantity` of `"1x"` raises `(:badarg, "1x")`, which `bsc` prints as `crashed: badarg "1x"`,
+and `Total` of `"10,2o,30"` prints `crashed: badarg "2o"`, the field and not the line. Its text is
+a `string`; a `binary` is refused.
+<!-- Ticket 97 named the row and ticket 123 decided what the plain form raises. -->
+
 Looking for a value the collection cannot hold is refused, because the answer is known before the
 program runs:
 
@@ -2180,7 +2199,7 @@ public bool Tagged(list<atom> tags)
 Tagged(tags) -> List.Contains(tags, "urgent")
 ```
 
-**Five names are reserved: `List`, `Map`, `Term`, `Float` and `String`.** Every qualifier the
+**Six names are reserved: `List`, `Map`, `Term`, `Float`, `String` and `Int`.** Every qualifier the
 standard environment adds is reserved on the same terms. `Map` was reserved before it had an
 operation — reserving it later would have meant taking it away from a program that had already
 used it.
@@ -3827,6 +3846,7 @@ the parser accepts back exactly what the printer emits. **shipped**
 | reserved qualifiers — `List.Sum` / `Length` / `Reverse` / `Sort` / `Map` / `Filter` / `Fold` / `FoldRight` lowered to OTP's own function, and `Term.Compare` | **shipped** — F32, F62 |
 | `List.Seq` / `Concat` / `Zip` / `Flatten` / `Insert` / `Contains` / `Delete` / `Duplicate`; `Map.FromList` / `ToList` / `Put` / `Remove` / `Update` / `Has` / `Keys` / `Values` / `Size` / `Merge` / `Take` / `Drop` | **built** — F75, not closed |
 | `String.Split` and `String.Replace`, over OTP's `string` | **built** — F76, not closed. The rest of `String` (`Length`, `Trim`, `Join` and the others) is not started |
+| `Int.FromString`, the form that crashes naming the text, over OTP's `binary_to_integer/1` | **built** — F77, not closed. `Int.?FromString`, which answers a `result`, waits on the `?`. The other conversions (`String.FromInt`, `Float.FromString`, `Int.Round` and the rest) are not started |
 | `Map.Get` and the other operations that can find nothing (`Map.Find`, `List.First` / `Last` / `At`) | not started — the crash-free half is spelled with a `?` after the qualifier's dot, `Map.?Get`, and the `?` is not built. The `map<K, V>` type itself is **shipped** — F33 — and `ValidateAs` walks one — F43 |
 | `behaviour GenServer` — the attribute, callback names, and mandatory-callback presence | **shipped** — F10 |
 | behaviour contract checked as a **type** | not started — Dialyzer does it at the boundary today |
@@ -3859,7 +3879,7 @@ the parser accepts back exactly what the printer emits. **shipped**
   an **alias** (`using Orders = Shop.Orders`). <!-- tracked by ENG-219 -->
 - ~~**Stdlib shape**~~ — **decided and built**: the standard environment is the builtin type names,
   the declared aliases, the codegen obligations, and compiler-known operations inlined under the
-  reserved qualifiers `Map`, `List`, `Term`, `Float` and `String`; nothing unqualified is a function, and `raise` is a
+  reserved qualifiers `Map`, `List`, `Term`, `Float`, `String` and `Int`; nothing unqualified is a function, and `raise` is a
   keyword. *Corrected 2026-09-04: this said "Unbuilt, and the build is its own issue" until that
   build shipped.* `Map`'s own operations remain unbuilt, and ~~`raise` is still owed~~ — **`raise`
   shipped 2026-09-05 (F34)**; ~~what the error model still owes is a **writable `none`**~~ —

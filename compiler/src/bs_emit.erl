@@ -2150,7 +2150,7 @@ reserved_name(Q, Fn, Arity) ->
 
 %% Elixir's `List.insert_at/3` (ticket 118 Q3): an index past the end appends,
 %% a negative one counts from the end, and one before the start prepends.
-reserved_form({'List', 'Insert', 3}) ->
+reserved_form(Key = {'List', 'Insert', 3}) ->
     Text = "insert(Xs, I, X) ->\n"
            "    N = case I < 0 of\n"
            "            true  -> max(length(Xs) + I + 1, 0);\n"
@@ -2158,14 +2158,24 @@ reserved_form({'List', 'Insert', 3}) ->
            "        end,\n"
            "    {Before, After} = lists:split(N, Xs),\n"
            "    Before ++ [X | After].\n",
-    erl_text_form({'List', 'Insert', 3}, Text);
+    erl_text_form(Key, Text);
 %% `string:replace/4` answers the pieces around each replacement, as a list.
 %% Every piece is a `string` the caller passed or a slice of one, so joining
 %% them is a `string` again. `all` is ticket 122's answer.
-reserved_form({'String', 'Replace', 3}) ->
+reserved_form(Key = {'String', 'Replace', 3}) ->
     Text = "replace(S, Pattern, Replacement) ->\n"
            "    unicode:characters_to_binary(string:replace(S, Pattern, Replacement, all)).\n",
-    erl_text_form({'String', 'Replace', 3}, Text);
+    erl_text_form(Key, Text);
+%% OTP's `badarg` names nothing. Ticket 123: the row raises the tagged pair
+%% that carries the text, which `bsc` prints as `crashed: badarg "1x"`. The
+%% BIF is written with its module so that no function of the author's can be
+%% the one called.
+reserved_form(Key = {'Int', 'FromString', 1}) ->
+    Text = "from_string(S) ->\n"
+           "    try erlang:binary_to_integer(S)\n"
+           "    catch error:badarg -> erlang:error({badarg, S})\n"
+           "    end.\n",
+    erl_text_form(Key, Text);
 reserved_form({'Term', 'Compare', 2}) ->
     A = {var, ?A, 'Bs@a'},
     B = {var, ?A, 'Bs@b'},

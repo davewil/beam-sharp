@@ -47,9 +47,11 @@
 # programs differ: the row answers, the beam calls the OTP function the row names
 # and no capitalised module, `module <Q>` is refused, `module Shop.Text.<Q>` is
 # not, and a namespace import that short-qualifies a module to `<Q>` is refused at
-# the call with the full path printed. `String` is the first (F76). The probe
-# reads the beam's imports as `module:function/arity`, because `erlang` is in
-# every beam and a row over a BIF would pass a check on the module alone.
+# the call with the full path printed. `String` is the first (F76) and `Int` the
+# second (F77), which adds one output of its own: what a failed conversion
+# raises. The probe reads the beam's imports as `module:function/arity`, because
+# `erlang` is in every beam and a row over a BIF would pass a check on the
+# module alone.
 #
 # P7's second half is a real regression risk rather than a hypothetical. Measured
 # on 2026-09-04, before this feature: `List.Frobnicate([n])` was refused with
@@ -238,6 +240,27 @@ using Shop.Text
 public int Go(int n)
 Go(n) -> String.Split(n)
 '
+  probe_qualifier "$1" Int \
+    'module U
+
+public int Go(string s)
+Go(s) -> Int.FromString(s)
+' '"42"' \
+    'module Shop.Text.Int
+
+public int FromString(int n)
+FromString(n) -> n + 6
+' 'FromString 1' \
+    'module S
+
+using Shop.Text
+
+public int Go(int n)
+Go(n) -> Int.FromString(n)
+'
+  ## The same program over text that is no integer: what it raises is ticket
+  ## 123's answer, and none of the five outputs above can see it.
+  "$BSC" --src-root "$1/Int/src" "$1/Int/src/U" Go '"1x"' > "$1/Int/crash.out" 2>&1 || true
 }
 
 ## The probe's text holds two `;` and one `,`, so each row's `all` shows in the
@@ -247,8 +270,19 @@ judge_string() {
   judge_qualifier "$1" String '["a", "b", "c", "d"]' 7 string:split/3 string:replace/4
 }
 
+## `Int.FromString` of text that is no integer raises the tagged pair
+## `(:badarg, text)` (ticket 123), which `bsc` prints as its tag and detail.
+judge_int() {
+  local crash
+  judge_qualifier "$1" Int 42 7 erlang:binary_to_integer/1
+  crash="$(cat "$1/Int/crash.out")"
+  [ "$crash" = 'crashed: badarg "1x"' ] || \
+    echo "Int crash: Int.FromString of \"1x\" gave '$crash', wanted 'crashed: badarg \"1x\"' — ticket 123 raises the tagged pair naming the text"
+}
+
 judge_added() {
   judge_string "$1"
+  judge_int "$1"
 }
 
 # ---------------------------------------------------------------------------
@@ -345,10 +379,10 @@ called_functions() {
 }
 
 # ---------------------------------------------------------------------------
-# --self-test — twenty-three defects and two correct forms.
+# --self-test — twenty-seven defects and three correct forms.
 #
 # A check that fires on everything passes the red half and is worthless, so the
-# green half is not optional. Three of the twenty-three are CRY-WOLF stubs: they
+# green half is not optional. Three of the twenty-seven are CRY-WOLF stubs: they
 # satisfy a red probe by being too aggressive, which is the failure mode a gate
 # written only from the refusals cannot see.
 # ---------------------------------------------------------------------------
@@ -480,8 +514,51 @@ if [ "${1:-}" = "--self-test" ]; then
     echo "  ok green on the correct qualifier form"
   fi
 
+  ## judge_int. The five opinions are seen red over `String` above, so `Int`
+  ## carries what is its own: master before F77, a row over another BIF, and
+  ## the two other things a failed conversion could raise.
+  I_CALLS="erlang:binary_to_integer/1 erlang:error/1 erlang:get_module_info/1 erlang:get_module_info/2"
+  I_BARE="error: \`Int\` is a reserved qualifier, so no module may be called it"
+  I_SHADOW="error: Go calls Int.FromString, and \`Int\` means two things here
+  \`Int\` is a reserved qualifier — the compiler's own operations —
+  and a \`using\` line also short-qualifies these to it:
+    Shop.Text.Int.FromString(...)"
+  I_CRASH='crashed: badarg "1x"'
+  istub() {
+    mkdir -p "$W/$1/Int"
+    printf '%s' "$2" > "$W/$1/Int/value.out"; printf '%s' "$3" > "$W/$1/Int/calls.out"
+    printf '%s' "$4" > "$W/$1/Int/bare.out";  printf '%s' "$5" > "$W/$1/Int/dotted.out"
+    printf '%s' "$6" > "$W/$1/Int/shadow.out"; printf '%s' "$7" > "$W/$1/Int/crash.out"
+  }
+  #                     value  calls       bare       dotted  shadow       crash
+  istub i_good          "42"   "$I_CALLS"  "$I_BARE"  "7"     "$I_SHADOW"  "$I_CRASH"
+  ## Master before F77: `Int` was an unimported module.
+  istub i_no_rows       "error: Int is called but never imported" "BEAM-UNREADABLE" \
+                                           "1"        "7"     "7" \
+                        "error: Int is called but never imported"
+  ## The right value from another BIF of the same module: `erlang` is in every
+  ## beam, so only the function tells this from the row.
+  istub i_other_bif     "42"   "erlang:binary_to_list/1 erlang:error/1 erlang:get_module_info/1 erlang:get_module_info/2 erlang:list_to_integer/1" \
+                                           "$I_BARE"  "7"     "$I_SHADOW"  "$I_CRASH"
+  ## OTP's own `badarg` let through: it names nothing.
+  istub i_bare_badarg   "42"   "$I_CALLS"  "$I_BARE"  "7"     "$I_SHADOW"  "crashed: error:badarg"
+  ## The text raised alone, the answer ticket 123 did not take.
+  istub i_text_alone    "42"   "$I_CALLS"  "$I_BARE"  "7"     "$I_SHADOW"  'crashed: error:<<"1x">>'
+  for bad in i_no_rows i_other_bif i_bare_badarg i_text_alone; do
+    if [ -z "$(judge_int "$W/$bad")" ]; then
+      echo "  x SELF-TEST: '$bad' produced no complaint - the gate cannot see it"; fail=1
+    else
+      echo "  ok red on $bad"
+    fi
+  done
+  if [ -n "$(judge_int "$W/i_good")" ]; then
+    echo "  x SELF-TEST: the CORRECT form of Int was rejected -"; judge_int "$W/i_good"; fail=1
+  else
+    echo "  ok green on the correct form of Int"
+  fi
+
   [ "$fail" -eq 0 ] || { echo "self-test FAILED"; exit 1; }
-  echo "self-test passed: twenty-three defects seen, both correct forms accepted"
+  echo "self-test passed: twenty-seven defects seen, all three correct forms accepted"
   exit 0
 fi
 
@@ -491,4 +568,4 @@ probe "$W"
 probe_added "$W"
 out="$(judge "$W"; judge_added "$W")"
 if [ -n "$out" ]; then echo "$out"; exit 1; fi
-echo "  ok         List/Term/Map/Float/String are reserved qualifiers, lowered to OTP at the site or through a function written into the module, and refused when shadowed; Map's rows lower to maps and String's to string"
+echo "  ok         List/Term/Map/Float/String/Int are reserved qualifiers, lowered to OTP at the site or through a function written into the module, and refused when shadowed; Map's rows lower to maps, String's to string, and Int.FromString raises (:badarg, text)"
