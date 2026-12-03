@@ -41,6 +41,16 @@
 # capitalised module. P2 alone cannot see a `Map` row that generated a local
 # walker: the probe there calls only `List`.
 #
+# A QUALIFIER ADDED AFTER `List` AND `Map` IS JUDGED BY ONE FUNCTION, `judge_qualifier`.
+# Ticket 96 Q6 gave every qualifier the standard environment adds its name on the
+# terms `List` took it, so the opinions are the same five for each and only the
+# programs differ: the row answers, the beam calls the OTP function the row names
+# and no capitalised module, `module <Q>` is refused, `module Shop.Text.<Q>` is
+# not, and a namespace import that short-qualifies a module to `<Q>` is refused at
+# the call with the full path printed. `String` is the first (F76). The probe
+# reads the beam's imports as `module:function/arity`, because `erlang` is in
+# every beam and a row over a BIF would pass a check on the module alone.
+#
 # P7's second half is a real regression risk rather than a hypothetical. Measured
 # on 2026-09-04, before this feature: `List.Frobnicate([n])` was refused with
 # "List is called but never imported", hinting "add `using List`". Falling back to
@@ -135,6 +145,106 @@ judge() {
 }
 
 # ---------------------------------------------------------------------------
+# judge_qualifier DIR Q VALUE DOTTED FUNCTION... — the gate's opinion of one
+# qualifier added since `Map`, read from `DIR/Q/{value,calls,bare,dotted,shadow}.out`.
+# VALUE is what the probe's row prints, DOTTED what the user's own
+# `Shop.Text.Q` prints, and each FUNCTION an OTP `module:function/arity` the
+# compiled beam must import.
+# ---------------------------------------------------------------------------
+judge_qualifier() {
+  local dir="$1" q="$2" want="$3" want_dotted="$4"; shift 4
+  local value calls bare dotted shadow f
+  value="$(cat "$dir/$q/value.out")"; calls="$(cat "$dir/$q/calls.out")"
+  bare="$(cat "$dir/$q/bare.out")";   dotted="$(cat "$dir/$q/dotted.out")"
+  shadow="$(cat "$dir/$q/shadow.out")"
+
+  [ "$value" = "$want" ] || \
+    echo "$q value: the probe gave '$value', wanted $want — the qualifier's rows do not resolve"
+
+  case " $calls " in
+    *" BEAM-UNREADABLE "*|*" NO-BEAM "*)
+      echo "$q calls: could not read the probe's beam — it did not compile, or the chunk was unreadable" ;;
+    *" "[[:upper:]]*)
+      echo "$q calls: the beam calls out to a capitalised module ('$calls') — \`$q\` names no module B# ships" ;;
+    *)
+      for f in "$@"; do
+        case " $calls " in
+          *" $f "*) ;;
+          *) echo "$q calls: the beam does not call $f ('$calls') — 96 Q1 lowers the row to OTP's own function" ;;
+        esac
+      done ;;
+  esac
+
+  case "$bare" in
+    *reserved*) ;;
+    *) echo "$q bare: 'module $q' was not refused as a reserved name (got '$bare')" ;;
+  esac
+  ## The control: 67 Q6 declined burning the path segment, and 96 Q6 took the
+  ## same terms. ENG-455 names this exact path.
+  [ "$dotted" = "$want_dotted" ] || \
+    echo "$q dotted: 'module Shop.Text.$q' gave '$dotted', wanted $want_dotted — only the bare name is taken"
+
+  case "$shadow" in
+    *reserved*) ;;
+    *) echo "$q shadow: a namespace import shadowing the reserved '$q' was not refused at the call (got '$shadow')" ;;
+  esac
+  case "$shadow" in
+    *"Shop.Text.$q"*) ;;
+    *) echo "$q shadow: the collision did not print the full path as the fix (got '$shadow')" ;;
+  esac
+}
+
+# probe_qualifier DIR Q USE USE-ARG USER USER-CALL SHADOW — USE is module `U`
+# calling Q's rows from `Go`, USER the user's own `Shop.Text.Q`, and SHADOW
+# module `S`, which imports the namespace and writes the short qualifier.
+# USER-CALL is unquoted on purpose: it is the function and its arguments.
+probe_qualifier() {
+  local dir="$1/$2" q="$2" use="$3" use_arg="$4" user="$5" user_call="$6" shadow="$7"
+  mkdir -p "$dir/src/U" "$dir/src/Shop/Text/$q" "$dir/src/S" "$dir/bad/$q" "$dir/out"
+  printf '%s' "$use"    > "$dir/src/U/U.bs"
+  printf '%s' "$user"   > "$dir/src/Shop/Text/$q/$q.bs"
+  printf '%s' "$shadow" > "$dir/src/S/S.bs"
+  printf 'module %s\n\npublic int Go(int n)\nGo(n) -> n\n' "$q" > "$dir/bad/$q/$q.bs"
+
+  "$BSC" --src-root "$dir/src" "$dir/src/U" Go "$use_arg" > "$dir/value.out" 2>&1 || true
+  "$BSC" --src-root "$dir/src" -o "$dir/out" "$dir/src/U" >/dev/null 2>&1 || true
+  ## As P2: an unreadable beam must be red, never an empty import list.
+  if ! called_functions "$dir/out/U.beam" > "$dir/calls.out" 2>&1; then
+    printf 'BEAM-UNREADABLE\n' > "$dir/calls.out"
+  fi
+  "$BSC" --src-root "$dir/bad" "$dir/bad/$q" Go 1 > "$dir/bare.out" 2>&1 || true
+  # shellcheck disable=SC2086
+  "$BSC" --src-root "$dir/src" "$dir/src/Shop/Text/$q" $user_call > "$dir/dotted.out" 2>&1 || true
+  "$BSC" --src-root "$dir/src" "$dir/src/S" Go 1 > "$dir/shadow.out" 2>&1 || true
+}
+
+# The qualifiers added since `Map`, one probe and one judgement each.
+probe_added() {
+  probe_qualifier "$1" String \
+    'module U
+
+public list<string> Go(string s)
+Go(s) -> String.Split(String.Replace(s, ";", ","), ",")
+' '"a;b,c"' \
+    'module Shop.Text.String
+
+public int Split(int n)
+Split(n) -> n + 6
+' 'Split 1' \
+    'module S
+
+using Shop.Text
+
+public int Go(int n)
+Go(n) -> String.Split(n)
+'
+}
+
+judge_added() {
+  judge_qualifier "$1" String '["a", "b", "c"]' 7 string:split/3 string:replace/4
+}
+
+# ---------------------------------------------------------------------------
 # probe — one directory per module, which F15 requires: a module's declaration
 # and its path are the same name written twice, so a shared `src/` is refused
 # before any of this gate's opinions are reached.
@@ -213,8 +323,22 @@ called_modules() {
       halt(0).' -- "$beam" 2>/dev/null ) || echo "NO-BEAM"
 }
 
+# Every function the beam calls remotely, as `module:function/arity`.
+called_functions() {
+  local beam="$1"
+  ( cd / && erl -noshell -eval '
+      [B] = init:get_plain_arguments(),
+      case beam_lib:chunks(B, [imports]) of
+        {ok, {_, [{imports, Is}]}} ->
+          io:format("~s~n", [lists:join(" ", [io_lib:format("~s:~s/~p", [M, F, A])
+                                              || {M, F, A} <- lists:usort(Is)])]);
+        _ -> io:format("NO-BEAM~n")
+      end,
+      halt(0).' -- "$beam" 2>/dev/null ) || echo "NO-BEAM"
+}
+
 # ---------------------------------------------------------------------------
-# --self-test — twelve defects and one correct form.
+# --self-test — twenty-one defects and two correct forms.
 #
 # A check that fires on everything passes the red half and is worthless, so the
 # green half is not optional. Two of the twelve are CRY-WOLF stubs: they satisfy
@@ -283,14 +407,73 @@ if [ "${1:-}" = "--self-test" ]; then
   else
     echo "  ok green on the correct form"
   fi
+
+  ## judge_qualifier, over `String` as the real run judges it. Each stub is the
+  ## correct form with one output changed.
+  Q_VALUE='["a", "b", "c"]'
+  Q_CALLS="erlang:get_module_info/1 erlang:get_module_info/2 string:replace/4 string:split/3 unicode:characters_to_binary/1"
+  Q_BARE="error: \`String\` is a reserved qualifier, so no module may be called it"
+  Q_SHADOW="error: Go calls String.Split, and \`String\` means two things here
+  \`String\` is a reserved qualifier — the compiler's own operations —
+  and a \`using\` line also short-qualifies these to it:
+    Shop.Text.String.Split(...)"
+  qstub() {
+    mkdir -p "$W/$1/String"
+    printf '%s' "$2" > "$W/$1/String/value.out"; printf '%s' "$3" > "$W/$1/String/calls.out"
+    printf '%s' "$4" > "$W/$1/String/bare.out";  printf '%s' "$5" > "$W/$1/String/dotted.out"
+    printf '%s' "$6" > "$W/$1/String/shadow.out"
+  }
+  #                      value       calls       bare       dotted  shadow
+  qstub q_good           "$Q_VALUE"  "$Q_CALLS"  "$Q_BARE"  "7"     "$Q_SHADOW"
+  ## Master before F76: `String` was an unimported module, so nothing compiled,
+  ## `module String` did, and the namespace import won the call.
+  qstub q_no_rows        "error: String is called but never imported" "BEAM-UNREADABLE" \
+                                                 "1"        "7"     "7"
+  ## The right value from a `String` module B# would have to ship.
+  qstub q_shipped        "$Q_VALUE"  "String:split/2 erlang:get_module_info/1" \
+                                                 "$Q_BARE"  "7"     "$Q_SHADOW"
+  ## The right value from a walker the compiler wrote, with no call into `string`.
+  qstub q_generated      "$Q_VALUE"  "erlang:get_module_info/1 erlang:get_module_info/2" \
+                                                 "$Q_BARE"  "7"     "$Q_SHADOW"
+  ## One row lowered and the other not: each named function is wanted.
+  qstub q_half_lowered   "$Q_VALUE"  "erlang:get_module_info/1 string:split/3" \
+                                                 "$Q_BARE"  "7"     "$Q_SHADOW"
+  ## A byte splitter: the right value on ASCII, from `binary` and not `string`.
+  qstub q_byte_rows      "$Q_VALUE"  "binary:replace/4 binary:split/3 erlang:get_module_info/1" \
+                                                 "$Q_BARE"  "7"     "$Q_SHADOW"
+  ## The rows built and the name left free.
+  qstub q_not_reserved   "$Q_VALUE"  "$Q_CALLS"  "1"        "7"     "$Q_SHADOW"
+  ## CRY-WOLF: the path segment burnt, which 67 Q6 declined.
+  qstub q_over_reserved  "$Q_VALUE"  "$Q_CALLS"  "$Q_BARE"  "$Q_BARE" "$Q_SHADOW"
+  ## The namespace import silently wins the short qualifier.
+  qstub q_no_collision   "$Q_VALUE"  "$Q_CALLS"  "$Q_BARE"  "7"     "7"
+  ## Refused, with nothing an author can write instead.
+  qstub q_no_path        "$Q_VALUE"  "$Q_CALLS"  "$Q_BARE"  "7" \
+                         "error: \`String\` is a reserved qualifier"
+  judge_q() { judge_qualifier "$W/$1" String "$Q_VALUE" 7 string:split/3 string:replace/4; }
+  for bad in q_no_rows q_shipped q_generated q_half_lowered q_byte_rows q_not_reserved \
+             q_over_reserved q_no_collision q_no_path; do
+    if [ -z "$(judge_q "$bad")" ]; then
+      echo "  x SELF-TEST: '$bad' produced no complaint - the gate cannot see it"; fail=1
+    else
+      echo "  ok red on $bad"
+    fi
+  done
+  if [ -n "$(judge_q q_good)" ]; then
+    echo "  x SELF-TEST: the CORRECT qualifier form was rejected -"; judge_q q_good; fail=1
+  else
+    echo "  ok green on the correct qualifier form"
+  fi
+
   [ "$fail" -eq 0 ] || { echo "self-test FAILED"; exit 1; }
-  echo "self-test passed: twelve defects seen, correct form accepted"
+  echo "self-test passed: twenty-one defects seen, both correct forms accepted"
   exit 0
 fi
 
 [ -x "$BSC" ] || { echo "no built bsc at $BSC - run rebar3 escriptize"; exit 2; }
 W="$(mktemp -d)"; trap 'rm -rf "$W"' EXIT
 probe "$W"
-out="$(judge "$W")"
+probe_added "$W"
+out="$(judge "$W"; judge_added "$W")"
 if [ -n "$out" ]; then echo "$out"; exit 1; fi
-echo "  ok         List/Term/Map/Float are reserved qualifiers, lowered to OTP at the site and refused when shadowed; Map's rows lower to maps"
+echo "  ok         List/Term/Map/Float/String are reserved qualifiers, lowered to OTP at the site and refused when shadowed; Map's rows lower to maps and String's to string"

@@ -238,6 +238,7 @@ List.Sum|qualified|List.Sum([1, 2])
 Term.Compare|qualified|Term.Compare(1, 2)
 Float.FromInt|qualified|Float.FromInt(n)
 Map.Get|qualified|Map.Get([1], 1)
+String.Split|qualified|String.Split("a,b", ",")
 EOF
 }
 

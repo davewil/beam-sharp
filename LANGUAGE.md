@@ -2139,12 +2139,31 @@ calls its fun the other way round. Standard-library breadth is in scope, one row
 operation; the rows built today are `Sum`, `Length`, `Reverse`, `Sort`, `Map`, `Filter`, `Fold`,
 `FoldRight`, `Seq`, `Concat`, `Zip`, `Flatten`, `Insert`, `Contains`, `Delete` and `Duplicate` under
 `List`; `FromList`, `ToList`, `Put`, `Remove`, `Update`, `Has`, `Keys`, `Values`, `Size`, `Merge`,
-`Take` and `Drop` under `Map`; `Term.Compare` and `Float.FromInt`. Names, argument order and
+`Take` and `Drop` under `Map`; `Split` and `Replace` under `String`; `Term.Compare` and
+`Float.FromInt`. For `List` and `Map` the names, argument order and
 behaviour are Elixir's, the collection first so a pipe feeds it: `List.Zip` stops at the shorter
 list, `List.Flatten` flattens at every depth, `List.Insert` counts a negative index from the end,
 and `Map.Update` takes a default for a missing key. A row keeps its argument's types: `Map.Put`
 over a `map<string, int>` is a `map<string, int>`, `Map.ToList` of one is a `list<(string, int)>`,
 and `List.Flatten` of a `list<int | list<int>>` is a `list<int>`.
+
+`String` holds the text operations, over OTP's `string` module:
+
+```csharp
+module Slugs
+
+public list<string> Fields(string line)
+Fields(line) -> String.Split(line, ",")
+
+public string Slug(string title)
+Slug(title) -> title |> String.Replace(" ", "-")
+```
+
+`String.Split` cuts at every separator, so `"a,,b"` is three pieces with an empty one in the
+middle, and `String.Replace` replaces every occurrence. Each takes and returns `string`; a `binary`
+is refused, since nothing says its bytes are text. The names are Elixir's and the behaviour is
+OTP's `string`, which reads text by grapheme cluster and not by byte: an `e` carrying a combining
+accent is one character, so looking for `e` does not find it.
 
 Looking for a value the collection cannot hold is refused, because the answer is known before the
 program runs:
@@ -2157,7 +2176,8 @@ public bool Tagged(list<atom> tags)
 Tagged(tags) -> List.Contains(tags, "urgent")
 ```
 
-**Three names are reserved: `List`, `Map` and `Term`.** `Map` was reserved before it had an
+**Five names are reserved: `List`, `Map`, `Term`, `Float` and `String`.** Every qualifier the
+standard environment adds is reserved on the same terms. `Map` was reserved before it had an
 operation — reserving it later would have meant taking it away from a program that had already
 used it.
 
@@ -2174,7 +2194,8 @@ Counted(n) -> List.Length([n, n])   // error: `List` means two things here
 The import itself is fine; only the call is refused, and the diagnostic names both claimants and
 prints the module's full path as the fix. Nothing is burned and nothing is silent — the quiet
 resolution other languages take here is exactly what is being refused. **shipped**
-<!-- decided by ticket 67 (and 48 for `Map`), lowered to OTP by ticket 96 Q1; built by F32 and F62 -->
+<!-- decided by ticket 67 (and 48 for `Map`), lowered to OTP by ticket 96 Q1; built by F32 and F62.
+     Ticket 96 Q6 reserves each qualifier the standard environment adds; `String` is F76's. -->
 
 ---
 
@@ -3800,6 +3821,7 @@ the parser accepts back exactly what the printer emits. **shipped**
 | the query mode (`--api`) | **shipped** — F17 |
 | reserved qualifiers — `List.Sum` / `Length` / `Reverse` / `Sort` / `Map` / `Filter` / `Fold` / `FoldRight` lowered to OTP's own function, and `Term.Compare` | **shipped** — F32, F62 |
 | `List.Seq` / `Concat` / `Zip` / `Flatten` / `Insert` / `Contains` / `Delete` / `Duplicate`; `Map.FromList` / `ToList` / `Put` / `Remove` / `Update` / `Has` / `Keys` / `Values` / `Size` / `Merge` / `Take` / `Drop` | **built** — F75, not closed |
+| `String.Split` / `Replace`, over OTP's `string` | **built** — F76, not closed. The rest of `String` (`Length`, `Trim`, `Join` and the others) is not started |
 | `Map.Get` and the other operations that can find nothing (`Map.Find`, `List.First` / `Last` / `At`) | not started — the crash-free half is spelled with a `?` after the qualifier's dot, `Map.?Get`, and the `?` is not built. The `map<K, V>` type itself is **shipped** — F33 — and `ValidateAs` walks one — F43 |
 | `behaviour GenServer` — the attribute, callback names, and mandatory-callback presence | **shipped** — F10 |
 | behaviour contract checked as a **type** | not started — Dialyzer does it at the boundary today |
@@ -3832,7 +3854,7 @@ the parser accepts back exactly what the printer emits. **shipped**
   an **alias** (`using Orders = Shop.Orders`). <!-- tracked by ENG-219 -->
 - ~~**Stdlib shape**~~ — **decided and built**: the standard environment is the builtin type names,
   the declared aliases, the codegen obligations, and compiler-known operations inlined under the
-  reserved qualifiers `Map`, `List` and `Term`; nothing unqualified is a function, and `raise` is a
+  reserved qualifiers `Map`, `List`, `Term`, `Float` and `String`; nothing unqualified is a function, and `raise` is a
   keyword. *Corrected 2026-09-04: this said "Unbuilt, and the build is its own issue" until that
   build shipped.* `Map`'s own operations remain unbuilt, and ~~`raise` is still owed~~ — **`raise`
   shipped 2026-09-05 (F34)**; ~~what the error model still owes is a **writable `none`**~~ —

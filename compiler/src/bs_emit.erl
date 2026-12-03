@@ -2162,6 +2162,16 @@ reserved_form({'List', 'Insert', 3}) ->
     {ok, {function, _, _, 3, Clauses}} = erl_parse:parse_form(Toks),
     [erl_parse:map_anno(fun(_) -> ?A end,
                         {function, ?A, reserved_name('List', 'Insert', 3), 3, Clauses})];
+%% `string:replace/4` answers the pieces around each replacement, as a list.
+%% Every piece is a `string` the caller passed or a slice of one, so joining
+%% them is a `string` again.
+reserved_form({'String', 'Replace', 3}) ->
+    Text = "replace(S, Pattern, Replacement) ->\n"
+           "    unicode:characters_to_binary(string:replace(S, Pattern, Replacement, all)).\n",
+    {ok, Toks, _} = erl_scan:string(Text),
+    {ok, {function, _, _, 3, Clauses}} = erl_parse:parse_form(Toks),
+    [erl_parse:map_anno(fun(_) -> ?A end,
+                        {function, ?A, reserved_name('String', 'Replace', 3), 3, Clauses})];
 reserved_form({'Term', 'Compare', 2}) ->
     A = {var, ?A, 'Bs@a'},
     B = {var, ?A, 'Bs@b'},
