@@ -8,6 +8,8 @@
 //   parsing     `Int.FromString` — ticket 97
 //   reading     not yet decided  — ticket 120 asks whether `File.Read` exists
 //
+// aoc/bin/test-tooling.sh tests this module, through a made-up day.
+//
 // When one of those ships, the matching `using` line below goes. The `String`
 // rows take `string` and a file arrives as `binary`, so the read will also
 // pass through `ValidateAs<string>`. The aim is that a day calling through
@@ -41,9 +43,11 @@ private list<binary> Unwrap((:ok, binary) contents)
 Unwrap((:ok, b)) -> Checked(ValidateAs<list<binary>>(:binary.split(b, "\n", [:global, :trim_all])))
 
 // `:binary.split/3` on a binary returns binaries and nothing else, so the
-// error arm cannot be reached. It is written because the type says it can.
+// error arm cannot be reached. It is written because the type says it can,
+// and it raises: an empty list here would let a puzzle answer 0 and look
+// solved.
 private list<binary> Checked(result<list<binary>, ValidationError> r)
-Checked((:error, _)) -> []
+Checked((:error, _)) -> raise :split_returned_no_binaries
 Checked(lines)       -> lines
 
 // A file of one integer per line.

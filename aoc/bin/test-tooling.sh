@@ -1,0 +1,422 @@
+#!/usr/bin/env bash
+#
+# Tests for the Advent of Code tooling: aoc/bin/day.sh, aoc/bin/fetch.sh, and
+# the B# modules they run (Check, Input, PuzzleText).
+#
+#   aoc/bin/test-tooling.sh
+#
+# Every test drives a script or a module the way a person does: a command line
+# in, output and an exit status out. None of them knows how a script is
+# written, so they hold while a script is rewritten and its behaviour kept.
+#
+# EVERY FIXTURE IS MADE UP. No puzzle text, input, worked example or answer is
+# in this file. The days are in a year with no puzzles, and the page
+# PuzzleText converts was written for this test.
+#
+# NOTHING LEAVES THE MACHINE. fetch.sh runs with a `curl` of this file's own
+# first on PATH. That one records how it was called and answers from files, so
+# no request is made. The session it is handed is a made-up value in a made-up
+# config directory, and yours is never read.
+#
+# This is not one of the repository's gates and bin/verify.sh does not run it:
+# it needs a built compiler and about a minute. Exits 1 if any test failed.
+
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+BSC="$ROOT/compiler/_build/default/bin/bsc"
+
+if [ ! -x "$BSC" ]; then
+  echo "No compiler at compiler/_build/default/bin/bsc." >&2
+  echo "Build it: (cd compiler && rebar3 escriptize)" >&2
+  exit 1
+fi
+
+# A copy of the tooling in a tree of its own. Both scripts find the repository
+# from where they are, so the copies run unchanged and write only here.
+T="$(mktemp -d)"
+trap 'rm -rf "$T"' EXIT
+YEAR="$T/aoc/2099"
+SHIM="$T/shim"
+mkdir -p "$T/aoc/bin" "$YEAR" "$SHIM" "$T/conf/adventofcode" "$T/home" "$T/beam"
+ln -s "$ROOT/compiler" "$T/compiler"
+ln -s "$ROOT/aoc/tools" "$T/aoc/tools"
+cp "$ROOT/aoc/bin/day.sh" "$ROOT/aoc/bin/fetch.sh" "$T/aoc/bin/"
+cp -R "$ROOT/aoc/2026/Check" "$ROOT/aoc/2026/Input" "$YEAR/"
+
+failures=0
+out=""
+status=0
+
+ok() { echo "  ok    $1"; }
+bad() {
+  echo "  FAIL  $1"
+  shift
+  printf '%s\n' "$@" | sed 's/^/          /'
+  failures=$((failures + 1))
+}
+
+# run COMMAND... — run it, keeping what it printed in `out` and how it ended
+# in `status`.
+run() {
+  set +e
+  out="$("$@" 2>&1)"
+  status=$?
+  set -e
+}
+
+status_is() { # NAME WANT
+  if [ "$status" = "$2" ]; then ok "$1"; else bad "$1" "exit status $status, wanted $2" "$out"; fi
+}
+has() { # NAME TEXT
+  if grep -qF -- "$2" <<<"$out"; then ok "$1"; else bad "$1" "the output lacks: $2" "$out"; fi
+}
+lacks() { # NAME TEXT
+  if grep -qF -- "$2" <<<"$out"; then bad "$1" "the output holds: $2" "$out"; else ok "$1"; fi
+}
+file_has() { # NAME FILE TEXT
+  if grep -qF -- "$3" "$2" 2>/dev/null; then ok "$1"; else bad "$1" "${2#"$T"/} lacks: $3"; fi
+}
+file_lacks() { # NAME FILE TEXT
+  if grep -qF -- "$3" "$2" 2>/dev/null; then bad "$1" "${2#"$T"/} holds: $3"; else ok "$1"; fi
+}
+same() { # NAME GOT WANT
+  if cmp -s "$2" "$3"; then ok "$1"; else bad "$1" "$(diff "$3" "$2" || true)"; fi
+}
+
+# ============================================================== day.sh
+
+# new_day NN [PART_TWO] — a made-up day whose part one sums a file of
+# integers. Its part two counts the file's lines, unless PART_TWO is `none`.
+new_day() {
+  local d="$YEAR/Day$1"
+  mkdir -p "$d"
+  printf 'module Day%s\n\nusing Input\nusing Check\n' "$1" > "$d/index.bs"
+  {
+    echo 'public int PartOne(binary path)'
+    echo 'PartOne(path) -> List.Sum(Input.Ints(path))'
+    if [ "${2:-}" != "none" ]; then
+      echo
+      echo 'public int PartTwo(binary path)'
+      echo 'PartTwo(path) -> List.Length(Input.Lines(path))'
+    fi
+  } > "$d/day$1.bs"
+  printf '1\n2\n3\n' > "$d/example.txt"
+}
+
+# a_test NN NAME BODY — add one test to a day.
+a_test() {
+  printf 'public Check.Verdict %s(binary example)\n%s(example) -> %s\n\n' "$2" "$2" "$3" \
+    >> "$YEAR/Day$1/day$1_test.bs"
+}
+
+day() { run "$T/aoc/bin/day.sh" 2099 "$1"; }
+
+echo "day.sh: a day whose tests pass"
+new_day 01
+a_test 01 TestPartOne 'Check.Equal(PartOne(example), 6)'
+a_test 01 TestPartTwo 'Check.Equal(PartTwo(example), 2)'
+a_test 01 TestEach 'Check.Each(Input.Ints(example), [1, 2, 3])'
+printf '10\n\n20\n' > "$YEAR/Day01/example2.txt"
+printf '4\n5\n' > "$YEAR/Day01/input.txt"
+day 1
+status_is "exits 0" 0
+has "a test is run on example.txt" "pass  TestPartOne  (example.txt)"
+has "a test named ...Two is run on example2.txt, and a blank line is no line" "pass  TestPartTwo  (example2.txt)"
+has "a list of answers that all match passes" "pass  TestEach  (example.txt)"
+has "part one is answered from input.txt" "part one: 9"
+has "part two is answered from input.txt" "part two: 2"
+
+echo "day.sh: a day with failing tests"
+new_day 02
+a_test 02 TestPartOne 'Check.Equal(PartOne(example), 6)'
+a_test 02 TestWrong 'Check.Equal(PartOne(example), 7)'
+a_test 02 TestCount 'Check.Each(Input.Ints(example), [1, 2])'
+a_test 02 TestEach 'Check.Each(Input.Ints(example), [1, 5, 3])'
+day 2
+status_is "exits 1" 1
+has "the passing test still passes" "pass  TestPartOne"
+has "a wrong answer is shown as got and wanted" "FAIL  TestWrong  (example.txt)  (:fail, 6, 7)"
+has "lists of different lengths are shown as the two lengths" "FAIL  TestCount  (example.txt)  (:count, 3, 2)"
+has "the first answer that differs is the one shown" "FAIL  TestEach  (example.txt)  (:fail, 2, 5)"
+has "a day with no input says so" "there is no input.txt"
+
+echo "day.sh: a failing test whose name has an underscore"
+new_day 03
+a_test 03 TestPartOne 'Check.Equal(PartOne(example), 6)'
+a_test 03 Test_Under 'Check.Equal(PartOne(example), 7)'
+day 3
+status_is "exits 1" 1
+has "the test is run and reported" "FAIL  Test_Under"
+
+echo "day.sh: a part that crashes"
+new_day 04
+a_test 04 TestPartOne 'Check.Equal(PartOne(example), 6)'
+printf '4\nnot a number\n' > "$YEAR/Day04/input.txt"
+day 4
+status_is "exits 1" 1
+has "the crash is not printed as an answer" "part one: CRASHED"
+has "the other part is still answered" "part two: 2"
+
+echo "day.sh: a day with part two not written yet"
+new_day 05 none
+a_test 05 TestPartOne 'Check.Equal(PartOne(example), 6)'
+printf '4\n5\n' > "$YEAR/Day05/input.txt"
+day 5
+status_is "exits 0" 0
+has "part one is answered" "part one: 9"
+has "part two is reported as not written" "part two: not written yet"
+
+echo "day.sh: a day with no worked example"
+new_day 06
+a_test 06 TestPartOne 'Check.Equal(PartOne(example), 6)'
+rm "$YEAR/Day06/example.txt"
+day 6
+status_is "exits 1" 1
+has "says there is no example" "there is no example.txt"
+
+echo "day.sh: a day with no input"
+new_day 07
+a_test 07 TestPartOne 'Check.Equal(PartOne(example), 6)'
+day 7
+status_is "exits 0: a missing input is not a failure" 0
+has "says there is no input" "there is no input.txt"
+
+echo "day.sh: how it is called"
+run "$T/aoc/bin/day.sh"
+status_is "no arguments is a usage error" 2
+day 99
+status_is "a day with no module exits 1" 1
+has "and says which module is missing" "No module at aoc/2099/Day99"
+
+# ============================================================== Input
+
+echo "Input: a file that cannot be read"
+run "$BSC" --src-root "$YEAR" -o "$T/beam" "$YEAR/Input" Lines "\"$T/nowhere.txt\""
+status_is "crashes" 1
+has "with OTP's reason" "enoent"
+
+# ============================================================== PuzzleText
+
+# A page with what a puzzle page has: two parts, emphasis, inline code with
+# emphasis inside it, a list, the five entities, a block that ends in a
+# newline and one that does not, an accepted answer between the parts, and
+# paragraphs outside every part.
+cat > "$T/page.html" <<'EOF'
+<!DOCTYPE html>
+<html><head><title>A made-up page</title></head><body>
+<nav><p>Dropped: a paragraph <em>outside</em> every part.</p></nav>
+<main>
+<article class="day-desc"><h2>--- Part A: Made Up ---</h2><p>Plain &amp; <em>marked</em>, then <code>co<em>d</em>e</code>, then &lt;angle&gt; &quot;quoted&quot; it&#39;s &amp;lt; kept.</p>
+<ul>
+<li>first item</li>
+<li>second item</li>
+</ul>
+<pre><code>block one
+ends in a newline
+</code></pre>
+<p>Between the blocks.</p>
+<pre><code>block two
+does not</code></pre>
+<p>After the blocks.</p>
+</article>
+<p>Your puzzle answer was <code>42</code>.</p>
+<article class="day-desc"><h2 id="part2">--- Part B ---</h2><p>The second <em class="star">part</em>.</p>
+</article>
+<p>Dropped: a paragraph after the parts.</p>
+</main></body></html>
+EOF
+
+cat > "$T/page.md" <<'EOF'
+## --- Part A: Made Up ---
+
+Plain & **marked**, then `code`, then <angle> "quoted" it's &lt; kept.
+
+- first item
+- second item
+
+```
+block one
+ends in a newline
+```
+
+Between the blocks.
+
+```
+block two
+does not
+```
+
+After the blocks.
+
+Your puzzle answer was `42`.
+
+## --- Part B ---
+
+The second **part**.
+
+EOF
+
+# The same page as the site serves it signed out: part one only.
+sed -e '/Your puzzle answer was/d' -e '/Part B/,/^<\/article>/d' "$T/page.html" > "$T/page-one-part.html"
+
+echo "PuzzleText: a page becomes text"
+run "$BSC" --src-root "$ROOT/aoc/tools" -o "$T/beam" "$ROOT/aoc/tools/PuzzleText" \
+    Convert "\"$T/page.html\"" "\"$T/got.md\""
+status_is "exits 0" 0
+same "the text is the two parts and the accepted answer, and nothing else" "$T/got.md" "$T/page.md"
+
+# ============================================================== fetch.sh
+
+SESSION="madeUpSession0123456789"
+
+# A curl that makes no request. It records its arguments and the config it is
+# given on stdin, writes a canned body where --output says, and prints a
+# canned status. Which body and status is chosen by whether the URL asks for
+# the input or the page.
+cat > "$SHIM/curl" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+S="$(dirname "$0")"
+n=$(($(cat "$S/calls") + 1))
+echo "$n" > "$S/calls"
+printf '%s\n' "$*" >> "$S/argv"
+cat > "$S/stdin.$n"
+out=""
+while [ $# -gt 0 ]; do
+  if [ "$1" = "--output" ]; then out="$2"; fi
+  shift
+done
+kind="page"
+if grep -q '^url = ".*/input"$' "$S/stdin.$n"; then kind="input"; fi
+if [ -n "$out" ] && [ -f "$S/$kind.body" ]; then cp "$S/$kind.body" "$out"; fi
+cat "$S/$kind.status"
+EOF
+chmod +x "$SHIM/curl"
+
+# site PAGE_STATUS INPUT_STATUS [PAGE_BODY] — what the site answers next, and
+# forget every call made so far.
+site() {
+  rm -f "$SHIM"/argv "$SHIM"/stdin.*
+  : > "$SHIM/argv"
+  echo 0 > "$SHIM/calls"
+  printf '%s' "$1" > "$SHIM/page.status"
+  printf '%s' "$2" > "$SHIM/input.status"
+  cp "${3:-$T/page.html}" "$SHIM/page.body"
+  printf '7\n8\n9\n' > "$SHIM/input.body"
+}
+signed_in() { printf '%s\n' "$SESSION" > "$T/conf/adventofcode/session"; }
+signed_out() { rm -f "$T/conf/adventofcode/session"; }
+fetch() {
+  run env PATH="$SHIM:$PATH" XDG_CONFIG_HOME="$T/conf" HOME="$T/home" "$T/aoc/bin/fetch.sh" "$@"
+}
+requests_are() { # NAME WANT
+  local n
+  n="$(cat "$SHIM/calls")"
+  if [ "$n" = "$2" ]; then ok "$1"; else bad "$1" "$n request(s) made, wanted $2"; fi
+}
+
+echo "fetch.sh: how it is called"
+site 200 200
+signed_in
+fetch
+status_is "no arguments is a usage error" 2
+fetch 99 1
+status_is "a year that is not a year is a usage error" 2
+requests_are "and neither makes a request" 0
+
+echo "fetch.sh: a first fetch, signed in"
+site 200 200
+signed_in
+fetch 2099 20
+status_is "exits 0" 0
+has "says what the page held" "puzzle.md: fetched. Parts shown: 2. Answers the site has accepted: 1."
+has "says how long the input is" "input.txt: fetched, 3 lines."
+same "puzzle.md is the page as text" "$YEAR/Day20/puzzle.md" "$T/page.md"
+same "input.txt is what the site sent" "$YEAR/Day20/input.txt" "$SHIM/input.body"
+requests_are "makes two requests" 2
+file_has "the page is asked for by its URL" "$SHIM/stdin.1" 'url = "https://adventofcode.com/2099/day/20"'
+file_has "the input is asked for by its URL" "$SHIM/stdin.2" 'url = "https://adventofcode.com/2099/day/20/input"'
+file_has "the session reaches curl on stdin" "$SHIM/stdin.2" "Cookie: session=$SESSION"
+file_lacks "the session is not in curl's arguments" "$SHIM/argv" "$SESSION"
+lacks "the session is not printed" "$SESSION"
+if grep -qv '^-q ' "$SHIM/argv"; then
+  bad "every curl call starts with -q, so a ~/.curlrc cannot add to it" "$(cat "$SHIM/argv")"
+else
+  ok "every curl call starts with -q, so a ~/.curlrc cannot add to it"
+fi
+file_lacks "no call follows redirects" "$SHIM/argv" "--location"
+
+echo "fetch.sh: a second fetch"
+site 200 200
+fetch 2099 20
+status_is "exits 0" 0
+has "the puzzle is not fetched again" "puzzle.md: already here"
+has "the input is not fetched again" "input.txt: already here."
+requests_are "makes no request" 0
+
+echo "fetch.sh: --refresh when the site shows fewer parts than are saved"
+site 200 200 "$T/page-one-part.html"
+fetch --refresh 2099 20
+status_is "exits 1" 1
+has "says the file was kept" "puzzle.md: kept as it was"
+same "puzzle.md still has both parts" "$YEAR/Day20/puzzle.md" "$T/page.md"
+
+echo "fetch.sh: the input is not there yet"
+site 200 404
+fetch 2099 21
+status_is "exits 1" 1
+has "says the day is not unlocked" "input.txt: not fetched. HTTP 404"
+if [ -e "$YEAR/Day21/input.txt" ]; then bad "no input.txt is written"; else ok "no input.txt is written"; fi
+
+echo "fetch.sh: a fetch, signed out"
+site 200 200 "$T/page-one-part.html"
+signed_out
+fetch 2099 22
+status_is "exits 1: there is no input without a session" 1
+has "says the page is part one only" "Signed out, so this is part one only."
+has "says why there is no input" "input.txt: not fetched. No session is saved"
+requests_are "makes one request" 1
+file_lacks "which carries no cookie" "$SHIM/stdin.1" "Cookie"
+
+echo "fetch.sh: --check"
+site 200 200
+signed_out
+fetch --check 2099 20
+status_is "with no session saved, exits 1" 1
+has "and says so" "No session is saved"
+requests_are "and makes no request" 0
+
+site 200 200
+signed_in
+fetch --check 2099 20
+status_is "a session the site accepts exits 0" 0
+has "and says so" "The site accepted the saved session."
+requests_are "after one request, though input.txt is already here" 1
+
+site 200 400
+fetch --check 2099 20
+status_is "a session the site refuses exits 1" 1
+has "and says so" "The site did not accept the saved session"
+
+site 200 404
+fetch --check 2099 20
+status_is "a day that is not unlocked exits 1" 1
+has "and says the day is the cause" "not unlocked"
+lacks "and does not blame the session" "did not accept the saved session"
+
+echo "fetch.sh: a saved session that is not a session"
+site 200 200
+printf 'made"up\n' > "$T/conf/adventofcode/session"
+fetch 2099 23
+status_is "exits 1" 1
+has "says it must be saved again" "holds characters a session cookie never does"
+lacks "and does not print it" 'made"up'
+requests_are "and makes no request" 0
+
+echo
+if [ "$failures" -gt 0 ]; then
+  echo "$failures test(s) failed."
+  exit 1
+fi
+echo "All tests passed."

@@ -19,8 +19,11 @@
 # Finding the tests, running each and turning `(:fail, ...)` into a red exit
 # status is all done in shell, below.
 #
-# Exits 1 if a test failed or could not be run, and 0 otherwise. A part whose
-# input has not been fetched is reported and is not a failure.
+# Exits 1 if a test failed or could not be run, or if a part crashed, and 0
+# otherwise. A part that is not written yet, or whose input has not been
+# fetched, is reported and is not a failure.
+#
+# aoc/bin/test-tooling.sh tests this script.
 
 set -euo pipefail
 
@@ -58,15 +61,21 @@ trap 'rm -rf "$out"' EXIT
 # per test.
 if ! "$BSC" --src-root "$src" -o "$out" "$mod"; then exit 1; fi
 
-# call FUNCTION FILE — run one public function on one file's path.
+# Every public function of the module, one name per line. A line of `--api`
+# is a type and then `Name(parameter types)`, and a function's name starts
+# with a capital, which no type inside the parentheses does.
+names="$("$BSC" --src-root "$src" --api "$mod" | sed -n 's/^.* \([A-Z][A-Za-z0-9_]*\)(.*$/\1/p')"
+
+# call FUNCTION FILE — run one public function on one file's path. Prints what
+# `bsc` printed and ends as `bsc` ended, so a crash is told from an answer.
 call() {
-  "$BSC" --src-root "$src" -o "$out" "$mod" "$1" "\"$2\"" 2>&1 || true
+  "$BSC" --src-root "$src" -o "$out" "$mod" "$1" "\"$2\"" 2>&1
 }
 
 failed=0
 
 echo "tests, against the worked examples"
-tests="$("$BSC" --src-root "$src" --api "$mod" | sed -n 's/.* \(Test[A-Za-z0-9]*\)(.*/\1/p')"
+tests="$(grep '^Test' <<<"$names" || true)"
 if [ -z "$tests" ]; then
   echo "  none: the module has no public function named Test..."
   failed=1
@@ -77,7 +86,7 @@ else
   for t in $tests; do
     example="example.txt"
     if [[ "$t" == *Two ]] && [ -s "$mod/example2.txt" ]; then example="example2.txt"; fi
-    got="$(call "$t" "$mod/$example")"
+    got="$(call "$t" "$mod/$example" || true)"
     if [ "$got" = ":pass" ]; then
       echo "  pass  $t  ($example)"
     else
@@ -87,10 +96,23 @@ else
   done
 fi
 
+# part LABEL FUNCTION — one part's answer for input.txt.
+part() {
+  local got
+  if ! grep -qx "$2" <<<"$names"; then
+    echo "  $1: not written yet"
+  elif got="$(call "$2" "$mod/input.txt")"; then
+    echo "  $1: $got"
+  else
+    echo "  $1: CRASHED  $got"
+    failed=1
+  fi
+}
+
 echo "answers, against input.txt"
 if [ -s "$mod/input.txt" ]; then
-  echo "  part one: $(call PartOne "$mod/input.txt")"
-  echo "  part two: $(call PartTwo "$mod/input.txt")"
+  part "part one" PartOne
+  part "part two" PartTwo
 else
   echo "  not run: there is no input.txt. Fetch it: aoc/bin/fetch.sh $year $day"
 fi

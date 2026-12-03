@@ -15,6 +15,8 @@
 // and B# has no text operations of its own yet: cutting a string, replacing
 // inside one, and reading or writing a file all go through `using`. Each
 // crossing below is a row B# would need to do this job itself.
+//
+// aoc/bin/test-tooling.sh tests this module, on a page written for the test.
 
 module PuzzleText
 
@@ -45,12 +47,14 @@ private atom Write(binary to, (:ok, binary) page)
 Write(to, (:ok, html)) -> :file.write_file(to, List.Reverse(Walk(Pieces(html, "<"), :skip, [])))
 
 // A page cut at one pattern. `:binary.split` on a binary returns binaries and
-// nothing else, so the error arm cannot be reached; the type says it can.
+// nothing else, so the error arm cannot be reached; the type says it can. It
+// raises, so a page that could not be cut is never written out as an empty
+// puzzle.
 private list<binary> Pieces(binary b, binary at)
 Pieces(b, at) -> Checked(ValidateAs<list<binary>>(:binary.split(b, at, [:global])))
 
 private list<binary> Checked(result<list<binary>, ValidationError> r)
-Checked((:error, _)) -> []
+Checked((:error, _)) -> raise :split_returned_no_binaries
 Checked(pieces)      -> pieces
 
 // `tag>text` as its two halves.
@@ -60,7 +64,7 @@ Halves(piece) -> Pair(ValidateAs<list<binary>>(:binary.split(piece, ">")))
 private (binary, binary) Pair(result<list<binary>, ValidationError> r)
 Pair([tag, text]) -> (tag, text)
 Pair([tag])       -> (tag, "")
-Pair(_)           -> ("", "")
+Pair(_)           -> raise :not_one_tag_and_its_text
 
 // The walk. `out` is built newest-first and reversed once at the end.
 private list<binary> Walk(list<binary> pieces, Mode mode, list<binary> out)

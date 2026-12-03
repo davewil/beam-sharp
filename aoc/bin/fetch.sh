@@ -30,8 +30,9 @@
 # ~/.config/adventofcode/session, which aoc/bin/session-wizard.sh writes and
 # which is outside this repository. The cookie reaches curl on stdin, so it is
 # never in a process's arguments; it is sent to adventofcode.com and nowhere
-# else, because the host is fixed below and redirects are not followed; and
-# this script never prints it.
+# else, because the host is fixed below and redirects are not followed (curl
+# is run with -q, so a ~/.curlrc cannot ask it to follow them); and this
+# script never prints it.
 #
 # WHAT IS FETCHED WHEN. An input never changes, so input.txt is fetched once
 # and never again. puzzle.md is fetched once, and again only with --refresh,
@@ -39,6 +40,8 @@
 # requests, and --check makes exactly one whatever is already here.
 #
 # This script only reads. It does not submit an answer.
+#
+# aoc/bin/test-tooling.sh tests this script, with a curl that makes no request.
 
 set -euo pipefail
 
@@ -102,7 +105,7 @@ get() {
     if [ -n "$session" ]; then
       printf 'header = "Cookie: session=%s"\n' "$session"
     fi
-  } | curl --silent --show-error --max-time 30 --proto '=https' \
+  } | curl -q --silent --show-error --max-time 30 --proto '=https' \
            --output "$out" --write-out '%{http_code}' --config -
 }
 
@@ -119,6 +122,12 @@ if [ "$mode" = "check" ]; then
   if [ "$status" = "200" ]; then
     echo "The site accepted the saved session."
     exit 0
+  fi
+  if [ "$status" = "404" ]; then
+    # The site answers 404 for a day that is not open, whoever asks.
+    echo "The input request answered HTTP 404: that day is not unlocked yet, or there is no such day." >&2
+    echo "That says nothing about the session. Check against a day that is open." >&2
+    exit 1
   fi
   echo "The site did not accept the saved session: the input request answered HTTP $status." >&2
   echo "Run $WIZARD to save a fresh one." >&2

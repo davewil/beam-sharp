@@ -7,17 +7,19 @@ Blocked by: —
 
 ## Why this is raised
 
-Every program written for Advent of Code 2026 so far starts by reading a file. There are three:
-[`aoc/2026/Input`](../../aoc/2026/Input/input.bs), which Day 1 and Day 2 both call, and
-[`aoc/tools/PuzzleText`](../../aoc/tools/PuzzleText/puzzle_text.bs), which reads a page and writes
-a text file. Each one declares OTP's function for itself.
+Every program written for Advent of Code 2026 so far starts by reading a file. There are three,
+through two modules: Day 1 and Day 2 both read through
+[`aoc/2026/Input`](../../aoc/2026/Input/input.bs), and
+[`aoc/tools/PuzzleText`](../../aoc/tools/PuzzleText/puzzle_text.bs) reads a page and writes a text
+file. Each of the two modules declares OTP's function for itself.
 
 [96](96-standard-environment-breadth.md) decided that a standard operation is a compiler-known
 signature over the OTP function that already does it. Its roster names `List`, `Map`, `String`,
 `Binary`, the conversions, `Process`, `GenServer`, `Supervisor`, `Logger` and a time row. It names
-no file operation. No other ticket does either: [18](18-boundary-defence.md) and
+no file operation. No other ticket does either: [56](56-foreign-value-returned-error.md) and
 [74](74-a-failed-guard-under-a-declared-channel.md) use `file:read_file/1` as their example of a
-foreign call, and 96's own survey counts it among five foreign imports. So whether a B# program
+foreign call, and 96's own survey counts it among five foreign imports. Linear has no issue for a
+`File` operation other than this one. So whether a B# program
 reads a file through the standard environment or through a `using :file` block has not been asked.
 
 ## Round 1 — 2026-12-02
@@ -70,13 +72,14 @@ qualifier, so the compiler takes it for a module of yours.
   `check-reserved-qualifiers.sh` covering it; one row in `declared_rows/0`, signature
   `binary Read(string path)`; and the row is `generated`, as `Term.Compare` and `List.Insert` are,
   because `file:read_file/1` answers `{ok, Bytes}` or `{error, Reason}` and never the bytes
-  themselves. The generated function unwraps the first and raises on the second. The three
-  programs above each lose a `using :file` block and the clause that unwraps `(:ok, binary)`.
-- **Refused**: reading a file stays a foreign call, and nothing changes in the compiler. The three
-  programs keep what they have, and a missing file keeps crashing without its path.
+  themselves. The generated function unwraps the first and raises on the second. The two
+  modules above each lose the `read_file` line of a `using :file` block and the clause that
+  unwraps `(:ok, binary)`.
+- **Refused**: reading a file stays a foreign call, and nothing changes in the compiler. The two
+  modules keep what they have, and a missing file keeps crashing without its path.
 
 Two things follow only from a yes, and are not asked here: what the non-crashing form `File.?Read`
 returns, and whether `File.Write` is the next row. `PuzzleText` is the one program that writes.
 
-**Recommendation: compiles.** Reading a file is the first line of all three programs, and the cost
-is one generated row and one reserved name.
+**Recommendation: compiles.** Reading a file is the first thing Day 1, Day 2 and `PuzzleText` each
+do, and the cost is one generated row and one reserved name.

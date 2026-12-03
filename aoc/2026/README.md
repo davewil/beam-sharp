@@ -63,16 +63,18 @@ built in is Linear's, and is not kept here.
 | a line of text to an `int` | Day 1, through `Input` | `:erlang.binary_to_integer` | decided, unbuilt — `Int.FromString`, [ticket 97](../../wayfinder/issues/97-conversions.md), [ENG-462](https://linear.app/davewil/issue/ENG-462) |
 | split text at a separator | Day 1 and Day 2, through `Input` | `:binary.split/3`, then `ValidateAs<list<binary>>` | decided, unbuilt — `String.Split`, ticket 96, [ENG-455](https://linear.app/davewil/issue/ENG-455) |
 | read a file | Day 1 and Day 2, through `Input` | `using :file` | asked and not yet decided — [ticket 120](../../wayfinder/issues/120-reading-a-file.md) |
-| run the tests and fail when one does | Day 1, Day 2 | `aoc/bin/day.sh` | [ticket 24](../../wayfinder/issues/24-testing-story.md) decided a test is ordinary B#; what a failing test is, is asked and not yet decided — [ticket 121](../../wayfinder/issues/121-what-a-failing-test-is.md) |
+| find the tests and run them | Day 1, Day 2 | `aoc/bin/day.sh` | [ticket 24](../../wayfinder/issues/24-testing-story.md) decided a test is ordinary B# whose crash is the assertion, and that any BEAM runner runs it. Measured: EUnit runs a B# test it is handed and finds none. Who finds them is asked and not yet decided — [ticket 121](../../wayfinder/issues/121-who-finds-a-modules-tests.md) |
 
 Checked on 2026-12-02 at `1cca8c3`. The three operations were each compiled and refused:
-`Enum.SortBy` and `List.SortBy`, `Int.FromString`, `String.Split`. The last two rows had no ticket,
-by a search of `wayfinder/issues/`, until 120 and 121 were raised from this table.
+`Enum.SortBy` and `List.SortBy`, `Int.FromString`, `String.Split`. Reading a file had no ticket
+and no Linear issue until 120 was raised from this table. Running tests had ticket 24, which put
+the runner out of scope; 121 was raised with that missed, and corrected the next day.
 
 **A dictionary is not in this table.** Day 1's tally is `Map.Update(tally, id, 1, n => n + 1)`
 over a `map<int, int>`, read back with `Map.ToList`, and both are built
 ([F75](../../compiler/features/F75-list-and-map-rows.md)). Reading one key, `Map.Get`, is decided
-and unbuilt ([ENG-324](https://linear.app/davewil/issue/ENG-324)), and no puzzle has needed it.
+([ENG-324](https://linear.app/davewil/issue/ENG-324)) and was refused by the compiler at `1cca8c3`.
+No puzzle has needed it.
 
 Day 1's part two added no row: it is the same ranking read from the other end, and cost one line.
 
@@ -93,7 +95,8 @@ about this.
 ## Before any puzzle: what the tooling needed
 
 Measured 2026-12-02. Three programs had to exist before Day 1 could start, and each one left the
-language to do its job. None of this is a puzzle's evidence, so none of it is in the table above.
+language to do its job. Where a day's solution goes through one of them, as every day does through
+`Input` and `day.sh`, that is in the table above. The rest is here.
 
 **Reading an input: [`Input/input.bs`](Input/input.bs).** In August the finding was that *B# can
 express the computation and cannot read the question*. That is no longer true, and it is not yet
@@ -130,11 +133,18 @@ The compiler said *syntax error before: with*, which is accurate and does not sa
 
 **Running a test: [`../bin/day.sh`](../bin/day.sh) and [`Check/check.bs`](Check/check.bs).**
 [Ticket 24](../../wayfinder/issues/24-testing-story.md) decided a test is ordinary B#, and that is
-what `TestPartOne` is: a public function returning `:pass | (:fail, int, int)`. What does not
-exist is anything that finds the tests, runs them, and fails when one does. `bsc` exits 0 on
-`(:fail, 0, 186276)`, because to the compiler that is a function that returned a tuple. `day.sh`
-lists the module's functions with `bsc --api`, runs each one named `Test...`, and turns anything
-other than `:pass` into exit 1.
+what `TestPartOne` is: a public function returning
+`:pass | (:fail, int, int) | (:count, int, int)`. Ticket 24 also decided that a test's crash is
+the assertion, and these tests return a verdict where they should crash. That is this tooling out
+of step with the ticket, and it waits on
+[ticket 121](../../wayfinder/issues/121-who-finds-a-modules-tests.md).
+
+What does not exist is anything that finds the tests. Ticket 24 said any BEAM runner would do.
+Measured: EUnit runs a B# test it is handed by name, and handed the module it finds none, because
+it looks for names ending `_test` and B# cannot spell one. So `day.sh` lists the module's
+functions with `bsc --api`, runs each one named `Test...`, and turns anything other than `:pass`
+into exit 1. It has to read the output, because `bsc` exits 0 on `(:fail, 6, 7)`: to the compiler
+that is a function that returned a tuple. A part that crashes is exit 1 too.
 
 **One error message sends you the wrong way.** `Int.FromString(s)` is refused with *Int is called
 but never imported: add `using Int`*, and `String.Split(s, "\n")` with the same words about
@@ -142,14 +152,22 @@ but never imported: add `using Int`*, and `String.Split(s, "\n")` with the same 
 are built, so the compiler takes each for a module of yours. `Map.Get`, under a qualifier that is
 reserved, gets the accurate message: *`Map` has no operation of that name*.
 
-## Inputs and puzzle text are not in this repository
+## The 2026 inputs and puzzle text are not in this repository
 
 Advent of Code asks that a posted repository include neither the puzzle text nor your inputs, and
 this one is public. `puzzle.md`, `input.txt` and `example*.txt` under any `aoc/YEAR/DayNN/` are
 ignored. A solution's comments say what the code does and do not quote the puzzle. The session
 cookie `fetch.sh` uses is kept in `~/.config/adventofcode/`, outside the repository.
 
+The 2019 and 2025 inputs under `aoc/` were committed before that rule was written, and an ignore
+rule does not untrack them. They stay (David, 2026-12-02).
+
 ## Nothing gates this directory
 
-As with the rest of `aoc/`. The inputs and examples are not committed, so CI could not run a test
-here if a gate existed.
+As with the rest of `aoc/`. The inputs and examples are not committed, so CI could not run a day's
+tests if a gate existed.
+
+The tooling has tests of its own, [`../bin/test-tooling.sh`](../bin/test-tooling.sh): `day.sh`,
+`fetch.sh`, `Check`, `Input` and `PuzzleText`, each driven from its command line with made-up days
+and a made-up page, and with a `curl` that makes no request. `bin/verify.sh` does not run it. Run
+it after changing any of the five.

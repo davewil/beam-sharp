@@ -1,7 +1,7 @@
 // Advent of Code 2026, Day 2.
 //
-// Waypoints repeat in six colours, in the order `roygbv`, and a robot starts
-// on a red one. A program is a run of colour letters. Each letter sends the
+// Waypoints repeat in six colours, in rainbow order from red to violet, and a
+// robot starts on a red one. A program is a run of colour letters. Each letter sends the
 // robot forward to the next waypoint of that colour, which is never the one
 // it is standing on: the same colour again is a full lap of six.
 //   part one: how far the program takes the robot in total
@@ -28,7 +28,8 @@ PartOne(path) -> List.Sum(Distances(path))
 public int PartTwo(binary path)
 PartTwo(path) -> List.Sum(Furthest(path))
 
-// A program as colours. A colour is its place in `roygbv`, 0 to 5.
+// A program as colours. A colour is its place in that order: red is 0 and
+// violet is 5.
 //
 // A binary's residual is always open, so the last clause is required. It
 // raises, so a letter that is not a colour stops the run and is not skipped.
