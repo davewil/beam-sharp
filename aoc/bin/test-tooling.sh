@@ -13,8 +13,9 @@
 # read the arguments and the config that curl was given. Those are the tests
 # here that know how a script is written: that the page is asked for before
 # the input, how a config line is spelled, that `--output` names the file to
-# write, that `-q` comes first, and two lists of what curl may be given, which
-# fail on anything else. A rewrite of fetch.sh that spells an option another
+# write, that `--write-out '%{http_code}'` asks for the status, that `-q`
+# comes first, and two lists of what curl may be given, which fail on
+# anything else. A rewrite of fetch.sh that spells an option another
 # way, `-s` for `--silent`, has to change them. That is the price of a test
 # that no spelling of "follow redirects" gets past.
 #
@@ -401,9 +402,11 @@ same "the text is the two parts and the accepted answer, and nothing else" "$T/g
 # calls, so reaching 99 means `mkdir` is failing for some other reason, and
 # without an end the loop would spin.
 #
-# It writes a canned body where --output says, and prints a canned status.
-# Which body and status is chosen by whether the URL asks for the input or the
-# page.
+# It writes a canned body where --output says. It prints a canned status only
+# when `--write-out '%{http_code}'` asked for one: unasked, curl prints
+# nothing (measured with curl 8.7.1 on a local file), and a stand-in that
+# printed the status anyway passed a fetch.sh that had stopped asking. Which
+# body and status is chosen by whether the URL asks for the input or the page.
 cat > "$SHIM/curl" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
@@ -416,14 +419,16 @@ done
 printf '%q\n' "$@" > "$S/call.$n/args"
 cat > "$S/call.$n/config"
 out=""
+asked=""
 while [ $# -gt 0 ]; do
   if [ "$1" = "--output" ]; then out="$2"; fi
+  if [ "$1" = "--write-out" ]; then asked="$2"; fi
   shift
 done
 kind="page"
 if grep -q '^url = ".*/input"$' "$S/call.$n/config"; then kind="input"; fi
 if [ -n "$out" ] && [ -f "$S/$kind.body" ]; then cp "$S/$kind.body" "$out"; fi
-cat "$S/$kind.status"
+if [ "$asked" = '%{http_code}' ]; then cat "$S/$kind.status"; fi
 EOF
 chmod +x "$SHIM/curl"
 
