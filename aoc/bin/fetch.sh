@@ -37,8 +37,9 @@
 # WHAT IS FETCHED WHEN. An input never changes, so input.txt is fetched once
 # and never again. puzzle.md is fetched once, and again only with --refresh,
 # which is what you want after solving part one. One run makes at most two
-# requests. With a session saved, --check makes exactly one whatever is
-# already here; with none saved it makes none and says so.
+# requests. With a usable session saved, --check makes exactly one whatever
+# is already here. With none saved, or with one that holds characters a
+# session never does, it makes none and says so.
 #
 # This script only reads. It does not submit an answer.
 #
@@ -112,9 +113,9 @@ get() {
 
 # ----------------------------------------------------------------- --check
 # The input request is the one the site refuses without a working session, so
-# it is the one to ask. The body is thrown away. With a session saved this
-# always makes its request: a check that read the files already here would
-# pass on a dead session.
+# it is the one to ask. The body is thrown away. With a usable session saved
+# this always makes its request: a check that read the files already here
+# would pass on a dead session.
 if [ "$mode" = "check" ]; then
   if [ -z "$session" ]; then
     echo "No session is saved; run $WIZARD." >&2

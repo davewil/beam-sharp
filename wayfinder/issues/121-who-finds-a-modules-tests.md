@@ -34,7 +34,7 @@ So 24's line holds as written, and there is nothing to ask.
 ## What was measured
 
 At `1cca8c3`, on OTP 29. Each transcript is condensed from an `erl -noshell -eval` run: the prompt
-is added, and EUnit's own stack frames are cut.
+is added, and the stack frames are cut, the module's own among them.
 
 ```csharp
 module Up
@@ -92,7 +92,7 @@ is EUnit's rule and not B#'s. One named any other way runs when EUnit is handed 
 
 ## The withdrawn questions, as they were put
 
-Kept because Q1 was put to David on 2026-12-02. An answer to either now changes nothing.
+Kept word for word, because both were put to David. An answer to either now changes nothing.
 
 ### Q1 — 2026-12-02
 
@@ -128,6 +128,8 @@ Expect(got, == got) -> :ok
 Expect(got, want)   -> raise (:expected, want, :got, got)
 ```
 
+It compiles today, and it is the program behind the second transcript above.
+
 - **Yes, a test fails by crashing**: this is 24 §7's idiom, in which the crash is the assertion.
   Whatever runs tests needs to know nothing about what one returns: it calls the function and
   reads whether it crashed, which `bsc` already reports with exit 1. Compiler delta in the
@@ -141,25 +143,53 @@ Expect(got, want)   -> raise (:expected, want, :got, got)
   one that carries what was got and what was wanted, and a runner that refuses a test returning
   anything else. `Check.Verdict` is that type written by hand, and it is `int` only.
 
+Two things follow either answer, and are not asked here: which functions are tests, and what
+command runs them all and fails when one does.
+
 **Recommendation: yes.** It needs nothing new in the language, `bsc` already exits 1, and 24 §7
 already calls the crash the assertion.
 
 ### Q2 — 2026-12-03
 
-**Q2. Does `eunit:test('Crash')` find these two tests?** It showed the `Crash` module, with tests
-named `TestSum` and `TestLength`.
+It was asked beneath this program and the two `Crash` transcripts above, with the sentences *"B#
+cannot spell the other kind"* and *"So 24's line holds for running a test and does not hold for
+finding one"*, both of which are false.
+
+```csharp
+module Crash
+
+public :ok TestSum()
+TestSum() -> Expect(List.Sum([1, 2, 3]), 7)
+
+public :ok TestLength()
+TestLength() -> Expect(List.Length([1, 2, 3]), 3)
+
+private :ok Expect(int got, int want)
+Expect(got, == got) -> :ok
+Expect(got, want)   -> raise (:expected, want, :got, got)
+```
+
+**Q2. Does `eunit:test('Crash')` find these two tests?**
 
 - **Yes**: 24's line stands as written, and the compiler makes it true. Compiler delta: beside each
   public function of no arguments whose name starts `Test`, `bs_emit` exports a second function
-  under the name EUnit looks for, `'TestSum_test'/0`, which calls the first.
+  under the name EUnit looks for, `'TestSum_test'/0`, which calls the first. Measured on a
+  hand-written Erlang module with that pair: EUnit finds it and reports the crash. `rebar3 eunit`
+  then runs B# tests with nothing more. The cost is in `LANGUAGE.md`, whose rule is that a function
+  is exported under its name exactly as written: this is the first function with two names, and
+  `bsc --api` has to say which it lists.
 - **No**: 24's line is corrected to *a BEAM runner runs a B# test it is handed, and none finds
-  one*. Finding them becomes `bsc`'s job.
+  one*. Finding them becomes `bsc`'s job, which already lists a module's public functions for
+  `--api`. Compiler delta in the language: none. What the command is, and which functions it
+  counts as tests, is the next question and is not asked here.
 
-**Recommendation: no.**
-
-Neither answer was right. EUnit finds a B# test today when it is named `Sum_test`.
+**Recommendation: no.** Every function has one name today, and `LANGUAGE.md` says the language
+needs no mapping between PascalCase and snake_case anywhere. A second exported name is that
+mapping, added for one runner's naming rule. `bsc` already has the list of functions, and
+`day.sh` reads it today from shell.
 
 ## Decisions entry
 
-*None. Nothing was decided here; what a failing test is and what runs one are 24's, and this file
-records that both questions had an answer before they were asked.*
+*None. Nothing was decided here. What a failing test is and what runs one are said in 24's body,
+§7 and "Out of scope", and not in its Decisions entry. This file records that each question was
+asked on a false claim.*

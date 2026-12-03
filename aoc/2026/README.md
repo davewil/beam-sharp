@@ -143,7 +143,7 @@ The tests here are not that shape. `TestPartOne` takes the path of the worked ex
 `Test...`, and turns anything other than `:pass` into exit 1. It has to read the output, because
 `bsc` exits 0 on `(:fail, 6, 7)`: to the compiler that is a function that returned a tuple. A part
 that crashes is exit 1 too. Making these tests the shape ticket 24 describes is this tooling's to
-do, and is not done.
+do, and is not done: [ENG-1122](https://linear.app/davewil/issue/ENG-1122).
 
 **One error message sends you the wrong way.** `Int.FromString(s)` is refused with *Int is called
 but never imported: add `using Int`*, and `String.Split(s, "\n")` with the same words about

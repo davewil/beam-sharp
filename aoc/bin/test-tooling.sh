@@ -163,6 +163,9 @@ status_is "exits 1" 1
 has "a name with an underscore is run and reported" "FAIL  Test_Under"
 has "a name with a type parameter is run and reported" "FAIL  TestGeneric"
 
+# `bsc --api` lists a module's functions in name order, and day.sh runs them in
+# that order. `TestACrash` is named to come before `TestPartOne`, so that
+# "the tests after it still run" has a test after it.
 echo "day.sh: a test that crashes"
 new_day 08
 a_test 08 TestACrash 'Check.Equal(PartOne("nowhere.txt"), 6)'
@@ -386,10 +389,11 @@ if grep -qvE '^(-q|--disable) ' "$SHIM/argv"; then
 else
   ok "every curl call starts by turning ~/.curlrc off"
 fi
-# Three ways to ask: `--location`, `-L` alone or among other short options,
-# and a `location` line in the config on stdin.
-if grep -qE '(^| )(-[A-Za-z]*L[A-Za-z]*|--location[a-z-]*)( |$)' "$SHIM/argv" ||
-  grep -qiE '^ *-*location' "$SHIM"/stdin.*; then
+# The ways to ask: `--location` and its longer forms, `-L` alone or among
+# other short options (`-s4L`), and any of those as a line of the config on
+# stdin, where the long form may drop its dashes.
+if grep -qE '(^| )(-[A-Za-z0-9]*L[A-Za-z0-9]*|--location[a-z-]*)( |$)' "$SHIM/argv" ||
+  grep -qE '^ *(-[A-Za-z0-9]*L|-*location)' "$SHIM"/stdin.*; then
   bad "no call asks curl to follow redirects" "$(cat "$SHIM/argv" "$SHIM"/stdin.* | grep -v Cookie)"
 else
   ok "no call asks curl to follow redirects"

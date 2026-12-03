@@ -8,8 +8,10 @@
 # A TEST is any public function of the day's module whose name starts `Test`.
 # It is handed the path of example.txt and passes when it answers `:pass`.
 # Part two often comes with a worked example of its own, so a test whose name
-# ends `Two` is handed example2.txt when the day has one. A test cannot pick
-# the file itself: it is given one path, and B# cannot yet build another.
+# ends `Two` is handed example2.txt when the day has one. A test does not pick
+# the file itself, because it is given a file's path and not the day's
+# directory. Given the directory as a `string` it could: `$"{dir}/example2.txt"`
+# builds the path.
 # `bsc --api` is what lists them, so a test added to the module is run without
 # this script being told about it.
 #
