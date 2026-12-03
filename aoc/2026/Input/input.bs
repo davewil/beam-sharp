@@ -7,7 +7,8 @@
 //   reading     not yet decided  — ticket 120 asks whether `File.Read` exists
 //   parsing     `Int.FromString` — decided by ticket 97, and not built
 //
-// aoc/bin/test-tooling.sh tests this module, through a made-up day.
+// aoc/bin/test-tooling.sh tests this module, from `bsc`'s command line and
+// through made-up days.
 //
 // When one of those ships, the matching `using` line below goes.
 

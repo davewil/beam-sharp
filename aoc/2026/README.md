@@ -140,7 +140,7 @@ Everything that touches the text itself is OTP's:
 | Step | What `PuzzleText` does today | Where it stands |
 |---|---|---|
 | cut the page at every `<` | `:binary.split/3`, through `ValidateAs<list<binary>>` and an error arm that cannot be reached | `String.Split` would do it today. Left on OTP until the two rows below can move with it, so the module changes once: [ENG-1123](https://linear.app/davewil/issue/ENG-1123) |
-| cut a piece at its first `>` | `:binary.split/2`, the same way | no row. `String.Split` cuts at every separator, and putting the rest back together needs `String.Join`, which is in ticket 96's roster and not built ([ENG-455](https://linear.app/davewil/issue/ENG-455)) |
+| cut a piece at its first `>` | `:binary.split/2`, the same way | no row: ticket 96's roster names none that cuts at the first separator only. `String.Split` cuts at every one, and putting the rest back together needs `String.Join`, which is in that roster and not built ([ENG-455](https://linear.app/davewil/issue/ENG-455)) |
 | decode `&lt;` and the other four entities | `:binary.replace/4`, five times in a pipeline | named by ticket 96, unbuilt — `String.Replace`. Whether it replaces every occurrence is asked: [ticket 122](../../wayfinder/issues/122-string-replace-every-occurrence.md) |
 | read the page, write the text | `:file.read_file/1`, `:file.write_file/2` | ticket 120 asks about reading; writing follows only from a yes |
 
