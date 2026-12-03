@@ -1,16 +1,16 @@
 // Reading a puzzle input, for every day of 2026.
 //
 // THIS MODULE IS A WORKAROUND, AND ITS EXISTENCE IS A FINDING. B# splits text
-// itself, with `String.Split` (F76). It has no file read and no integer parse
-// of its own yet, so those two cross into OTP here:
+// itself, with `String.Split` (F76), and parses an integer itself, with
+// `Int.FromString` (F77). It has no file read of its own yet, so that one
+// crosses into OTP here:
 //
 //   reading     `File.Read`      — decided by ticket 120, and not built
-//   parsing     `Int.FromString` — decided by ticket 97, and not built
 //
 // aoc/bin/test-tooling.sh tests this module, from `bsc`'s command line and
 // through made-up days.
 //
-// When one of those ships, the matching `using` line below goes.
+// When that ships, the `using` line below goes.
 
 module Input
 
@@ -20,10 +20,6 @@ module Input
 // empty list would let a puzzle answer 0 and look solved.
 using :file {
     (:ok, binary) read_file(binary path)
-}
-
-using :erlang {
-    int binary_to_integer(binary b)
 }
 
 // Every non-empty line of the file, in order.
@@ -56,6 +52,7 @@ private string Utf8(result<string, ValidationError> r)
 Utf8((:error, _)) -> raise :input_is_not_utf8
 Utf8(text)        -> text
 
-// A file of one integer per line.
+// A file of one integer per line. A line that is not an integer raises, and
+// the crash carries the line.
 public list<int> Ints(binary path)
-Ints(path) -> [:erlang.binary_to_integer(l) for binary l in Lines(path)]
+Ints(path) -> [Int.FromString(l) for l in Lines(path)]

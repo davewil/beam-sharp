@@ -62,7 +62,7 @@ built in is Linear's, and is not kept here.
 | Gap | Puzzles that hit it | Workaround in the solution | Where it stands |
 |---|---|---|---|
 | sort by something other than the value itself | Day 1, Day 2 | Day 1: each `(id, count)` swapped to `(count, id)`, then `List.Sort` and `List.Reverse`. Day 2: each colour turned into its sort key, sorted, and turned back | decided 2026-12-03, unbuilt — `Enum.SortBy`, and equal keys keep their order: [ticket 124](../../wayfinder/issues/124-where-sort-by-lives.md), which amends [ticket 96](../../wayfinder/issues/96-standard-environment-breadth.md)'s `List.SortBy`. [ENG-453](https://linear.app/davewil/issue/ENG-453) |
-| a line of text to an `int` | Day 1, through `Input` | `:erlang.binary_to_integer` | decided, unbuilt — `Int.FromString`, [ticket 97](../../wayfinder/issues/97-conversions.md), [ENG-462](https://linear.app/davewil/issue/ENG-462). On text that is not a number it raises `(:badarg, text)`, decided 2026-12-03: [ticket 123](../../wayfinder/issues/123-what-a-failed-conversion-raises.md) |
+| a line of text to an `int` | Day 1, through `Input` | none since 2026-12-03: `Input.Ints` calls `Int.FromString` | built — [F77](../../compiler/features/F77-int-from-string.md), the plain form, [ENG-462](https://linear.app/davewil/issue/ENG-462). On text that is not a number it raises `(:badarg, text)`: [ticket 123](../../wayfinder/issues/123-what-a-failed-conversion-raises.md). Before that, `:erlang.binary_to_integer` |
 | read a file | Day 1, Day 2 and Day 3, through `Input` | `using :file` | decided 2026-12-03, unbuilt — `File.Read`, [ticket 120](../../wayfinder/issues/120-reading-a-file.md), [ENG-1128](https://linear.app/davewil/issue/ENG-1128) |
 | say what a test expected, and crash when it got something else | Day 1, Day 2, Day 3, through `Check` | `Check.Equal` and `Check.Each`, which `raise` what was wanted and what was got: `(:expected, want, :got, got)`, or `(:expected_count, m, :got, n)` for two lists of different lengths | [Ticket 24](../../wayfinder/issues/24-testing-story.md) §7's example calls `Assert` and `Fail`. Neither exists: a call to either is refused as one to a function nothing declares, and no ticket says what they are (grepped 2026-12-03). [ENG-1130](https://linear.app/davewil/issue/ENG-1130) |
 | hand a day's tests to a runner | Day 1, Day 2, Day 3 | `aoc/bin/day.sh`: `bsc -o`, then `erl -eval` calling `eunit:test/1` | not a gap in the language. Ticket 24 says any BEAM runner runs a B# test, and EUnit does: [ticket 121](../../wayfinder/issues/121-who-finds-a-modules-tests.md), withdrawn, has the transcripts. `bsc` has no command for the step between. [ENG-1131](https://linear.app/davewil/issue/ENG-1131) |
@@ -78,6 +78,8 @@ Checked on 2026-12-03 with the compiler built at `e2da295`. `String.Split` compi
 `Enum.SortBy`, `List.SortBy` and `Int.FromString` were each compiled and refused. Reading a file
 had no ticket until 120 was raised from this table. Running tests had ticket 24. 121 was raised
 with that missed, asked two questions that each rested on a false claim, and is withdrawn.
+`Int.FromString` (F77) and `Enum.SortBy` over a list (F78) were built later the same day, and
+`Input.Ints` moved onto the first. The days still sort the way the table says.
 
 **A dictionary is not in this table.** Day 1's tally is `Map.Update(tally, id, 1, n => n + 1)`
 over a `map<int, int>`, read back with `Map.ToList`, and both are built
@@ -143,7 +145,7 @@ input sums to 10077676, which is what `awk` gives, and `Lines` over the 2025 Day
 | bytes to text | `ValidateAs<string>` on the file's bytes, raising when they are not UTF-8 | built |
 | split into lines | `String.Split(text, "\n")`, then `List.Filter` to drop the empty pieces | built — [F76](../../compiler/features/F76-string-rows.md) |
 | split into groups of lines | `String.Split(text, "\n\n")`, the line split on each piece, then `List.Filter` to drop a piece with no line in it | built — F76. Added 2026-12-03 for Day 3's ten worked examples |
-| a line to an `int` | `using :erlang { int binary_to_integer(binary b) }` | decided, unbuilt — `Int.FromString`, [ticket 97](../../wayfinder/issues/97-conversions.md), [ENG-462](https://linear.app/davewil/issue/ENG-462); [ticket 123](../../wayfinder/issues/123-what-a-failed-conversion-raises.md) says what it raises |
+| a line to an `int` | `Int.FromString(l)` | built — [F77](../../compiler/features/F77-int-from-string.md); [ticket 123](../../wayfinder/issues/123-what-a-failed-conversion-raises.md) says what it raises. Until 2026-12-03 this was `using :erlang { int binary_to_integer(binary b) }` |
 
 **What moving `Input` to `String.Split` cost, and what it found** (2026-12-03).
 
