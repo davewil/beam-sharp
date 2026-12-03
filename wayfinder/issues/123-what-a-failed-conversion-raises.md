@@ -1,9 +1,9 @@
 # 123 — What does `Int.FromString("1x")` raise?
 
 Type: grilling
-Status: open — [ENG-1120](https://linear.app/davewil/issue/ENG-1120). Raised 2026-12-03 ahead of
-building `Int.FromString` ([ENG-462](https://linear.app/davewil/issue/ENG-462), in part); round 1
-asked, one question
+Status: resolved 2026-12-03 — [ENG-1120](https://linear.app/davewil/issue/ENG-1120). Raised
+2026-12-03 ahead of building `Int.FromString`
+([ENG-462](https://linear.app/davewil/issue/ENG-462), in part); one round, one question
 
 ## Why this is raised
 
@@ -61,6 +61,32 @@ the module that calls it:
 `check-reserved-qualifiers.sh` gains one line for `Int`, reading the beam's imports for
 `erlang:binary_to_integer/1`.
 
+**Answered 2026-12-03 (David): Q1 yes.** The lean put to him that day was `(:badarg, "1x")`. It
+was given in the session, as one row of a table with no reasons beside it, and was not in this
+file. His words were *"Accept recommendations"*, given once to this ticket, to
+[120](120-reading-a-file.md), [122](122-string-replace-every-occurrence.md) and
+[124](124-where-sort-by-lives.md), and to [ENG-1122](https://linear.app/davewil/issue/ENG-1122).
+So `Int.FromString("1x")` raises `(:badarg, "1x")`, and `bsc` prints `crashed: badarg "1x"`.
+
+Two things follow from the yes. The plain form is not `Unwrap` of `Int.?FromString`: the marked
+form still carries the text alone in its `:error` (97 Q2), and the plain form raises the tagged
+pair. And the question was asked of `Int.FromString` only. *Why this is raised* says
+`Float.FromString`'s plain form meets the same question; it was not asked, so it is not answered
+here.
+
 ## Decisions entry
 
-<!-- Written when the ticket resolves. -->
+<!-- This ticket's entry. Read whole, here; the map (ENG-165) carries one line. -->
+
+```decisions-entry
+- [What does `Int.FromString("1x")` raise?](issues/123-what-a-failed-conversion-raises.md)
+  — **`Int.FromString("1x")` raises the tagged pair `(:badarg, "1x")`: the row catches
+  `binary_to_integer/1`'s bare `badarg` and raises one that carries the text, and `bsc` prints
+  `crashed: badarg "1x"`.** It is ticket [15](issues/15-error-model.md) §3's tagged tuple,
+  shaped as the platform shapes `{badkey, K}`. So the plain form is not `Unwrap` of
+  `Int.?FromString`, whose `:error` still carries the text alone
+  ([97](issues/97-conversions.md) Q2). Raised 2026-12-03 ahead of building the row; resolved
+  the same day by David in one round of one question. Asked of `Int.FromString` only:
+  `Float.FromString`'s plain form meets the same question and was not asked. Not built —
+  [ENG-462](https://linear.app/davewil/issue/ENG-462).
+```

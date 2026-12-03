@@ -1,9 +1,9 @@
 # 122 — Does `String.Replace` replace every occurrence?
 
 Type: grilling
-Status: open — [ENG-1119](https://linear.app/davewil/issue/ENG-1119). Raised 2026-12-03 by the
-F76 build ([ENG-455](https://linear.app/davewil/issue/ENG-455), in part); round 1 asked, one
-question
+Status: resolved 2026-12-03 — [ENG-1119](https://linear.app/davewil/issue/ENG-1119). Raised
+2026-12-03 by the F76 build ([ENG-455](https://linear.app/davewil/issue/ENG-455), in part); one
+round, one question
 
 ## Why this is raised
 
@@ -57,6 +57,27 @@ The yes build exists. It is the `Replace` half of commit `f6b105f` (*F76: String
 String.Replace over OTP's string*), with eight tests, taken out again when this ticket was
 raised.
 
+**Answered 2026-12-03 (David): Q1 yes.** The lean put to him that day was yes. It was given in
+the session, as one row of a table with no reasons beside it, and was not in this file. His
+words were *"Accept recommendations"*, given once to this ticket, to
+[120](120-reading-a-file.md), [123](123-what-a-failed-conversion-raises.md) and
+[124](124-where-sort-by-lives.md), and to [ENG-1122](https://linear.app/davewil/issue/ENG-1122).
+So `String.Replace` replaces every occurrence: `Slug("a b c")` is `"a-b-c"`, and the row is
+`string:replace(S, Pattern, Replacement, all)`, joined to a `string`.
+
 ## Decisions entry
 
-<!-- Written when the ticket resolves. -->
+<!-- This ticket's entry. Read whole, here; the map (ENG-165) carries one line. -->
+
+```decisions-entry
+- [Does `String.Replace` replace every occurrence?](issues/122-string-replace-every-occurrence.md)
+  — **`String.Replace` replaces every occurrence of the pattern: the row is
+  `string:replace(S, Pattern, Replacement, all)`, a generated function that joins the pieces
+  OTP answers into a `string` with `unicode:characters_to_binary/1`.** It is what `String.Split`
+  beside it does with its separator and what Elixir's `String.replace/3` does by default. Ticket
+  [96](issues/96-standard-environment-breadth.md) named `Replace` in `String`'s roster with no
+  call beside it, and `string:replace/4`'s fourth argument has no default. Raised 2026-12-03 by
+  the F76 build, which held the row back; resolved the same day by David in one round of one
+  question. Not built — [ENG-455](https://linear.app/davewil/issue/ENG-455). The build exists
+  as the `Replace` half of commit `f6b105f`, with eight tests, taken out when this was raised.
+```

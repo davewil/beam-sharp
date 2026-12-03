@@ -3821,7 +3821,7 @@ the parser accepts back exactly what the printer emits. **shipped**
 | the query mode (`--api`) | **shipped** — F17 |
 | reserved qualifiers — `List.Sum` / `Length` / `Reverse` / `Sort` / `Map` / `Filter` / `Fold` / `FoldRight` lowered to OTP's own function, and `Term.Compare` | **shipped** — F32, F62 |
 | `List.Seq` / `Concat` / `Zip` / `Flatten` / `Insert` / `Contains` / `Delete` / `Duplicate`; `Map.FromList` / `ToList` / `Put` / `Remove` / `Update` / `Has` / `Keys` / `Values` / `Size` / `Merge` / `Take` / `Drop` | **built** — F75, not closed |
-| `String.Split`, over OTP's `string` | **built** — F76, not closed. `String.Replace` is held for a decision; the rest of `String` (`Length`, `Trim`, `Join` and the others) is not started |
+| `String.Split`, over OTP's `string` | **built** — F76, not closed. `String.Replace` is decided, replacing every occurrence, and not built; the rest of `String` (`Length`, `Trim`, `Join` and the others) is not started |
 | `Map.Get` and the other operations that can find nothing (`Map.Find`, `List.First` / `Last` / `At`) | not started — the crash-free half is spelled with a `?` after the qualifier's dot, `Map.?Get`, and the `?` is not built. The `map<K, V>` type itself is **shipped** — F33 — and `ValidateAs` walks one — F43 |
 | `behaviour GenServer` — the attribute, callback names, and mandatory-callback presence | **shipped** — F10 |
 | behaviour contract checked as a **type** | not started — Dialyzer does it at the boundary today |

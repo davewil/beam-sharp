@@ -4,7 +4,7 @@
 // itself, with `String.Split` (F76). It has no file read and no integer parse
 // of its own yet, so those two cross into OTP here:
 //
-//   reading     not yet decided  — ticket 120 asks whether `File.Read` exists
+//   reading     `File.Read`      — decided by ticket 120, and not built
 //   parsing     `Int.FromString` — decided by ticket 97, and not built
 //
 // aoc/bin/test-tooling.sh tests this module, from `bsc`'s command line and

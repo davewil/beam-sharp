@@ -12,7 +12,8 @@
                 thirteen, and the reservation
 **Depends on**  F75 (a row's signature as B# source, a constant in a row's order), F62 (the
                 row table), F32 (the reservation and its three refusals)
-**Leaves**      `Replace`, which waits on ticket 122. The other eleven rows ENG-455 names:
+**Leaves**      `Replace`, which ticket 122 decided on 2026-12-03 and which is not built. The
+                other eleven rows ENG-455 names:
                 `Length`, `Join`, `Trim`, `ToUpper`, `ToLower`, `StartsWith`, `EndsWith`,
                 `Contains`, `Slice`, `Reverse` and `Pad`. Each of the twelve is refused today as
                 an operation `String` does not have. The conversions (`String.FromInt` and the
@@ -66,10 +67,11 @@ is written. The program is `examples/Fields/`.
 ## Held back: `String.Replace`
 
 ENG-455 gives the row as `string:replace/4`. That function's fourth argument says which
-occurrences are replaced, `leading`, `trailing` or `all`, and it has no default. No ticket says
+occurrences are replaced, `leading`, `trailing` or `all`, and it has no default. No ticket said
 which one `String.Replace` is. The first build of this feature, `f6b105f`, took `all` and called
 it a reading of the issue; both reviews of that commit called it a decision. The row came out
-again and the question is [ticket 122](../../wayfinder/issues/122-string-replace-every-occurrence.md).
+again and the question was [ticket 122](../../wayfinder/issues/122-string-replace-every-occurrence.md),
+answered 2026-12-03: every occurrence. The row has not been put back.
 
 Either answer costs a `generated` row, and the ticket's delta says so for David to weigh:
 `string:replace/4` answers the pieces around each replacement as a list, and ENG-455 has every
@@ -117,7 +119,8 @@ for it: the correct form judged as though `string:replace/4` were wanted too.
 
 ## Left
 
-- **`Replace`**, on ticket 122.
+- **`Replace`**. Ticket 122 decided on 2026-12-03 that it replaces every occurrence. Not built:
+  `f6b105f` holds the build that was taken out.
 - **The other eleven rows**, each one line in `declared_rows/0` once a program needs it.
   `Length` counts grapheme clusters (ENG-455). `Join` is under both `List` and `String` in
   ticket 96's roster, and `Pad`'s arguments are not written down anywhere; both want a look at
@@ -134,7 +137,7 @@ for it: the correct form judged as though `string:replace/4` were wanted too.
 | F76.3 | the number of pieces of `String.Split` of `x`, `e` with a combining accent, `y`, at `"e"` | `1` |
 | F76.4 | `String.Split` returned as `list<string>`; as `list<int>`; a `binary` as its text; as its separator | compiles; refused, naming `[string, ..]`; refused as argument 1 the row does not accept; as argument 2 |
 | F76.5 | `s \|> String.Split(",")` | as the direct call |
-| F76.6 to F76.9 | `String.Replace`'s four, as `f6b105f` numbered them | held with the row, on ticket 122 |
+| F76.6 to F76.9 | `String.Replace`'s four, as `f6b105f` numbered them | held with the row. Ticket 122 is decided (2026-12-03); the row is not built |
 | F76.10 | a program calling the row | its import chunk holds `string:split/3` and no capitalised module; no `String.beam` is written |
 | F76.11 | `module String`; `module Shop.Text.String` with its own `Split` | refused: *"`String` is a reserved qualifier"*; compiles and runs |
 | F76.12 | `String.Split(s, ",")` under `using Shop.Text`; `Shop.Text.String.Split(s, ",")` in full | refused: *"`String` means two things here"*, printing `Shop.Text.String.Split(`; runs the user's function |

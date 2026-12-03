@@ -1,8 +1,8 @@
 # 120 — Is reading a file a standard operation?
 
 Type: grilling
-Status: **open 2026-12-02** — [ENG-1117](https://linear.app/davewil/issue/ENG-1117), Backlog. Raised 2026-12-02 by
-Advent of Code 2026 ([`aoc/2026/README.md`](../../aoc/2026/README.md)); one question
+Status: resolved 2026-12-03 — [ENG-1117](https://linear.app/davewil/issue/ENG-1117). Raised 2026-12-02 by
+Advent of Code 2026 ([`aoc/2026/README.md`](../../aoc/2026/README.md)); one round, one question
 Blocked by: —
 
 ## Why this is raised
@@ -83,3 +83,32 @@ returns, and whether `File.Write` is the next row. `PuzzleText` is the one progr
 
 **Recommendation: compiles.** Reading a file is the first thing Day 1, Day 2 and `PuzzleText` each
 do, and the cost is one generated row and one reserved name.
+
+**Answered 2026-12-03 (David): Q1 yes.** His words were *"Accept recommendations"*, given once to
+this ticket, to [122](122-string-replace-every-occurrence.md),
+[123](123-what-a-failed-conversion-raises.md) and [124](124-where-sort-by-lives.md), and to
+[ENG-1122](https://linear.app/davewil/issue/ENG-1122). So the program compiles: `File` is a
+reserved qualifier and `File.Read` is the generated row above.
+
+Still not asked: what `File.?Read` returns, and whether `File.Write` is a row. The round also
+says the crash names the path and OTP's reason without writing the term it raises. 123 wrote
+that term for `Int.FromString` and for nothing else, so the build
+([ENG-1128](https://linear.app/davewil/issue/ENG-1128)) raises a ticket if choosing it is a
+decision.
+
+## Decisions entry
+
+<!-- This ticket's entry. Read whole, here; the map (ENG-165) carries one line. -->
+
+```decisions-entry
+- [Is reading a file a standard operation?](issues/120-reading-a-file.md)
+  — **reading a file is a standard operation: `File` is a reserved qualifier and
+  `File.Read(string path)` returns the file's bytes as a `binary`, a generated row over
+  `file:read_file/1`. A path that cannot be read crashes, naming the path and OTP's reason.**
+  Ticket [96](issues/96-standard-environment-breadth.md)'s roster named no file operation, and
+  each module that read a file declared `file:read_file/1` for itself in a `using :file` block.
+  Raised 2026-12-02 by Advent of Code 2026, where every program starts by reading a file;
+  resolved 2026-12-03 by David in one round of one question, accepting the recommendation. Not
+  asked: what `File.?Read` returns, whether `File.Write` is a row, and the term the crash raises.
+  Not built — [ENG-1128](https://linear.app/davewil/issue/ENG-1128).
+```

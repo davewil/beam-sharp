@@ -1,9 +1,9 @@
 # 124 — Is sorting by a key written `Enum.SortBy`?
 
 Type: grilling
-Status: open — [ENG-1121](https://linear.app/davewil/issue/ENG-1121). Raised 2026-12-03 ahead of
-building `SortBy` ([ENG-453](https://linear.app/davewil/issue/ENG-453), in part); round 1 asked,
-two questions
+Status: resolved 2026-12-03 — [ENG-1121](https://linear.app/davewil/issue/ENG-1121). Raised
+2026-12-03 ahead of building `SortBy` ([ENG-453](https://linear.app/davewil/issue/ENG-453), in
+part); one round, two questions
 
 ## Why this is raised
 
@@ -73,6 +73,40 @@ Compiler delta: none either way. Under yes, one test and one sentence in LANGUAG
 collection is a map (ENG-453's example writes `Enum.Map(cs, (k, n) => n)`, two parameters), and
 what `Enum.SortBy` over a map returns.
 
+**Answered 2026-12-03 (David): Q1 yes, Q2 yes.** The lean put to him that day was *"`Enum.SortBy`,
+stable"*. It was given in the session, as one row of a table with no reasons beside it, and was
+not in this file. His words were *"Accept recommendations"*, given once to this ticket, to
+[120](120-reading-a-file.md), [122](122-string-replace-every-occurrence.md) and
+[123](123-what-a-failed-conversion-raises.md), and to
+[ENG-1122](https://linear.app/davewil/issue/ENG-1122).
+
+- **Q1.** Sorting by a key is `Enum.SortBy`. `List.SortBy` stays refused as an operation `List`
+  does not have, and `List.Sort` stays where F62 put it. `Enum` becomes a reserved qualifier.
+- **Q2.** The sort is stable: elements with the same key keep the order they came in, so
+  `a(5), b(3), c(5)` is always `b, a, c`.
+
+Ticket [96](96-standard-environment-breadth.md) wrote the spelling `List.SortBy` in its Q1 and Q2
+programs, its roster and its decisions entry. It carries an amendment as of this answer.
+
+The two held questions are now open and are not asked here: what the key function receives when
+the collection is a map, and what `Enum.SortBy` over a map returns. The row this decides is the
+`list` one.
+
 ## Decisions entry
 
-<!-- Written when the ticket resolves. -->
+<!-- This ticket's entry. Read whole, here; the map (ENG-165) carries one line. -->
+
+```decisions-entry
+- [Is sorting by a key written `Enum.SortBy`?](issues/124-where-sort-by-lives.md)
+  — **sorting by a key is `Enum.SortBy`, and the sort is stable: `List.SortBy` is refused as an
+  operation `List` does not have, `Enum` is a reserved qualifier, and elements with the same key
+  keep the order they came in (the row compares keys with `=<`, under which `lists:sort/2` keeps
+  equal elements in order).** This amends ticket
+  [96](issues/96-standard-environment-breadth.md), whose Q1 and Q2 programs, roster and
+  decisions entry wrote `List.SortBy` while its Q5 put one `Enum` over `list` and `map`. The
+  OTP function is unchanged, `lists:sort/2` over a comparison of the two keys, and `List.Sort`
+  stays under `List`. Raised 2026-12-03 ahead of building the row; resolved the same day by
+  David in one round of two questions. Not asked, because they exist only under this yes: what
+  the key function receives when the collection is a map, and what `Enum.SortBy` over a map
+  returns. Not built — [ENG-453](https://linear.app/davewil/issue/ENG-453).
+```

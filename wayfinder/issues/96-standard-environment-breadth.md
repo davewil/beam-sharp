@@ -232,6 +232,18 @@ Names and failure shapes are decided in the rounds after Q1.
 | time | `System.Time(unit)` (`erlang:system_time`) |
 | `Task`, `Agent` | ticket 98 |
 
+## Amended by ticket 124 — 2026-12-03
+
+**Sorting by a key is written `Enum.SortBy`, and `List.SortBy` is refused.** This ticket wrote
+`List.SortBy` in Q1's program, in Q2's, in the roster above and in its decisions entry, and its
+Q5 then put one `Enum` over `list` and `map`. [Ticket 124](124-where-sort-by-lives.md) asked which
+one holds, and David answered `Enum.SortBy`.
+
+What this ticket decided about the operation stands: it is `lists:sort/2` over a comparison of
+the two keys, one table row, and no B# beam ships. Only the qualifier changes. Read every
+`List.SortBy` in this ticket as `Enum.SortBy`. `List.Sort` stays under `List`. Ticket 124 also
+decided that the sort is stable, which this ticket did not say either way.
+
 ## Decisions entry
 
 <!-- This ticket's entry. The whole entry is read here. -->
@@ -240,7 +252,9 @@ Names and failure shapes are decided in the rounds after Q1.
 - **Standard environment breadth** — [ticket 96](issues/96-standard-environment-breadth.md), raised
   and resolved 2026-09-25 by David in three rounds, amending ticket 00's scope and ticket 67's
   lowering. **A standard operation is a compiler-known signature over the OTP function that already
-  does it**: `List.SortBy` is `lists:sort/2`, `String.Split` is `string:split/3`, `GenServer.Call`
+  does it**: `List.SortBy` is `lists:sort/2` — **amended by ticket
+  [124](issues/124-where-sort-by-lives.md)**, where the operation is spelled `Enum.SortBy` and
+  `List.SortBy` is refused — `String.Split` is `string:split/3`, `GenServer.Call`
   is `gen_server:call/2`, one table row each, and no B# beam ships. Standard-library breadth is in
   scope (David). Ticket 67 never weighed a call into OTP. The rule against one was F32's reading, and
   17 §2's precision does not reach a caller, since every function emits a declared `-spec`.

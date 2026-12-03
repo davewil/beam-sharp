@@ -59,9 +59,9 @@ built in is Linear's, and is not kept here.
 
 | Gap | Puzzles that hit it | Workaround in the solution | Where it stands |
 |---|---|---|---|
-| sort by something other than the value itself | Day 1, Day 2 | Day 1: each `(id, count)` swapped to `(count, id)`, then `List.Sort` and `List.Reverse`. Day 2: each colour turned into its sort key, sorted, and turned back | asked — [ticket 96](../../wayfinder/issues/96-standard-environment-breadth.md) writes it `List.SortBy` in its decisions entry and puts one `Enum` over lists and maps in Q5. Which qualifier it takes, and whether equal keys keep their order, is [ticket 124](../../wayfinder/issues/124-where-sort-by-lives.md) |
-| a line of text to an `int` | Day 1, through `Input` | `:erlang.binary_to_integer` | decided, unbuilt — `Int.FromString`, [ticket 97](../../wayfinder/issues/97-conversions.md), [ENG-462](https://linear.app/davewil/issue/ENG-462). What it raises on text that is not a number is asked: [ticket 123](../../wayfinder/issues/123-what-a-failed-conversion-raises.md) |
-| read a file | Day 1 and Day 2, through `Input` | `using :file` | asked and not yet decided — [ticket 120](../../wayfinder/issues/120-reading-a-file.md) |
+| sort by something other than the value itself | Day 1, Day 2 | Day 1: each `(id, count)` swapped to `(count, id)`, then `List.Sort` and `List.Reverse`. Day 2: each colour turned into its sort key, sorted, and turned back | decided 2026-12-03, unbuilt — `Enum.SortBy`, and equal keys keep their order: [ticket 124](../../wayfinder/issues/124-where-sort-by-lives.md), which amends [ticket 96](../../wayfinder/issues/96-standard-environment-breadth.md)'s `List.SortBy`. [ENG-453](https://linear.app/davewil/issue/ENG-453) |
+| a line of text to an `int` | Day 1, through `Input` | `:erlang.binary_to_integer` | decided, unbuilt — `Int.FromString`, [ticket 97](../../wayfinder/issues/97-conversions.md), [ENG-462](https://linear.app/davewil/issue/ENG-462). On text that is not a number it raises `(:badarg, text)`, decided 2026-12-03: [ticket 123](../../wayfinder/issues/123-what-a-failed-conversion-raises.md) |
+| read a file | Day 1 and Day 2, through `Input` | `using :file` | decided 2026-12-03, unbuilt — `File.Read`, [ticket 120](../../wayfinder/issues/120-reading-a-file.md), [ENG-1128](https://linear.app/davewil/issue/ENG-1128) |
 | run the tests and fail when one does | Day 1, Day 2 | `aoc/bin/day.sh` | not a gap in the language. [Ticket 24](../../wayfinder/issues/24-testing-story.md) says any BEAM runner runs a B# test, and measured, EUnit finds and runs one that takes no arguments and is named `Sum_test` ([ticket 121](../../wayfinder/issues/121-who-finds-a-modules-tests.md), withdrawn). The tests here take a path and return a verdict, so they are not that shape. That is this tooling's to change |
 
 **Gaps the puzzles have closed.** A row moves here when the workaround has left the solution.
@@ -112,10 +112,10 @@ input sums to 10077676, which is what `awk` gives, and `Lines` over the 2025 Day
 
 | Step | What `Input` does today | Where it stands |
 |---|---|---|
-| read the file | `using :file { (:ok, binary) read_file(binary path) }` | asked, not yet decided — [ticket 120](../../wayfinder/issues/120-reading-a-file.md) |
+| read the file | `using :file { (:ok, binary) read_file(binary path) }` | decided 2026-12-03, unbuilt — `File.Read`, [ticket 120](../../wayfinder/issues/120-reading-a-file.md), [ENG-1128](https://linear.app/davewil/issue/ENG-1128) |
 | bytes to text | `ValidateAs<string>` on the file's bytes, raising when they are not UTF-8 | built |
 | split into lines | `String.Split(text, "\n")`, then `List.Filter` to drop the empty pieces | built — [F76](../../compiler/features/F76-string-rows.md) |
-| a line to an `int` | `using :erlang { int binary_to_integer(binary b) }` | decided, unbuilt — `Int.FromString`, [ticket 97](../../wayfinder/issues/97-conversions.md), [ENG-462](https://linear.app/davewil/issue/ENG-462); [ticket 123](../../wayfinder/issues/123-what-a-failed-conversion-raises.md) asks what it raises |
+| a line to an `int` | `using :erlang { int binary_to_integer(binary b) }` | decided, unbuilt — `Int.FromString`, [ticket 97](../../wayfinder/issues/97-conversions.md), [ENG-462](https://linear.app/davewil/issue/ENG-462); [ticket 123](../../wayfinder/issues/123-what-a-failed-conversion-raises.md) says what it raises |
 
 **What moving `Input` to `String.Split` cost, and what it found** (2026-12-03).
 
@@ -141,8 +141,8 @@ Everything that touches the text itself is OTP's:
 |---|---|---|
 | cut the page at every `<` | `:binary.split/3`, through `ValidateAs<list<binary>>` and an error arm that cannot be reached | `String.Split` would do it today. Left on OTP until the two rows below can move with it, so the module changes once: [ENG-1123](https://linear.app/davewil/issue/ENG-1123) |
 | cut a piece at its first `>` | `:binary.split/2`, the same way | no row: ticket 96's roster names none that cuts at the first separator only. `String.Split` cuts at every one, and putting the rest back together needs `String.Join`, which is in that roster and not built ([ENG-455](https://linear.app/davewil/issue/ENG-455)) |
-| decode `&lt;` and the other four entities | `:binary.replace/4`, five times in a pipeline | named by ticket 96, unbuilt — `String.Replace`. Whether it replaces every occurrence is asked: [ticket 122](../../wayfinder/issues/122-string-replace-every-occurrence.md) |
-| read the page, write the text | `:file.read_file/1`, `:file.write_file/2` | ticket 120 asks about reading; writing follows only from a yes |
+| decode `&lt;` and the other four entities | `:binary.replace/4`, five times in a pipeline | named by ticket 96, unbuilt — `String.Replace`. It replaces every occurrence, decided 2026-12-03: [ticket 122](../../wayfinder/issues/122-string-replace-every-occurrence.md) |
+| read the page, write the text | `:file.read_file/1`, `:file.write_file/2` | reading is decided and unbuilt: `File.Read`, ticket 120. Writing has not been asked |
 
 One thing it tripped on: a foreign parameter cannot be called `with`, because `with` is a keyword.
 The compiler said *syntax error before: with*, which is accurate and does not say why.
@@ -159,7 +159,8 @@ The tests here are not that shape. `TestPartOne` takes the path of the worked ex
 `Test...`, and turns anything other than `:pass` into exit 1. It has to read the output, because
 `bsc` exits 0 on `(:fail, 6, 7)`: to the compiler that is a function that returned a tuple. A part
 that crashes is exit 1 too. Making these tests the shape ticket 24 describes is this tooling's to
-do, and is not done: [ENG-1122](https://linear.app/davewil/issue/ENG-1122).
+do. David said on 2026-12-03 to convert them, and it is not done:
+[ENG-1122](https://linear.app/davewil/issue/ENG-1122).
 
 **One error message sends you the wrong way.** `Int.FromString(s)` is refused with *Int is called
 but never imported: add `using Int`*, and `Enum.SortBy(xs, f)` with the same words about `Enum`.
