@@ -148,6 +148,9 @@ same() { # NAME GOT WANT
 none() { # NAME FOUND
   if [ -z "$2" ]; then ok "$1"; else bad "$1" "$2"; fi
 }
+prints() { # NAME WANT — everything printed is this and no more
+  if [ "$out" = "$2" ]; then ok "$1"; else bad "$1" "wanted: $2" "$out"; fi
+}
 # found_none NAME — the grep just run found nothing. It exits 1 for that, and
 # that is the only pass: 0 is a match, and 2 is a file it could not read.
 found_none() {
@@ -320,6 +323,33 @@ printf 'one\n\377\376\n' > "$T/not-utf8.txt"
 run "$BSC" --src-root "$YEAR" -o "$T/beam" "$YEAR/Input" Lines "\"$T/not-utf8.txt\""
 status_is "crashes" 1
 has "and says the file is not UTF-8" "input_is_not_utf8"
+
+# A file of several things, with blank lines between one and the next. Here
+# there are two newlines at the start, then two, three and four between
+# groups, and none at the end.
+echo "Input: the groups of a file"
+groups() { run "$BSC" --src-root "$YEAR" -o "$T/beam" "$YEAR/Input" Groups "\"$1\""; }
+printf '\n\none\ntwo\n\nthree\n\n\nfour\n\n\n\nfive\nsix' > "$T/groups.txt"
+groups "$T/groups.txt"
+status_is "exits 0" 0
+prints "blank lines end a group, however many there are, and are in none" \
+  '[["one", "two"], ["three"], ["four"], ["five", "six"]]'
+printf 'one\ntwo\n' > "$T/one-group.txt"
+groups "$T/one-group.txt"
+prints "a file with no blank line is one group" '[["one", "two"]]'
+groups "$T/empty.txt"
+prints "an empty file has no groups" "[]"
+printf '\n\n\n' > "$T/blank.txt"
+groups "$T/blank.txt"
+prints "and neither has a file of blank lines" "[]"
+groups "$T/nowhere.txt"
+status_is "a file that cannot be read crashes" 1
+has "with OTP's reason" "enoent"
+groups "$T/not-utf8.txt"
+status_is "a file that is not text crashes" 1
+has "and says the file is not UTF-8" "input_is_not_utf8"
+run "$BSC" --src-root "$YEAR" --api "$YEAR/Input"
+has "each group is its lines, as text" "list<list<string>> Groups(binary)"
 
 # ============================================================== PuzzleText
 

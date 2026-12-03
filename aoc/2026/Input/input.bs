@@ -26,11 +26,24 @@ using :erlang {
     int binary_to_integer(binary b)
 }
 
-// Every non-empty line of the file, in order. `String.Split` cuts at every
-// newline and keeps the empty pieces, the one after the last newline among
-// them, so those are dropped here.
+// Every non-empty line of the file, in order.
 public list<string> Lines(binary path)
-Lines(path) -> String.Split(Text(:file.read_file(path)), "\n") |> List.Filter(l => l != "")
+Lines(path) -> NonEmpty(Text(:file.read_file(path)))
+
+// The file's lines in groups, for a file of several things with blank lines
+// between one and the next. Two newlines in a row end a group. Three or more
+// in a row, or two at either end of the file, cut off a piece with no line in
+// it, and that is no group.
+public list<list<string>> Groups(binary path)
+Groups(path) ->
+    String.Split(Text(:file.read_file(path)), "\n\n")
+    |> List.Map(NonEmpty/1)
+    |> List.Filter(lines => lines != [])
+
+// `String.Split` cuts at every newline and keeps the empty pieces, the one
+// after the last newline among them, so those are dropped here.
+private list<string> NonEmpty(string text)
+NonEmpty(text) -> String.Split(text, "\n") |> List.Filter(l => l != "")
 
 // A file arrives as `binary` and `String.Split` takes `string`, so the bytes
 // are checked to be UTF-8 once, here. A file that is not UTF-8 is no puzzle

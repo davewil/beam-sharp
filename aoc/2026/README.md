@@ -20,7 +20,9 @@ Linear and not built. A gap goes in the table below only when a solution could n
    measured on an old compiler is not a gap: Day 1's first tally was taken 71 commits behind, and
    reported a dictionary gap that F75 had closed six weeks earlier.
 1. `aoc/bin/fetch.sh 2026 N` writes `puzzle.md` and `input.txt` into `DayNN/`.
-2. Copy the worked example out of `puzzle.md` into `DayNN/example.txt`.
+2. Copy the worked example out of `puzzle.md` into `DayNN/example.txt`. When the puzzle gives
+   several, they all go in that file in the puzzle's order: one to a line where each is a line,
+   and with a blank line between where each is several, which `Input.Groups` reads.
 3. Write `PartOne_test` in `dayNN_test.bs` with the answer the puzzle text gives for the example.
    `aoc/bin/day.sh 2026 N` shows it fail.
 4. Solve part one in `dayNN.bs` until the test passes, then read the answer for the real input
@@ -60,9 +62,11 @@ built in is Linear's, and is not kept here.
 |---|---|---|---|
 | sort by something other than the value itself | Day 1, Day 2 | Day 1: each `(id, count)` swapped to `(count, id)`, then `List.Sort` and `List.Reverse`. Day 2: each colour turned into its sort key, sorted, and turned back | decided 2026-12-03, unbuilt — `Enum.SortBy`, and equal keys keep their order: [ticket 124](../../wayfinder/issues/124-where-sort-by-lives.md), which amends [ticket 96](../../wayfinder/issues/96-standard-environment-breadth.md)'s `List.SortBy`. [ENG-453](https://linear.app/davewil/issue/ENG-453) |
 | a line of text to an `int` | Day 1, through `Input` | `:erlang.binary_to_integer` | decided, unbuilt — `Int.FromString`, [ticket 97](../../wayfinder/issues/97-conversions.md), [ENG-462](https://linear.app/davewil/issue/ENG-462). On text that is not a number it raises `(:badarg, text)`, decided 2026-12-03: [ticket 123](../../wayfinder/issues/123-what-a-failed-conversion-raises.md) |
-| read a file | Day 1 and Day 2, through `Input` | `using :file` | decided 2026-12-03, unbuilt — `File.Read`, [ticket 120](../../wayfinder/issues/120-reading-a-file.md), [ENG-1128](https://linear.app/davewil/issue/ENG-1128) |
-| say what a test expected, and crash when it got something else | Day 1, Day 2, through `Check` | `Check.Equal` and `Check.Each`, which `raise` what was wanted and what was got: `(:expected, want, :got, got)`, or `(:expected_count, m, :got, n)` for two lists of different lengths | [Ticket 24](../../wayfinder/issues/24-testing-story.md) §7's example calls `Assert` and `Fail`. Neither exists: a call to either is refused as one to a function nothing declares, and no ticket says what they are (grepped 2026-12-03). [ENG-1130](https://linear.app/davewil/issue/ENG-1130) |
-| hand a day's tests to a runner | Day 1, Day 2 | `aoc/bin/day.sh`: `bsc -o`, then `erl -eval` calling `eunit:test/1` | not a gap in the language. Ticket 24 says any BEAM runner runs a B# test, and EUnit does: [ticket 121](../../wayfinder/issues/121-who-finds-a-modules-tests.md), withdrawn, has the transcripts. `bsc` has no command for the step between. [ENG-1131](https://linear.app/davewil/issue/ENG-1131) |
+| read a file | Day 1, Day 2 and Day 3, through `Input` | `using :file` | decided 2026-12-03, unbuilt — `File.Read`, [ticket 120](../../wayfinder/issues/120-reading-a-file.md), [ENG-1128](https://linear.app/davewil/issue/ENG-1128) |
+| say what a test expected, and crash when it got something else | Day 1, Day 2, Day 3, through `Check` | `Check.Equal` and `Check.Each`, which `raise` what was wanted and what was got: `(:expected, want, :got, got)`, or `(:expected_count, m, :got, n)` for two lists of different lengths | [Ticket 24](../../wayfinder/issues/24-testing-story.md) §7's example calls `Assert` and `Fail`. Neither exists: a call to either is refused as one to a function nothing declares, and no ticket says what they are (grepped 2026-12-03). [ENG-1130](https://linear.app/davewil/issue/ENG-1130) |
+| hand a day's tests to a runner | Day 1, Day 2, Day 3 | `aoc/bin/day.sh`: `bsc -o`, then `erl -eval` calling `eunit:test/1` | not a gap in the language. Ticket 24 says any BEAM runner runs a B# test, and EUnit does: [ticket 121](../../wayfinder/issues/121-who-finds-a-modules-tests.md), withdrawn, has the transcripts. `bsc` has no command for the step between. [ENG-1131](https://linear.app/davewil/issue/ENG-1131) |
+| a set: a collection asked only whether a value is in it | Day 3 | the trees' positions are the keys of a `map<(int, int), bool>` built with `Map.FromList`. Every value is `true` and none is read: the map is asked `Map.Has` | no ticket names a set. Grepped `wayfinder/issues/`, `LANGUAGE.md` and `CONTEXT.md` on 2026-12-03 for `Set.`, `set<`, `MapSet` and `` `Set` ``: three hits, each a list of what Elm's ports reject. `set<int>` is refused with *no type named set takes a type argument*, and `Set.Has` as a module never imported. [ENG-1132](https://linear.app/davewil/issue/ENG-1132) |
+| number the items of a list | Day 3 | `Numbered`, which zips the rows with `List.Seq(0, List.Length(rows) - 1)` | no ticket names one. Grepped the same three on 2026-12-03 for `WithIndex`, `with_index`, `Indexed` and `Enumerate`, and [ticket 96](../../wayfinder/issues/96-standard-environment-breadth.md)'s roster and [ticket 118](../../wayfinder/issues/118-the-list-and-map-rows-that-need-a-decision.md) have no row for it. `List.Indexed` and `List.WithIndex`, two guesses at a name, are each refused with *`List` has no operation of that name*. [ENG-1133](https://linear.app/davewil/issue/ENG-1133) |
 
 **Gaps the puzzles have closed.** A row moves here when the workaround has left the solution.
 
@@ -96,6 +100,18 @@ about this.
   raising on a letter that is not a colour. Both parts are one walk over that list, and part two
   is the same walk after a sort. Writing part one's distance as zipped pairs also compiles today
   and is parked in [ENG-1116](https://linear.app/davewil/issue/ENG-1116).
+- **Day 3**: everything apart from reading the input, the set and the numbering. Every two trees
+  in a row come out of one comprehension, three generators and a `when` that compares two of
+  the names they bind. A row is read into the columns that hold a tree by clause heads on its
+  bytes, as Day 2 read its letters. A position is a pair, and a map takes a pair as its key. The
+  edges are filtered by a lambda that closes over that map, and the function it calls takes a
+  triple apart in its head, `Below(trees, (r, a, b))`. Two things were refused on the way. A
+  `when` cannot call a function, which
+  [ticket 114](../../wayfinder/issues/114-comprehensions-revisited.md) decided, so the test for
+  a square is a `List.Filter`. And a typed name inside a tuple pattern, `(int r, binary row)`,
+  is refused with a message that says it is not built yet, so the names there are bare. The two
+  other ways to look for squares, from each tree at every size and from every position at every
+  size, were each run once on a made-up grid, and neither needed anything more.
 
 ## Before any puzzle: what the tooling needed
 
@@ -115,6 +131,7 @@ input sums to 10077676, which is what `awk` gives, and `Lines` over the 2025 Day
 | read the file | `using :file { (:ok, binary) read_file(binary path) }` | decided 2026-12-03, unbuilt — `File.Read`, [ticket 120](../../wayfinder/issues/120-reading-a-file.md), [ENG-1128](https://linear.app/davewil/issue/ENG-1128) |
 | bytes to text | `ValidateAs<string>` on the file's bytes, raising when they are not UTF-8 | built |
 | split into lines | `String.Split(text, "\n")`, then `List.Filter` to drop the empty pieces | built — [F76](../../compiler/features/F76-string-rows.md) |
+| split into groups of lines | `String.Split(text, "\n\n")`, the line split on each piece, then `List.Filter` to drop a piece with no line in it | built — F76. Added 2026-12-03 for Day 3's ten worked examples |
 | a line to an `int` | `using :erlang { int binary_to_integer(binary b) }` | decided, unbuilt — `Int.FromString`, [ticket 97](../../wayfinder/issues/97-conversions.md), [ENG-462](https://linear.app/davewil/issue/ENG-462); [ticket 123](../../wayfinder/issues/123-what-a-failed-conversion-raises.md) says what it raises |
 
 **What moving `Input` to `String.Split` cost, and what it found** (2026-12-03).

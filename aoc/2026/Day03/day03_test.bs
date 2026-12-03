@@ -1,0 +1,10 @@
+// The puzzle text gives ten small maps and how many squares each holds. The
+// maps are puzzle text, so they are not in this repository: put them in
+// example.txt beside this file, in the order the puzzle gives them, with a
+// blank line between one map and the next.
+//
+// A test names the file it reads, and `aoc/bin/day.sh` runs it in this
+// directory.
+
+public :ok PartOne_test()
+PartOne_test() -> Check.Each(Counts("example.txt"), [1, 1, 1, 1, 2, 2, 2, 2, 5, 30])

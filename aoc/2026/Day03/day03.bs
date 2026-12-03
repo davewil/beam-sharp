@@ -1,0 +1,56 @@
+// Advent of Code 2026, Day 3.
+//
+// The input is a map of a grid, one line to a row, and each position on it
+// holds a tree or does not.
+//   part one: how many squares, lined up with the grid, have a tree at each
+//             of their four corners
+//
+// THE APPROACH (David, 2026-12-03): pairs in one row. Two trees in the same
+// row can be the top edge of one square only, the one as tall as the two are
+// far apart. So every two trees in a row are taken in turn, and the two
+// positions that far below them are looked up. A square is counted once, by
+// its top edge.
+
+// How many squares each map in the file holds. The real input is one map. The
+// worked examples are ten, with a blank line between one and the next, so the
+// test reads them the same way.
+public list<int> Counts(binary path)
+Counts(path) -> Input.Groups(path) |> List.Map(Squares/1)
+
+public int PartOne(binary path)
+PartOne(path) -> List.Sum(Counts(path))
+
+private int Squares(list<string> rows)
+Squares(rows) -> Closed(Trees(rows), Edges(rows))
+
+// Every two trees in one row, as `(row, left column, right column)`.
+private list<(int, int, int)> Edges(list<string> rows)
+Edges(rows) -> [(r, a, b) for (r, row) in Numbered(rows) for int a in Cols(row, 0) for int b in Cols(row, 0) when b > a]
+
+// How many of those edges have a tree below each end, as far down as the edge
+// is long. A `when` takes no function call, so the edges go through a filter.
+private int Closed(map<(int, int), bool> trees, list<(int, int, int)> edges)
+Closed(trees, edges) -> edges |> List.Filter(e => Below(trees, e)) |> List.Length()
+
+private bool Below(map<(int, int), bool> trees, (int, int, int) edge)
+Below(trees, (r, a, b)) -> Map.Has(trees, (r + b - a, a)) and Map.Has(trees, (r + b - a, b))
+
+// Where the trees are, as `(row, column)`, to look a position up in. Only the
+// keys are read: every value is `true`.
+private map<(int, int), bool> Trees(list<string> rows)
+Trees(rows) -> Map.FromList([((r, c), true) for (r, row) in Numbered(rows) for int c in Cols(row, 0)])
+
+// The columns of one row that hold a tree, counting from `at`.
+//
+// A binary's residual is always open, so the last clause is required. It
+// raises, so a character that is neither stops the run and is not skipped.
+private list<int> Cols(binary row, int at) {
+    (<<"#", rest>>, at) -> [at, ..Cols(rest, at + 1)],
+    (<<".", rest>>, at) -> Cols(rest, at + 1),
+    ("", _)             -> [],
+    (_, _)              -> raise :not_a_map_row
+}
+
+// Each row with its number, counting from 0.
+private list<(int, string)> Numbered(list<string> rows)
+Numbered(rows) -> List.Zip(List.Seq(0, List.Length(rows) - 1), rows)
