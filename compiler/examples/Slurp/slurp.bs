@@ -1,0 +1,21 @@
+// `File.Read` is a file's bytes, over OTP's `file:read_file/1`. A file that
+// cannot be read crashes with `(reason, path)` (ticket 127), so the line
+// `bsc` prints names the file: `crashed: enoent "/no/such.txt"`.
+// No `File.beam` ships and no `using` line is written; `File` is a reserved
+// qualifier, as `List` is.
+module Slurp
+
+public binary Read(string path)
+
+Read(path) -> File.Read(path)
+
+// A file's lines. The bytes are checked to be text once, and bytes that are
+// not text raise: an empty list would look like an empty file.
+public list<string> Lines(string path)
+
+Lines(path) -> Split(ValidateAs<string>(File.Read(path)))
+
+list<string> Split(result<string, ValidationError> checked)
+
+Split((:error, _)) -> raise :not_text
+Split(text) -> String.Split(text, "\n")

@@ -160,6 +160,6 @@ The question was asked of `File` and of no other qualifier. Nothing held is aske
   when it was measured, so what a yes would have cost was the carrying: `bsc` holds no B#
   source and reads one source root. Asked of `File` only. Not asked: whether any other
   qualifier is ever written in B#, whether reading a file's lines is a standard operation,
-  `File.?Read`, and `File.Write`. Not built —
-  [ENG-1128](https://linear.app/davewil/issue/ENG-1128).
+  `File.?Read`, and `File.Write`. Built — F79
+  ([ENG-1128](https://linear.app/davewil/issue/ENG-1128)), 2026-12-03.
 ```

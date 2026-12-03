@@ -2181,6 +2181,15 @@ reserved_form(Key = {'Enum', 'SortBy', 2}) ->
     Text = "sort_by(Xs, Key) ->\n"
            "    lists:sort(fun(A, B) -> Key(A) =< Key(B) end, Xs).\n",
     erl_text_form(Key, Text);
+%% Ticket 127 Q2: a file that cannot be read raises the pair of OTP's reason
+%% and the path, which `bsc` prints as `crashed: enoent "/no/such.txt"`.
+reserved_form(Key = {'File', 'Read', 1}) ->
+    Text = "read(Path) ->\n"
+           "    case file:read_file(Path) of\n"
+           "        {ok, Bytes}   -> Bytes;\n"
+           "        {error, Why}  -> erlang:error({Why, Path})\n"
+           "    end.\n",
+    erl_text_form(Key, Text);
 reserved_form({'Term', 'Compare', 2}) ->
     A = {var, ?A, 'Bs@a'},
     B = {var, ?A, 'Bs@b'},

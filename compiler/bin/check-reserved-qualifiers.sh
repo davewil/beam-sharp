@@ -49,9 +49,14 @@
 # not, and a namespace import that short-qualifies a module to `<Q>` is refused at
 # the call with the full path printed. `String` is the first (F76) and `Int` the
 # second (F77), which adds one output of its own: what a failed conversion
-# raises. The probe reads the beam's imports as `module:function/arity`, because
-# `erlang` is in every beam and a row over a BIF would pass a check on the
-# module alone.
+# raises. `File` is the fourth (F79), and its one output more is what a file that
+# cannot be read raises (ticket 127 Q2). The probe reads the beam's imports as
+# `module:function/arity`, because `erlang` is in every beam and a row over a BIF
+# would pass a check on the module alone.
+#
+# TICKET 127 Q1 ASKED FOR `File` WHAT TICKET 67 ASKED FOR `List`, and answered
+# the same: no `File` written in B# ships. `f_shipped` in the self-test is that
+# other answer, with the right bytes and the right crash.
 #
 # P7's second half is a real regression risk rather than a hypothetical. Measured
 # on 2026-09-04, before this feature: `List.Frobnicate([n])` was refused with
@@ -291,6 +296,31 @@ public list<int> Go(list<int> | map<string, int> xs)
 Go(xs) -> Enum.SortBy(xs, x => x)
 ' > "$1/Enum/src/T/T.bs"
   "$BSC" --src-root "$1/Enum/src" "$1/Enum/src/T" Go '[1]' > "$1/Enum/kinds.out" 2>&1 || true
+
+  ## The file is five ASCII bytes with no newline, so the value is one line.
+  mkdir -p "$1/File"
+  printf 'hello' > "$1/File/hello.txt"
+  probe_qualifier "$1" File \
+    'module U
+
+public binary Go(string path)
+Go(path) -> File.Read(path)
+' "\"$1/File/hello.txt\"" \
+    'module Shop.Text.File
+
+public int Read(int n)
+Read(n) -> n + 6
+' 'Read 1' \
+    'module S
+
+using Shop.Text
+
+public int Go(int n)
+Go(n) -> File.Read(n)
+'
+  ## The same program over a path that is not there: what it raises is ticket
+  ## 127 Q2's answer. The path is fixed, so no temporary directory is in the line.
+  "$BSC" --src-root "$1/File/src" "$1/File/src/U" Go '"/no/such/file.txt"' > "$1/File/crash.out" 2>&1 || true
 }
 
 ## The probe's text holds two `;` and one `,`, so each row's `all` shows in the
@@ -322,10 +352,21 @@ judge_enum() {
   esac
 }
 
+## `File.Read` of a path that cannot be read raises the pair of OTP's reason
+## and the path (ticket 127 Q2), which `bsc` prints as its tag and detail.
+judge_file() {
+  local crash
+  judge_qualifier "$1" File '"hello"' 7 file:read_file/1
+  crash="$(cat "$1/File/crash.out")"
+  [ "$crash" = 'crashed: enoent "/no/such/file.txt"' ] || \
+    echo "File crash: File.Read of a path that is not there gave '$crash', wanted 'crashed: enoent \"/no/such/file.txt\"' — ticket 127 Q2 raises the pair of OTP's reason and the path"
+}
+
 judge_added() {
   judge_string "$1"
   judge_int "$1"
   judge_enum "$1"
+  judge_file "$1"
 }
 
 # ---------------------------------------------------------------------------
@@ -422,10 +463,10 @@ called_functions() {
 }
 
 # ---------------------------------------------------------------------------
-# --self-test — thirty-one defects and four correct forms.
+# --self-test — thirty-eight defects and five correct forms.
 #
 # A check that fires on everything passes the red half and is worthless, so the
-# green half is not optional. Three of the thirty-one are CRY-WOLF stubs: they
+# green half is not optional. Three of the thirty-eight are CRY-WOLF stubs: they
 # satisfy a red probe by being too aggressive, which is the failure mode a gate
 # written only from the refusals cannot see.
 # ---------------------------------------------------------------------------
@@ -646,8 +687,61 @@ if [ "${1:-}" = "--self-test" ]; then
     echo "  ok green on the correct form of Enum"
   fi
 
+  ## judge_file. `File` carries what is its own: master before F79, the answer
+  ## ticket 127 Q1 did not take, the bytes from another function, and four
+  ## other things a failed read could raise.
+  F_CALLS="erlang:error/1 erlang:get_module_info/1 erlang:get_module_info/2 file:read_file/1"
+  F_BARE="error: \`File\` is a reserved qualifier, so no module may be called it"
+  F_SHADOW="error: Go calls File.Read, and \`File\` means two things here
+  \`File\` is a reserved qualifier — the compiler's own operations —
+  and a \`using\` line also short-qualifies these to it:
+    Shop.Text.File.Read(...)"
+  F_CRASH='crashed: enoent "/no/such/file.txt"'
+  fstub() {
+    mkdir -p "$W/$1/File"
+    printf '%s' "$2" > "$W/$1/File/value.out"; printf '%s' "$3" > "$W/$1/File/calls.out"
+    printf '%s' "$4" > "$W/$1/File/bare.out";  printf '%s' "$5" > "$W/$1/File/dotted.out"
+    printf '%s' "$6" > "$W/$1/File/shadow.out"; printf '%s' "$7" > "$W/$1/File/crash.out"
+  }
+  #                     value      calls       bare       dotted  shadow       crash
+  fstub f_good          '"hello"'  "$F_CALLS"  "$F_BARE"  "7"     "$F_SHADOW"  "$F_CRASH"
+  ## Master before F79: `File` was an unimported module.
+  fstub f_no_rows       "error: File is called but never imported" "BEAM-UNREADABLE" \
+                                               "1"        "7"     "7" \
+                        "error: File is called but never imported"
+  ## TICKET 127 Q1's OTHER ANSWER: a `File` written in B# and shipped. The
+  ## bytes and the crash are right, and only the import chunk can see it.
+  fstub f_shipped       '"hello"'  "File:Read/1 erlang:get_module_info/1 erlang:get_module_info/2" \
+                                               "$F_BARE"  "7"     "$F_SHADOW"  "$F_CRASH"
+  ## The right bytes from another function: `prim_file` is what `file` calls.
+  fstub f_other_function '"hello"' "erlang:error/1 erlang:get_module_info/1 erlang:get_module_info/2 prim_file:read_file/1" \
+                                               "$F_BARE"  "7"     "$F_SHADOW"  "$F_CRASH"
+  ## `{ok, Bytes}` matched and nothing else: OTP's reason, and no path.
+  fstub f_badmatch      '"hello"'  "erlang:get_module_info/1 erlang:get_module_info/2 file:read_file/1" \
+                                               "$F_BARE"  "7"     "$F_SHADOW"  "crashed: badmatch (:error, :enoent)"
+  ## The reason raised alone.
+  fstub f_reason_alone  '"hello"'  "$F_CALLS"  "$F_BARE"  "7"     "$F_SHADOW"  "crashed: error:enoent"
+  ## A tag of B#'s own in front, the answer ticket 127 Q2 did not take.
+  fstub f_own_tag       '"hello"'  "$F_CALLS"  "$F_BARE"  "7"     "$F_SHADOW" \
+                        'crashed: error:{file_not_read,<<"/no/such/file.txt">>,enoent}'
+  ## The pair the other way round: the path first is no tag `bsc` prints.
+  fstub f_path_first    '"hello"'  "$F_CALLS"  "$F_BARE"  "7"     "$F_SHADOW" \
+                        'crashed: error:{<<"/no/such/file.txt">>,enoent}'
+  for bad in f_no_rows f_shipped f_other_function f_badmatch f_reason_alone f_own_tag f_path_first; do
+    if [ -z "$(judge_file "$W/$bad")" ]; then
+      echo "  x SELF-TEST: '$bad' produced no complaint - the gate cannot see it"; fail=1
+    else
+      echo "  ok red on $bad"
+    fi
+  done
+  if [ -n "$(judge_file "$W/f_good")" ]; then
+    echo "  x SELF-TEST: the CORRECT form of File was rejected -"; judge_file "$W/f_good"; fail=1
+  else
+    echo "  ok green on the correct form of File"
+  fi
+
   [ "$fail" -eq 0 ] || { echo "self-test FAILED"; exit 1; }
-  echo "self-test passed: thirty-one defects seen, all four correct forms accepted"
+  echo "self-test passed: thirty-eight defects seen, all five correct forms accepted"
   exit 0
 fi
 
@@ -657,4 +751,4 @@ probe "$W"
 probe_added "$W"
 out="$(judge "$W"; judge_added "$W")"
 if [ -n "$out" ]; then echo "$out"; exit 1; fi
-echo "  ok         List/Term/Map/Float/String/Int/Enum are reserved qualifiers, lowered to OTP at the site or through a function written into the module, and refused when shadowed; Map's rows lower to maps, String's to string, Int.FromString raises (:badarg, text), and Enum.SortBy is stable and refuses a list-or-map argument"
+echo "  ok         List/Term/Map/Float/String/Int/Enum/File are reserved qualifiers, lowered to OTP at the site or through a function written into the module, and refused when shadowed; Map's rows lower to maps, String's to string, Int.FromString raises (:badarg, text), Enum.SortBy is stable and refuses a list-or-map argument, and File.Read raises (reason, path)"

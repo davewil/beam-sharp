@@ -2140,7 +2140,7 @@ operation; the rows built today are `Sum`, `Length`, `Reverse`, `Sort`, `Map`, `
 `FoldRight`, `Seq`, `Concat`, `Zip`, `Flatten`, `Insert`, `Contains`, `Delete` and `Duplicate` under
 `List`; `FromList`, `ToList`, `Put`, `Remove`, `Update`, `Has`, `Keys`, `Values`, `Size`, `Merge`,
 `Take` and `Drop` under `Map`; `Split` and `Replace` under `String`; `Term.Compare`,
-`Float.FromInt`, `Int.FromString` and `Enum.SortBy`. For `List` and `Map` the names, argument order and
+`Float.FromInt`, `Int.FromString`, `Enum.SortBy` and `File.Read`. For `List` and `Map` the names, argument order and
 behaviour are Elixir's, the collection first so a pipe feeds it: `List.Zip` stops at the shorter
 list, `List.Flatten` flattens at every depth, `List.Insert` counts a negative index from the end,
 and `Map.Update` takes a default for a missing key. A row keeps its argument's types: `Map.Put`
@@ -2222,6 +2222,31 @@ Ordered(scores) -> Enum.SortBy(scores, s => s)
 <!-- decided by ticket 96 Q5 (one `Enum`, chosen by the argument's type) and ticket 124
      (`Enum.SortBy`, stable); built by F78 -->
 
+`File` holds what a program does with a file. One operation is built:
+
+```csharp
+module Slurp
+
+public binary Read(string path)
+Read(path) -> File.Read(path)
+
+public list<string> Lines(string path)
+Lines(path) -> Split(ValidateAs<string>(File.Read(path)))
+
+list<string> Split(result<string, ValidationError> checked)
+Split((:error, _)) -> raise :not_text
+Split(text) -> String.Split(text, "\n")
+```
+
+`File.Read` is the file's bytes, as OTP's `file:read_file/1` reads them: a `binary`, since nothing
+says a file is text. `Lines` checks that once with `ValidateAs<string>` and splits what it gets. A
+file that cannot be read crashes, and the crash names the file: `Read` of `"/no/such.txt"` raises
+`(:enoent, "/no/such.txt")`, OTP's reason and then the path, which `bsc` prints as
+`crashed: enoent "/no/such.txt"`. A directory's path gives `eisdir`. The path is a `string`; a
+`binary` is refused.
+<!-- decided by ticket 120 (the row) and ticket 127 (what it raises, and that no `File` written
+     in B# ships); built by F79 -->
+
 Looking for a value the collection cannot hold is refused, because the answer is known before the
 program runs:
 
@@ -2233,7 +2258,7 @@ public bool Tagged(list<atom> tags)
 Tagged(tags) -> List.Contains(tags, "urgent")
 ```
 
-**Seven names are reserved: `List`, `Map`, `Term`, `Float`, `String`, `Int` and `Enum`.** Every qualifier the
+**Eight names are reserved: `List`, `Map`, `Term`, `Float`, `String`, `Int`, `Enum` and `File`.** Every qualifier the
 standard environment adds is reserved on the same terms. `Map` was reserved before it had an
 operation — reserving it later would have meant taking it away from a program that had already
 used it.
@@ -3882,6 +3907,7 @@ the parser accepts back exactly what the printer emits. **shipped**
 | `String.Split` and `String.Replace`, over OTP's `string` | **built** — F76, not closed. The rest of `String` (`Length`, `Trim`, `Join` and the others) is not started |
 | `Int.FromString`, the form that crashes naming the text, over OTP's `binary_to_integer/1` | **built** — F77, not closed. `Int.?FromString`, which answers a `result`, waits on the `?`. The other conversions (`String.FromInt`, `Float.FromString`, `Int.Round` and the rest) are not started |
 | `Enum.SortBy` over a list, stable, over OTP's `lists:sort/2`; an argument that may be a list or a map is refused | **built** — F78, not closed. No operation over a `map` is built, and what `Enum.SortBy` over one would mean is not decided. The rest of `Enum`'s roster (`Map`, `Filter`, `Sum`, `Count` and the others) is not started |
+| `File.Read`, a file's bytes, over OTP's `file:read_file/1`; a file that cannot be read crashes naming OTP's reason and the path | **built** — F79, not closed. `File.?Read`, which would answer without crashing, and `File.Write` have not been asked |
 | `Map.Get` and the other operations that can find nothing (`Map.Find`, `List.First` / `Last` / `At`) | not started — the crash-free half is spelled with a `?` after the qualifier's dot, `Map.?Get`, and the `?` is not built. The `map<K, V>` type itself is **shipped** — F33 — and `ValidateAs` walks one — F43 |
 | `behaviour GenServer` — the attribute, callback names, and mandatory-callback presence | **shipped** — F10 |
 | behaviour contract checked as a **type** | not started — Dialyzer does it at the boundary today |
@@ -3914,7 +3940,7 @@ the parser accepts back exactly what the printer emits. **shipped**
   an **alias** (`using Orders = Shop.Orders`). <!-- tracked by ENG-219 -->
 - ~~**Stdlib shape**~~ — **decided and built**: the standard environment is the builtin type names,
   the declared aliases, the codegen obligations, and compiler-known operations inlined under the
-  reserved qualifiers `Map`, `List`, `Term`, `Float`, `String`, `Int` and `Enum`; nothing unqualified is a function, and `raise` is a
+  reserved qualifiers `Map`, `List`, `Term`, `Float`, `String`, `Int`, `Enum` and `File`; nothing unqualified is a function, and `raise` is a
   keyword. *Corrected 2026-09-04: this said "Unbuilt, and the build is its own issue" until that
   build shipped.* `Map`'s own operations remain unbuilt, and ~~`raise` is still owed~~ — **`raise`
   shipped 2026-09-05 (F34)**; ~~what the error model still owes is a **writable `none`**~~ —

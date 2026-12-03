@@ -111,5 +111,5 @@ decision.
   resolved 2026-12-03 by David in one round of one question, accepting the recommendation. Not
   asked: what `File.?Read` returns, and whether `File.Write` is a row. The term the crash
   raises is ticket [127](issues/127-is-a-standard-operation-ever-written-in-b-sharp.md)'s.
-  Not built — [ENG-1128](https://linear.app/davewil/issue/ENG-1128).
+  Built — F79 ([ENG-1128](https://linear.app/davewil/issue/ENG-1128)), 2026-12-03.
 ```

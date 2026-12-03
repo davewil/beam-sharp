@@ -24,7 +24,8 @@
                 **F76 built the first two of `String`'s rows (2026-12-03)**, `Split` and
                 `Replace`. **F77 built the first conversion that can fail (2026-12-03)**, the
                 plain form of `Int.FromString`. **F78 built `Enum`'s first row
-                (2026-12-03)**, `SortBy` over a list
+                (2026-12-03)**, `SortBy` over a list. **F79 built `File`'s first row
+                (2026-12-03)**, `Read`
 
 ## The program
 

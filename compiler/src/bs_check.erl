@@ -1696,7 +1696,7 @@ implements_advice(P, Name) ->
 %%% Rationale: compiler/features/F32-reserved-qualifiers.md.
 
 %% `Map` is reserved even without operations.
-reserved_qualifiers() -> ['List', 'Map', 'Term', 'Float', 'String', 'Int', 'Enum'].
+reserved_qualifiers() -> ['List', 'Map', 'Term', 'Float', 'String', 'Int', 'Enum', 'File'].
 
 %% The standard environment's rows: `{Qualifier, Name, Arity}` and the OTP
 %% function that already does it, or `generated` where none answers in B#'s
@@ -1768,7 +1768,12 @@ declared_rows() ->
      %% generated around `lists:sort/2`. Only a list has a row; `two_kinds/2`
      %% refuses an argument that may also be a map (ticket 96 Q5).
      {{'Enum', 'SortBy', 2},    generated,          [1, 2],
-      "list<T> SortBy<T, K>(list<T> xs, fn(T) -> K key)"}].
+      "list<T> SortBy<T, K>(list<T> xs, fn(T) -> K key)"},
+     %% `file:read_file/1` answers `{ok, Bytes}` or `{error, Reason}` and never
+     %% the bytes themselves (ticket 120), so the row is generated around it. A
+     %% file that cannot be read raises `(reason, path)` (ticket 127 Q2).
+     {{'File', 'Read', 1},      generated,          [1],
+      "binary Read(string path)"}].
 
 reserved_table() -> [K || {K, _} <- standard_table()].
 
