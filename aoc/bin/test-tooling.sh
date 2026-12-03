@@ -11,17 +11,20 @@
 #
 # fetch.sh has a second way out, the curl call it makes, so some of its tests
 # read the arguments and the config that curl was given. Those are the tests
-# here that know how a script is written: how a config line is spelled, that
-# `-q` comes first, and two lists of what curl may be given, which fail on
-# anything else. A rewrite of fetch.sh that spells an option another way, `-s`
-# for `--silent`, has to change them. That is the price of a test that no
-# spelling of "follow redirects" gets past.
+# here that know how a script is written: that the page is asked for before
+# the input, how a config line is spelled, that `--output` names the file to
+# write, that `-q` comes first, and two lists of what curl may be given, which
+# fail on anything else. A rewrite of fetch.sh that spells an option another
+# way, `-s` for `--silent`, has to change them. That is the price of a test
+# that no spelling of "follow redirects" gets past.
 #
-# Three things get past them, and ENG-1127 says what each would take. They do
+# Four things get past them, and ENG-1127 says what each would take. They do
 # not read the environment curl is run in, so a proxy named there passes. They
 # look for the session as it is written, so one cut in two or encoded before
-# it went into an argument passes. And they read curl's arguments only, so the
-# session in the arguments of some other program fetch.sh ran passes.
+# it went into an argument passes. They read curl's arguments only, so the
+# session in the arguments of some other program fetch.sh ran passes. And they
+# read what curl had been asked by the time they run, so a request fetch.sh
+# starts, does not wait for, and makes after the last of them has run passes.
 #
 # EVERY FIXTURE IS MADE UP. No puzzle text, input, worked example or answer is
 # in this file. The days are in a year with no puzzles, and the page
@@ -29,8 +32,18 @@
 #
 # NOTHING LEAVES THE MACHINE. fetch.sh runs with a `curl` of this file's own
 # first on PATH. That one records how it was called and answers from files, so
-# no request is made. The session it is handed is a made-up value in a made-up
-# config directory, and yours is never read.
+# fetch.sh makes no request. The session it is handed is a made-up value in a
+# made-up config directory, under a made-up HOME, and yours is never read. The
+# made-up HOME once had a cost: a version manager's `escript` could not find
+# its Erlang there and downloaded one on every run. The Erlang already here
+# now goes first on PATH, and a test at the end fails if anything was written
+# to that HOME.
+#
+# One request could still leave it: from a process that a changed fetch.sh
+# left running after this file had ended. This file takes its `curl` away as
+# it ends, and the next `curl` on PATH is the real one. fetch.sh as written
+# starts nothing it does not wait for. Anyone trying a changed copy against
+# this file must see that theirs does not either.
 #
 # This is not one of the repository's gates and bin/verify.sh does not run it:
 # it needs a built compiler and about fifteen seconds. Exits 1 if any test
@@ -46,6 +59,19 @@ if [ ! -x "$BSC" ]; then
   echo "Build it: (cd compiler && rebar3 escriptize)" >&2
   exit 1
 fi
+
+# The compiler is an escript. fetch.sh is given a made-up HOME further down,
+# and a version manager's `escript` (mise, asdf) looks for its installs under
+# HOME: finding none, it downloads Erlang. So the directory of the Erlang that
+# runs here is found now, while HOME is the real one, and goes first on PATH
+# for everything this file runs.
+if ! ERLANG_BIN="$(cd "$ROOT" && erl -noshell -eval 'io:format("~s/bin", [code:root_dir()]), halt().')" ||
+   [ ! -x "$ERLANG_BIN/escript" ]; then
+  echo "No Erlang to run the compiler with: \`erl\` did not say where it is installed." >&2
+  exit 1
+fi
+PATH="$ERLANG_BIN:$PATH"
+export PATH
 
 # A copy of the tooling in a tree of its own. Both scripts find the repository
 # from where they are, so the copies run unchanged and write only here.
@@ -63,16 +89,17 @@ failures=0
 out=""
 status=0
 
-# The session fetch.sh is handed. A failure prints what a script printed and
-# what curl was given, and this value is taken out of all of it, wherever it
-# turned up.
+# The session fetch.sh is handed. Under its name, a failure prints what a
+# script printed or what curl was given, and this value is taken out of those
+# lines wherever it turned up. `LC_ALL=C` because that output need not be
+# text, and sed stops at a byte that is not, in a locale that minds.
 SESSION="madeUpSession0123456789"
 
 ok() { echo "  ok    $1"; }
 bad() {
   echo "  FAIL  $1"
   shift
-  printf '%s\n' "$@" | sed -e "s/$SESSION/(the session)/g" -e 's/^/          /'
+  printf '%s\n' "$@" | LC_ALL=C sed -e "s/$SESSION/(the session)/g" -e 's/^/          /'
   failures=$((failures + 1))
 }
 
@@ -113,6 +140,11 @@ same() { # NAME GOT WANT
 }
 none() { # NAME FOUND
   if [ -z "$2" ]; then ok "$1"; else bad "$1" "$2"; fi
+}
+# found_none NAME — the grep just run found nothing. It exits 1 for that, and
+# that is the only pass: 0 is a match, and 2 is a file it could not read.
+found_none() {
+  if [ "$status" = 1 ]; then ok "$1"; else bad "$1" "grep found these (it exited $status):" "$out"; fi
 }
 
 # ============================================================== day.sh
@@ -348,28 +380,38 @@ same "the text is the two parts and the accepted answer, and nothing else" "$T/g
 
 # ============================================================== fetch.sh
 
-# A curl that makes no request. It records each call's arguments and the
-# config it is given on stdin. An argument is written as the shell would quote
-# it (`%q`), so each is one line of the record even when it holds a newline:
-# written plainly, such an argument would read as two, and the option after it
-# as its value. It writes a canned body where
-# --output says, and prints a canned status. Which body and status is chosen
-# by whether the URL asks for the input or the page.
+# A curl that makes no request. It records each call in a directory of its
+# own, `call.N`: the arguments it was given and the config it read on stdin.
+#
+# Making the directory is what takes the number. `mkdir` cannot succeed twice
+# on one name, so two calls started at the same moment cannot take one number
+# and leave one record between them, which a number kept in a file allowed.
+#
+# An argument is written as the shell would quote it (`%q`), so each is one
+# line of the record even when it holds a newline: written plainly, such an
+# argument would read as two, and the option after it as its value.
+#
+# It writes a canned body where --output says, and prints a canned status.
+# Which body and status is chosen by whether the URL asks for the input or the
+# page.
 cat > "$SHIM/curl" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
 S="$(dirname "$0")"
-n=$(($(cat "$S/calls") + 1))
-echo "$n" > "$S/calls"
-printf '%q\n' "$@" > "$S/args.$n"
-cat > "$S/stdin.$n"
+n=1
+until mkdir "$S/call.$n" 2>/dev/null; do
+  n=$((n + 1))
+  if [ "$n" -gt 99 ]; then echo "the stand-in curl could not record its call" >&2; exit 97; fi
+done
+printf '%q\n' "$@" > "$S/call.$n/args"
+cat > "$S/call.$n/config"
 out=""
 while [ $# -gt 0 ]; do
   if [ "$1" = "--output" ]; then out="$2"; fi
   shift
 done
 kind="page"
-if grep -q '^url = ".*/input"$' "$S/stdin.$n"; then kind="input"; fi
+if grep -q '^url = ".*/input"$' "$S/call.$n/config"; then kind="input"; fi
 if [ -n "$out" ] && [ -f "$S/$kind.body" ]; then cp "$S/$kind.body" "$out"; fi
 cat "$S/$kind.status"
 EOF
@@ -381,17 +423,16 @@ chmod +x "$SHIM/curl"
 mkdir -p "$SHIM/every"
 scene=0
 put_away() {
-  local f
+  local call
   scene=$((scene + 1))
-  for f in "$SHIM"/args.* "$SHIM"/stdin.*; do
-    if [ -e "$f" ]; then mv "$f" "$SHIM/every/$scene.$(basename "$f")"; fi
+  for call in "$SHIM"/call.*; do
+    if [ -e "$call" ]; then mv "$call" "$SHIM/every/$scene.${call##*/call.}"; fi
   done
 }
 
 # site PAGE_STATUS INPUT_STATUS [PAGE_BODY] — what the site answers next.
 site() {
   put_away
-  echo 0 > "$SHIM/calls"
   printf '%s' "$1" > "$SHIM/page.status"
   printf '%s' "$2" > "$SHIM/input.status"
   cp "${3:-$T/page.html}" "$SHIM/page.body"
@@ -402,9 +443,15 @@ signed_out() { rm -f "$T/conf/adventofcode/session"; }
 fetch() {
   run env PATH="$SHIM:$PATH" XDG_CONFIG_HOME="$T/conf" HOME="$T/home" "$T/aoc/bin/fetch.sh" "$@"
 }
-requests_are() { # NAME WANT
-  local n
-  n="$(cat "$SHIM/calls")"
+# requests_are NAME WANT — the fetch just run made WANT calls. What each fetch
+# was wanted to make is added up, for a test at the end.
+counted=0
+requests_are() {
+  local call n=0
+  for call in "$SHIM"/call.*; do
+    if [ -e "$call" ]; then n=$((n + 1)); fi
+  done
+  counted=$((counted + $2))
   if [ "$n" = "$2" ]; then ok "$1"; else bad "$1" "$n request(s) made, wanted $2"; fi
 }
 
@@ -427,9 +474,9 @@ has "says how long the input is" "input.txt: fetched, 3 lines."
 same "puzzle.md is the page as text" "$YEAR/Day20/puzzle.md" "$T/page.md"
 same "input.txt is what the site sent" "$YEAR/Day20/input.txt" "$SHIM/input.body"
 requests_are "makes two requests" 2
-file_has "the page is asked for by its URL" "$SHIM/stdin.1" 'url = "https://adventofcode.com/2099/day/20"'
-file_has "the input is asked for by its URL" "$SHIM/stdin.2" 'url = "https://adventofcode.com/2099/day/20/input"'
-file_has "the session reaches curl on stdin" "$SHIM/stdin.2" "Cookie: session=$SESSION"
+file_has "the page is asked for by its URL" "$SHIM/call.1/config" 'url = "https://adventofcode.com/2099/day/20"'
+file_has "the input is asked for by its URL" "$SHIM/call.2/config" 'url = "https://adventofcode.com/2099/day/20/input"'
+file_has "the session reaches curl on stdin" "$SHIM/call.2/config" "Cookie: session=$SESSION"
 lacks "the session is not printed" "$SESSION"
 
 echo "fetch.sh: a second fetch"
@@ -464,7 +511,7 @@ status_is "exits 1: there is no input without a session" 1
 has "says the page is part one only" "Signed out, so this is part one only."
 has "says why there is no input" "input.txt: not fetched. No session is saved"
 requests_are "makes one request" 1
-file_lacks "which carries no cookie" "$SHIM/stdin.1" "Cookie"
+file_lacks "which carries no cookie" "$SHIM/call.1/config" "Cookie"
 
 echo "fetch.sh: --check"
 site 200 200
@@ -542,23 +589,39 @@ known_call() {
 # is spelled out to its end, a day's page or its input and nothing else. curl
 # reads `{a,b}` and `[1-3]` in a URL as several URLs (measured with curl
 # 8.7.1 on a config read from stdin), so "anything on this host" would let one
-# line be two requests.
-CONFIG='^(url = "https://adventofcode\.com/20[0-9][0-9]/day/[0-9][0-9]?(/input)?"|user-agent = "[^"]*"|header = "Cookie: session=[^"]*")$'
+# line be two requests. The other two take no backslash: inside the quotes
+# curl reads `\n` as a newline (measured the same way), and neither a user
+# agent nor a cookie has any business holding one.
+CONFIG='^(url = "https://adventofcode\.com/20[0-9][0-9]/day/[0-9][0-9]?(/input)?"|user-agent = "[^"\\]*"|header = "Cookie: session=[^"\\]*")$'
 
 echo "fetch.sh: every curl call made above"
 put_away
-calls=("$SHIM"/every/*.args.*)
+records=("$SHIM"/every/*)
+calls=()
 configs=()
-for call in "${calls[@]}"; do
-  # A call's config is the file of the same scene and number.
-  config="${call%.args.*}.stdin.${call##*.args.}"
-  if [ -e "$call" ] && [ -e "$config" ]; then configs+=("$config"); fi
+for record in "${records[@]}"; do
+  if [ -r "$record/args" ] && [ -r "$record/config" ]; then
+    calls+=("$record/args")
+    configs+=("$record/config")
+  fi
 done
-if [ "${#configs[@]}" = 0 ] || [ "${#configs[@]}" != "${#calls[@]}" ]; then
+if [ "${#calls[@]}" = 0 ] || [ "${#calls[@]}" != "${#records[@]}" ]; then
   # Nothing below can say "ok" about calls that were never recorded.
-  bad "there are curl calls to read, and each has its config" "$(ls "$SHIM/every")"
+  bad "there are curl calls to read, and each has its arguments and its config" \
+    "$(cd "$SHIM/every" && find . -type f | sort)"
 else
-  ok "there are curl calls to read, and each has its config"
+  ok "there are curl calls to read, and each has its arguments and its config"
+
+  # A call made behind a fetch's back, one it did not wait for, can land after
+  # that fetch's requests were counted. If it has landed by now it is a record
+  # here. One that lands later still is seen by nothing: the header's fourth
+  # limit.
+  if [ "${#records[@]}" = "$counted" ]; then
+    ok "there are as many as the fetches above were counted to make"
+  else
+    bad "there are as many as the fetches above were counted to make" \
+      "${#records[@]} calls in all, and the counts above come to $counted"
+  fi
 
   # `-q` and `--disable` are one option, and it only works as the first.
   late=""
@@ -573,25 +636,44 @@ else
   none "every curl call starts by turning ~/.curlrc off" "$late"
   none "every curl call is made only of options known here, and none of those follows a redirect" "$unknown"
 
-  # grep exits 1 when it finds nothing, and that is the only pass: 2 is a
-  # file it could not read.
   run grep -lF -- "$SESSION" "${calls[@]}"
-  status_is "the session is in no curl call's arguments" 1
+  found_none "the session is in no curl call's arguments"
   run grep -hvE "$CONFIG" "${configs[@]}"
-  status_is "every line of curl's config is a day's page or input on adventofcode.com, the user agent or the cookie" 1
+  found_none "every line of curl's config is a day's page or input on adventofcode.com, the user agent or the cookie"
+  run grep -hF -- "$SESSION" "${configs[@]}"
+  none "the session is in the cookie line and in no other line of a config" \
+    "$(printf '%s\n' "$out" | grep -vxF -- "header = \"Cookie: session=$SESSION\"" || true)"
 
   # Every "makes N requests" above counted curl calls. That is a count of
   # requests only while a call asks for one URL, which is one `url` line that
   # the test above has seen is one URL.
   many=""
+  nul=""
   for config in "${configs[@]}"; do
     urls="$(grep -c '^url = ' "$config" || true)"
     if [ "$urls" != 1 ]; then
       many="$many$urls in one call: $(grep '^url = ' "$config" | tr '\n' ' ' || true)"$'\n'
     fi
+    if [ "$(tr -d '\000' < "$config" | wc -c)" != "$(wc -c < "$config")" ]; then
+      nul="$nul${config#"$SHIM/every/"}"$'\n'
+    fi
   done
   none "every curl call asks for one URL, so a count of calls is a count of requests" "$many"
+
+  # grep reads a file with a NUL in it as not text, and the tests above then
+  # say nothing about its lines. curl 8.7.1 was measured to stop reading its
+  # config at a NUL, so nothing hidden that way was acted on. This test does
+  # not lean on that.
+  none "no config holds a NUL byte, which would hide its lines from the tests above" "$nul"
 fi
+
+# A program that keeps its own files under HOME finds none in a made-up one.
+# A version manager's `escript` is such a program, and its answer to finding
+# no Erlang there is to download one. Whatever was looked for, it left
+# something behind, so an empty directory says nothing went looking.
+echo "fetch.sh: the made-up HOME it was given"
+run ls -A "$T/home"
+none "is still empty: nothing went there for its own files and set about fetching them" "$out"
 
 echo
 if [ "$failures" -gt 0 ]; then
