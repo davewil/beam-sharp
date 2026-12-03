@@ -15,17 +15,17 @@
 
 // How far each line's program travels. The real input is a single line; the
 // worked examples are several, so the tests read them the same way.
-public list<int> Distances(binary path)
+public list<int> Distances(string path)
 Distances(path) -> [Walk(Colours(program), 0, 0) for binary program in Input.Lines(path)]
 
 // The same, once each program's letters are in the best order.
-public list<int> Furthest(binary path)
+public list<int> Furthest(string path)
 Furthest(path) -> [Walk(BestOrder(Colours(program)), 0, 0) for binary program in Input.Lines(path)]
 
-public int PartOne(binary path)
+public int PartOne(string path)
 PartOne(path) -> List.Sum(Distances(path))
 
-public int PartTwo(binary path)
+public int PartTwo(string path)
 PartTwo(path) -> List.Sum(Furthest(path))
 
 // A program as colours. A colour is its place in that order: red is 0 and

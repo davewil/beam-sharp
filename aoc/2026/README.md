@@ -61,9 +61,9 @@ built in is Linear's, and is not kept here.
 
 | Gap | Puzzles that hit it | Workaround in the solution | Where it stands |
 |---|---|---|---|
-| sort by something other than the value itself | Day 1, Day 2 | Day 1: each `(id, count)` swapped to `(count, id)`, then `List.Sort` and `List.Reverse`. Day 2: each colour turned into its sort key, sorted, and turned back | decided 2026-12-03, unbuilt — `Enum.SortBy`, and equal keys keep their order: [ticket 124](../../wayfinder/issues/124-where-sort-by-lives.md), which amends [ticket 96](../../wayfinder/issues/96-standard-environment-breadth.md)'s `List.SortBy`. [ENG-453](https://linear.app/davewil/issue/ENG-453) |
+| sort by something other than the value itself | Day 1, Day 2 | Day 1: each `(id, count)` swapped to `(count, id)`, then `List.Sort` and `List.Reverse`. Day 2: each colour turned into its sort key, sorted, and turned back | built over a list — [F78](../../compiler/features/F78-enum-sort-by.md), `Enum.SortBy`, and the days have not moved to it. Equal keys keep their order: [ticket 124](../../wayfinder/issues/124-where-sort-by-lives.md), which amends [ticket 96](../../wayfinder/issues/96-standard-environment-breadth.md)'s `List.SortBy`. [ENG-453](https://linear.app/davewil/issue/ENG-453) |
 | a line of text to an `int` | Day 1, through `Input` | none since 2026-12-03: `Input.Ints` calls `Int.FromString` | built — [F77](../../compiler/features/F77-int-from-string.md), the plain form, [ENG-462](https://linear.app/davewil/issue/ENG-462). On text that is not a number it raises `(:badarg, text)`: [ticket 123](../../wayfinder/issues/123-what-a-failed-conversion-raises.md). Before that, `:erlang.binary_to_integer` |
-| read a file | Day 1, Day 2 and Day 3, through `Input` | `using :file` | decided 2026-12-03, unbuilt — `File.Read`, [ticket 120](../../wayfinder/issues/120-reading-a-file.md), [ENG-1128](https://linear.app/davewil/issue/ENG-1128) |
+| read a file | Day 1, Day 2 and Day 3, through `Input` | none since 2026-12-03: `Input` calls `File.Read` | built — [F79](../../compiler/features/F79-file-read.md), [ENG-1128](https://linear.app/davewil/issue/ENG-1128). A file that cannot be read raises `(reason, path)`: [ticket 127](../../wayfinder/issues/127-is-a-standard-operation-ever-written-in-b-sharp.md). Before that, `using :file` |
 | say what a test expected, and crash when it got something else | Day 1, Day 2, Day 3, through `Check` | `Check.Equal` and `Check.Each`, which `raise` what was wanted and what was got: `(:expected, want, :got, got)`, or `(:expected_count, m, :got, n)` for two lists of different lengths | [Ticket 24](../../wayfinder/issues/24-testing-story.md) §7's example calls `Assert` and `Fail`. Neither exists: a call to either is refused as one to a function nothing declares, and no ticket says what they are (grepped 2026-12-03). [ENG-1130](https://linear.app/davewil/issue/ENG-1130) |
 | hand a day's tests to a runner | Day 1, Day 2, Day 3 | `aoc/bin/day.sh`: `bsc -o`, then `erl -eval` calling `eunit:test/1` | not a gap in the language. Ticket 24 says any BEAM runner runs a B# test, and EUnit does: [ticket 121](../../wayfinder/issues/121-who-finds-a-modules-tests.md), withdrawn, has the transcripts. `bsc` has no command for the step between. [ENG-1131](https://linear.app/davewil/issue/ENG-1131) |
 | number the items of a list | Day 3 | two helpers. `Numbered` zips the rows with `List.Seq(0, List.Length(rows) - 1)`, and `Cols` carries a count through its clause heads as it walks a row's bytes | decided, and not built: [ticket 126](../../wayfinder/issues/126-numbering-a-lists-items.md) says it is `Enum.WithIndex`, the item first and its place second, counting from 0. No ticket named one before it. Grepped the same three that day for `WithIndex`, `with_index`, `Indexed` and `Enumerate`, and [ticket 96](../../wayfinder/issues/96-standard-environment-breadth.md)'s roster and [ticket 118](../../wayfinder/issues/118-the-list-and-map-rows-that-need-a-decision.md) have no row for it. `List.Indexed` and `List.WithIndex`, two guesses at a name, are each refused with *`List` has no operation of that name*. [ENG-1133](https://linear.app/davewil/issue/ENG-1133) |
@@ -79,7 +79,8 @@ Checked on 2026-12-03 with the compiler built at `e2da295`. `String.Split` compi
 had no ticket until 120 was raised from this table. Running tests had ticket 24. 121 was raised
 with that missed, asked two questions that each rested on a false claim, and is withdrawn.
 `Int.FromString` (F77) and `Enum.SortBy` over a list (F78) were built later the same day, and
-`Input.Ints` moved onto the first. The days still sort the way the table says.
+`Input.Ints` moved onto the first. `File.Read` (F79) followed, and `Input` and `PuzzleText` read
+through it. The days still sort the way the table says.
 
 **A dictionary is not in this table.** Day 1's tally is `Map.Update(tally, id, 1, n => n + 1)`
 over a `map<int, int>`, read back with `Map.ToList`, and both are built
@@ -136,12 +137,12 @@ language to do its job. Where a day's solution goes through one of them, as ever
 express the computation and cannot read the question*. That is no longer true, and it is not yet
 free. Checked on 2026-12-03 against inputs already in the repository: `Ints` over the 2019 Day 1
 input sums to 10077676, which is what `awk` gives, and `Lines` over the 2025 Day 1 input returns
-4,732 lines, which is what `wc -l` gives. A path that cannot be read crashes with
-`case_clause (:error, :enoent)` and exit 1, and a file that is not UTF-8 with `input_is_not_utf8`.
+4,732 lines, which is what `wc -l` gives. A path that cannot be read crashes naming
+it, `enoent "nowhere.txt"`, with exit 1, and a file that is not UTF-8 with `input_is_not_utf8`.
 
 | Step | What `Input` does today | Where it stands |
 |---|---|---|
-| read the file | `using :file { (:ok, binary) read_file(binary path) }` | decided 2026-12-03, unbuilt — `File.Read`, [ticket 120](../../wayfinder/issues/120-reading-a-file.md), [ENG-1128](https://linear.app/davewil/issue/ENG-1128) |
+| read the file | `File.Read(path)` | built — [F79](../../compiler/features/F79-file-read.md), [ticket 120](../../wayfinder/issues/120-reading-a-file.md). Before that, `using :file { (:ok, binary) read_file(binary path) }` |
 | bytes to text | `ValidateAs<string>` on the file's bytes, raising when they are not UTF-8 | built |
 | split into lines | `String.Split(text, "\n")`, then `List.Filter` to drop the empty pieces | built — [F76](../../compiler/features/F76-string-rows.md) |
 | split into groups of lines | `String.Split(text, "\n\n")`, the line split on each piece, then `List.Filter` to drop a piece with no line in it | built — F76. Added 2026-12-03 for Day 3's ten worked examples |
@@ -172,7 +173,7 @@ Everything that touches the text itself is OTP's:
 | cut the page at every `<` | `:binary.split/3`, through `ValidateAs<list<binary>>` and an error arm that cannot be reached | `String.Split` would do it today. Left on OTP until the two rows below can move with it, so the module changes once: [ENG-1123](https://linear.app/davewil/issue/ENG-1123) |
 | cut a piece at its first `>` | `:binary.split/2`, the same way | no row: ticket 96's roster names none that cuts at the first separator only. `String.Split` cuts at every one, and putting the rest back together needs `String.Join`, which is in that roster and not built ([ENG-455](https://linear.app/davewil/issue/ENG-455)) |
 | decode `&lt;` and the other four entities | `:binary.replace/4`, five times in a pipeline | named by ticket 96, unbuilt — `String.Replace`. It replaces every occurrence, decided 2026-12-03: [ticket 122](../../wayfinder/issues/122-string-replace-every-occurrence.md) |
-| read the page, write the text | `:file.read_file/1`, `:file.write_file/2` | reading is decided and unbuilt: `File.Read`, ticket 120. Writing has not been asked |
+| read the page, write the text | `File.Read`, `:file.write_file/2` | reading is built: F79. Writing has not been asked |
 
 One thing it tripped on: a foreign parameter cannot be called `with`, because `with` is a keyword.
 The compiler said *syntax error before: with*, which is accurate and does not say why.
@@ -205,11 +206,11 @@ says so where `test-tooling.sh` holds it on every run. The rest was measured by 
 - **The stack frames of a wrong answer do not name the test's file.** They name `Check`'s own
   line and then EUnit's modules. A test's call to `Check` is its last, a tail call, and the BEAM
   keeps no frame for one. The line before the frames does name the test, `Wrong_test...*failed*`.
-- **A missing worked example does not say which file.** The test crashes with
-  `**error:{case_clause,{error,enoent}}` and nothing printed names the file, which
-  `test-tooling.sh` holds. `Input` reads through `:file`, and the crash is a match that failed.
-  `File.Read` is decided to crash naming the path
-  ([ticket 120](../../wayfinder/issues/120-reading-a-file.md)) and is not built. Before the
+- **A missing worked example says which file, in Erlang's notation.** The test crashes with
+  `**error:{enoent,<<"example.txt">>}`, which `test-tooling.sh` holds: `Input` reads through
+  `File.Read` ([F79](../../compiler/features/F79-file-read.md)), which raises OTP's reason and
+  the path. Until 2026-12-03 it read through `:file` and the crash,
+  `{case_clause,{error,enoent}}`, named no file. Before the
   conversion `day.sh` looked for `example.txt` itself and said to copy it out of `puzzle.md`. A
   test names its own file now, so the script does not know which to look for.
 - **A test that runs longer than five seconds is stopped.** EUnit reports it `*timed out*`, does

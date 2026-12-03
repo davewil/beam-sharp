@@ -11,10 +11,10 @@
 // Both parts are the same ranking read from opposite ends, so the ranking is
 // one function and each part is one line.
 
-public int PartOne(binary path)
+public int PartOne(string path)
 PartOne(path) -> Input.Ints(path) |> ByCount() |> List.Reverse() |> ProductOfFirstThree()
 
-public int PartTwo(binary path)
+public int PartTwo(string path)
 PartTwo(path) -> Input.Ints(path) |> ByCount() |> ProductOfFirstThree()
 
 // Every ID with how often it appears, as `(count, id)`, rarest first. The

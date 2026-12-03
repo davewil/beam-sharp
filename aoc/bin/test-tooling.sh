@@ -166,11 +166,11 @@ new_day() {
   mkdir -p "$d"
   printf 'module Day%s\n\nusing Input\nusing Check\n' "$1" > "$d/index.bs"
   {
-    echo 'public int PartOne(binary path)'
+    echo 'public int PartOne(string path)'
     echo 'PartOne(path) -> List.Sum(Input.Ints(path))'
     if [ "${2:-}" != "none" ]; then
       echo
-      echo 'public int PartTwo(binary path)'
+      echo 'public int PartTwo(string path)'
       echo 'PartTwo(path) -> List.Length(Input.Lines(path))'
     fi
   } > "$d/day$1.bs"
@@ -220,7 +220,7 @@ has "a day with no input says so" "there is no input.txt"
 echo "day.sh: a test that takes an argument"
 new_day 03
 a_test 03 PartOne_test 'Check.Equal(PartOne("example.txt"), 6)'
-printf 'public :ok Old_test(binary example)\nOld_test(example) -> Check.Equal(PartOne(example), 6)\n\n' \
+printf 'public :ok Old_test(string example)\nOld_test(example) -> Check.Equal(PartOne(example), 6)\n\n' \
   >> "$YEAR/Day03/day03_test.bs"
 day 3
 status_is "exits 1" 1
@@ -274,8 +274,9 @@ has "part one is answered" "part one: 9"
 has "part two is reported as not written" "part two: not written yet"
 
 # A test names its own example, so day.sh does not know which file that is.
-# A missing one is the test's crash, with OTP's reason and without the file's
-# name. EUnit names a module's only test with its module beside it (measured).
+# A missing one is the test's crash, with OTP's reason and the name the test
+# gave (`File.Read`, F79). EUnit names a module's only test with its module
+# beside it (measured).
 echo "day.sh: a day with no worked example"
 new_day 06
 a_test 06 PartOne_test 'Check.Equal(PartOne("example.txt"), 6)'
@@ -283,8 +284,7 @@ rm "$YEAR/Day06/example.txt"
 day 6
 status_is "exits 1" 1
 has "the test that reads it fails" "PartOne_test (module 'Day06')...*failed*"
-has "with OTP's reason" "**error:{case_clause,{error,enoent}}"
-lacks "and nothing printed names the file" "example.txt"
+has "with OTP's reason and the file's name" '**error:{enoent,<<"example.txt">>}'
 
 echo "day.sh: a day with no input"
 new_day 07
@@ -305,7 +305,7 @@ has "and says which module is missing" "No module at aoc/2099/Day99"
 echo "Input: a file that cannot be read"
 run "$BSC" --src-root "$YEAR" -o "$T/beam" "$YEAR/Input" Lines "\"$T/nowhere.txt\""
 status_is "crashes" 1
-has "with OTP's reason" "enoent"
+has "with OTP's reason and the path" "crashed: enoent \"$T/nowhere.txt\""
 
 echo "Input: the lines of a file"
 printf 'one\n\ntwo\nthree' > "$T/lines.txt"
@@ -316,7 +316,7 @@ has "a blank line is dropped, and the last line needs no newline" '["one", "two"
 run "$BSC" --src-root "$YEAR" -o "$T/beam" "$YEAR/Input" Lines "\"$T/empty.txt\""
 if [ "$out" = "[]" ]; then ok "an empty file has no lines"; else bad "an empty file has no lines" "$out"; fi
 run "$BSC" --src-root "$YEAR" --api "$YEAR/Input"
-has "each line is text" "list<string> Lines(binary)"
+has "each line is text" "list<string> Lines(string)"
 
 echo "Input: a file that is not text"
 printf 'one\n\377\376\n' > "$T/not-utf8.txt"
@@ -344,12 +344,12 @@ groups "$T/blank.txt"
 prints "and neither has a file of blank lines" "[]"
 groups "$T/nowhere.txt"
 status_is "a file that cannot be read crashes" 1
-has "with OTP's reason" "enoent"
+has "with OTP's reason and the path" "crashed: enoent \"$T/nowhere.txt\""
 groups "$T/not-utf8.txt"
 status_is "a file that is not text crashes" 1
 has "and says the file is not UTF-8" "input_is_not_utf8"
 run "$BSC" --src-root "$YEAR" --api "$YEAR/Input"
-has "each group is its lines, as text" "list<list<string>> Groups(binary)"
+has "each group is its lines, as text" "list<list<string>> Groups(string)"
 
 # ============================================================== PuzzleText
 

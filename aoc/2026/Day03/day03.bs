@@ -21,17 +21,17 @@
 // How many squares each map in the file holds. The real input is one map. The
 // worked examples are ten, with a blank line between one and the next, so the
 // test reads them the same way.
-public list<int> Counts(binary path)
+public list<int> Counts(string path)
 Counts(path) -> Input.Groups(path) |> List.Map(Squares/1)
 
-public int PartOne(binary path)
+public int PartOne(string path)
 PartOne(path) -> List.Sum(Counts(path))
 
 // The same for part two, where a square may be turned.
-public list<int> CountsTurned(binary path)
+public list<int> CountsTurned(string path)
 CountsTurned(path) -> Input.Groups(path) |> List.Map(SquaresTurned/1)
 
-public int PartTwo(binary path)
+public int PartTwo(string path)
 PartTwo(path) -> List.Sum(CountsTurned(path))
 
 private int Squares(list<string> rows)

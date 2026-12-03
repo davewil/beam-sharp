@@ -1,38 +1,33 @@
 // Reading a puzzle input, for every day of 2026.
 //
-// THIS MODULE IS A WORKAROUND, AND ITS EXISTENCE IS A FINDING. B# splits text
-// itself, with `String.Split` (F76), and parses an integer itself, with
-// `Int.FromString` (F77). It has no file read of its own yet, so that one
-// crosses into OTP here:
+// Everything here is B#'s own: `File.Read` (F79) reads the file,
+// `String.Split` (F76) cuts it into lines, and `Int.FromString` (F77) parses
+// an integer. Until F79 this module crossed into OTP to read, through a
+// `using :file` block.
 //
-//   reading     `File.Read`      — decided by ticket 120, and not built
+// A file that cannot be read crashes naming it: `crashed: enoent "input.txt"`.
+// An empty list there would let a puzzle answer 0 and look solved.
+//
+// What is left is what the days share: a file's lines, its groups and its
+// integers. Whether reading a file's lines is a standard operation has not
+// been asked (ticket 127 held it).
 //
 // aoc/bin/test-tooling.sh tests this module, from `bsc`'s command line and
 // through made-up days.
-//
-// When that ships, the `using` line below goes.
 
 module Input
 
-// `:file.read_file/1` also answers `(:error, atom)`. Declaring only the `:ok`
-// half is deliberate: the boundary guard then refuses the other half, so a
-// path that cannot be read crashes with the reason in it, where returning an
-// empty list would let a puzzle answer 0 and look solved.
-using :file {
-    (:ok, binary) read_file(binary path)
-}
-
 // Every non-empty line of the file, in order.
-public list<string> Lines(binary path)
-Lines(path) -> NonEmpty(Text(:file.read_file(path)))
+public list<string> Lines(string path)
+Lines(path) -> NonEmpty(Text(File.Read(path)))
 
 // The file's lines in groups, for a file of several things with empty lines
 // between one and the next. Two newlines in a row end a group. Four or more
 // in a row, or two at either end of the file, cut off a piece with no line in
 // it, and that is no group.
-public list<list<string>> Groups(binary path)
+public list<list<string>> Groups(string path)
 Groups(path) ->
-    String.Split(Text(:file.read_file(path)), "\n\n")
+    String.Split(Text(File.Read(path)), "\n\n")
     |> List.Map(NonEmpty/1)
     |> List.Filter(lines => lines != [])
 
@@ -45,8 +40,8 @@ NonEmpty(text) -> String.Split(text, "\n") |> List.Filter(l => l != "")
 // are checked to be UTF-8 once, here. A file that is not UTF-8 is no puzzle
 // input, and it raises: an empty list would let a puzzle answer 0 and look
 // solved.
-private string Text((:ok, binary) contents)
-Text((:ok, b)) -> Utf8(ValidateAs<string>(b))
+private string Text(binary contents)
+Text(b) -> Utf8(ValidateAs<string>(b))
 
 private string Utf8(result<string, ValidationError> r)
 Utf8((:error, _)) -> raise :input_is_not_utf8
@@ -54,5 +49,5 @@ Utf8(text)        -> text
 
 // A file of one integer per line. A line that is not an integer raises, and
 // the crash carries the line.
-public list<int> Ints(binary path)
+public list<int> Ints(string path)
 Ints(path) -> [Int.FromString(l) for l in Lines(path)]

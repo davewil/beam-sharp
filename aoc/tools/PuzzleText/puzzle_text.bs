@@ -14,8 +14,8 @@
 // WHAT CROSSES INTO OTP, AND WHY IT IS WORTH READING. This is a text program,
 // and B# has one text operation of its own so far, `String.Split` (F76).
 // Replacing inside a string, cutting one at its first separator only, and
-// reading or writing a file all go through `using`, and each crossing below
-// is a row B# would need to do this job itself.
+// writing a file all go through `using`, and each crossing below is a row B#
+// would need to do this job itself. Reading the page is `File.Read` (F79).
 //
 // The cut at every `<` could be `String.Split` today. It is left on OTP
 // until the cut at a piece's first `>` and the replacing can move with it, so
@@ -26,7 +26,6 @@
 module PuzzleText
 
 using :file {
-    (:ok, binary) read_file(binary path)
     :ok write_file(binary path, list<binary> pieces)
 }
 
@@ -45,11 +44,11 @@ using :binary {
 //   :answer   inside an accepted-answer paragraph, which sits outside the parts
 type Mode = :skip | :part | :pre | :code | :answer
 
-public atom Convert(binary from, binary to)
-Convert(from, to) -> Write(to, :file.read_file(from))
+public atom Convert(string from, string to)
+Convert(from, to) -> Write(to, File.Read(from))
 
-private atom Write(binary to, (:ok, binary) page)
-Write(to, (:ok, html)) -> :file.write_file(to, List.Reverse(Walk(Pieces(html, "<"), :skip, [])))
+private atom Write(string to, binary html)
+Write(to, html) -> :file.write_file(to, List.Reverse(Walk(Pieces(html, "<"), :skip, [])))
 
 // A page cut at one pattern. `:binary.split` on a binary returns binaries and
 // nothing else, so the error arm cannot be reached; the type says it can. It
