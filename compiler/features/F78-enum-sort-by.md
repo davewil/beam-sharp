@@ -76,8 +76,14 @@ No `Enum.beam` ships and no `using` line is written.
 - **An argument that may be a list or a map, and nothing else, is refused naming both** (ticket
   96 Q5): *"hands Enum.SortBy a collection that may be a list or a map"*. `Enum` chooses a
   list's operation or a map's when the program is compiled, and such a value has neither. The
-  refusal replaces what the row would otherwise say about that argument, and keeps whatever
-  typing the arguments themselves raised.
+  refusal replaces everything the row would otherwise say about the call, which it says against
+  a list's signature, and keeps whatever typing the arguments themselves raised. So a second
+  argument that is no function is not reported until the first is one kind. The refusal does
+  not advise making the argument a map: a map is refused too, having no row.
+- **"And nothing else" is this feature's reading.** A third member, as in
+  `list<int> | map<string, int> | :nothing`, gets the row's ordinary refusal, which lists
+  `:nothing | map<string, int>` as what is not covered. Ticket 96 Q5 speaks only of
+  `list<T> | map<K, V>`.
 - **Anything else that is no list is refused in the words every row uses**, as an argument the
   row does not accept: a `map`, an `int`, a `term`, and "one or many", `list<Order> | Order`. A
   record is not a `map<K, V>` here, and `term` is more than the two kinds.
@@ -141,10 +147,12 @@ other call.
   accept, and so is `List.Reverse(n)` on `2528d7d`. That is older than this row and is
   [ENG-1137](https://linear.app/davewil/issue/ENG-1137). A test for it was drafted here and
   taken out.
-- **An argument of two kinds is refused once, whatever the key function is.** A lambda that
-  fits a list's element, a named function, and a call whose declared return type is another
-  list each print the one refusal. A key expression that is itself wrong, a call to a function
-  nobody declared, prints its own error beside it (measured).
+- **An argument of two kinds is refused once when the key function is itself well typed.** A
+  lambda that fits a list's element, a named function, and a call whose declared return type is
+  another list each print the one refusal. A key expression that is wrong in itself prints its
+  own error beside it: a call to a function nobody declared, and a lambda of two parameters,
+  `(k, v) => v`, which is *"a lambda … has no arrow to take its type from"* as it is under
+  `List.Map` (measured).
 - **The words of the refusal are this feature's.** Ticket 96 Q5 says the argument is *"refused,
   naming the two"* and gives no text.
 - **Reserving `Enum` changes what an unbuilt `Enum.` call prints.** On `2528d7d`

@@ -1453,8 +1453,9 @@ message(#{tag := enum_two_kinds, file := P, line := L, column := C, function := 
           operation := Op, type := Ty}) ->
     {"~s:~p:~p: error: ~s hands ~s a collection that may be a list or a map~n"
      "  argument 1 is ~s~n"
-     "  the operation over a list and the one over a map are chosen when~n"
-     "  the program is compiled, so the argument must be one of the two.~n",
+     "  a list and a map each have their own operation, chosen from the~n"
+     "  argument's type when the program is compiled; a value that may be~n"
+     "  either has none.~n",
      [P, L, C, Fn, Op, Ty]};
 %% F57: a map literal would keep the last value; the brace expression refuses.
 message(#{tag := duplicate_field, file := P, line := L, column := C, function := Fn,

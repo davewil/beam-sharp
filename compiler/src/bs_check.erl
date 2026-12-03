@@ -3316,7 +3316,8 @@ reserved_op(L, Q, Fun, Args, S, C) ->
             Shown = qualified_name(Q, Fun),
             {Ret, Own, ArgD, ATys} = declared_op(L, Shown, Sig, Args, S, C),
             case two_kinds(Q, ATys) of
-                %% The row's own complaints are about a list; this one replaces them.
+                %% The row's own complaints, about any argument, are made against
+                %% a list's signature; this one replaces them.
                 true ->
                     {reported(),
                      ArgD ++ [{error, L, C#ctx.fname, {enum_two_kinds, Shown, hd(ATys)}}]};

@@ -2208,8 +2208,9 @@ they came in, so `Table` of `[("Rovers", 7), ("United", 9), ("Albion", 7), ("Cit
 `List` does not have. No operation over a `map` is built, so a `map` is refused as an argument
 that is no list.
 
-`Enum` chooses the list's operation or the map's from the argument's type, when the program is
-compiled. A value that may be either has no operation to choose, and is refused:
+A list and a map each have their own operation under `Enum`, chosen from the argument's type when
+the program is compiled. A value that may be either has none, and is refused whichever of the two
+have been built:
 
 <!-- diagnoses: enum_two_kinds -->
 ```csharp
