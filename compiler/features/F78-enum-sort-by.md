@@ -101,8 +101,9 @@ ENG-453's delta, from ticket 96 Q5, is that *"the signature table's key gains th
 kind, `{Enum, Map, 2, list}` and `{Enum, Map, 2, map}`, and the checker picks the row after typing
 the first argument"*. Ticket 124's Q1 wrote the same for this row: *"The row is keyed by its
 argument's kind, `{'Enum', 'SortBy', 2, list}`"*. The key here is `{'Enum', 'SortBy', 2}`, as
-every other row's is, and nothing is picked: one kind has a row. This departs from both, and is
-David's to overrule.
+every other row's is, and nothing is picked: one kind has a row. This departs from both. David
+kept it on 2026-12-04, in the words *"plain until required"*: the kind joins the key when the
+first row over a map is built.
 
 That is the simpler of two builds, taken because no program can tell them apart while only a
 list has a row. No test and no mutant of the kinded key could be written that the plain key

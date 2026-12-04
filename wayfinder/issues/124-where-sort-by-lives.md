@@ -109,4 +109,6 @@ the collection is a map, and what `Enum.SortBy` over a map returns. The row this
   David in one round of two questions. Not asked, because they exist only under this yes: what
   the key function receives when the collection is a map, and what `Enum.SortBy` over a map
   returns. Built — F78 ([ENG-453](https://linear.app/davewil/issue/ENG-453), in part), 2026-12-03.
+  The row's key was built without the kind Q1's delta gives it, `{'Enum', 'SortBy', 2}`, and
+  David kept that on 2026-12-04: the kind joins the key when the first row over a map is built.
 ```
