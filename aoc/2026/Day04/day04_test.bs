@@ -1,0 +1,9 @@
+// The puzzle text gives six barcodes and the fewest instructions each takes.
+// The barcodes are puzzle text, so they are not in this repository: put them
+// in example.txt beside this file, one to a line, in the puzzle's order.
+//
+// A test names the file it reads, and `aoc/bin/day.sh` runs it in this
+// directory.
+
+public :ok PartOne_test()
+PartOne_test() -> Check.Each(Fewest("example.txt"), [3, 2, 5, 4, 1, 1])

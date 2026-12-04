@@ -1,0 +1,46 @@
+// Advent of Code 2026, Day 4.
+//
+// The input is a list of barcodes, one to a line. A barcode is a row of
+// colours, each a letter, and a `?` where the colour cannot be read.
+//   part one: a printer repeats a list of colours until the barcode is long
+//             enough. The fewest colours that print each barcode, added up
+//
+// THE APPROACH: try each count from 1 up and take the first that fits. A
+// count fits when no two readable positions that the printer fills from the
+// same instruction hold different colours. Two positions share an instruction
+// when the distance between them is a multiple of the count. A count as long
+// as the barcode always fits, so the walk ends.
+//
+// Every two readable positions are compared, not each with the next one a
+// count further on: an unreadable position between two would hide a clash.
+
+// The fewest instructions each barcode takes, in the file's order.
+public list<int> Fewest(string path)
+Fewest(path) -> Input.Lines(path) |> List.Map(line => Shortest(Readable(line, 0), 1))
+
+public int PartOne(string path)
+PartOne(path) -> List.Sum(Fewest(path))
+
+// The first count, from `count` up, that no two readable positions clash at.
+private int Shortest(list<(int, int)> readable, int count)
+Shortest(readable, count) -> Settle(Clashes(readable, count), readable, count)
+
+private int Settle(list<int> clashes, list<(int, int)> readable, int count)
+Settle([], _, count)       -> count
+Settle(_, readable, count) -> Shortest(readable, count + 1)
+
+// One item for every two readable positions that share an instruction at this
+// count and hold different colours. Only whether the list is empty is read.
+private list<int> Clashes(list<(int, int)> readable, int count)
+Clashes(readable, count) -> [i for (i, a) in readable for (j, b) in readable when j > i when (j - i) % count == 0 when a != b]
+
+// The positions of a barcode that can be read, as `(position, colour)`,
+// counting from `at`. A colour is kept as its byte.
+//
+// A binary's residual is always open, so the last clause is required.
+private list<(int, int)> Readable(binary barcode, int at) {
+    (<<"?", rest>>, at)  -> Readable(rest, at + 1),
+    (<<c:8, rest>>, at)  -> [(at, c), ..Readable(rest, at + 1)],
+    ("", _)              -> [],
+    (_, _)               -> raise :not_a_barcode
+}
