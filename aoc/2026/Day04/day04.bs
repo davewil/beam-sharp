@@ -1,18 +1,21 @@
 // Advent of Code 2026, Day 4.
 //
 // The input is a list of barcodes, one to a line. A barcode is a row of
-// colours, each a letter, and a `?` where the colour cannot be read.
-//   part one: a printer repeats a list of colours until the barcode is long
-//             enough. The fewest colours that print each barcode, added up
+// colours, each a letter, and a `?` where the colour cannot be read. A
+// printer repeats a list of colours until the barcode is long enough.
+//   part one: the fewest colours that print each barcode, added up
+//   part two: the fewest that print the whole file as one barcode, its lines
+//             joined end to end
 //
-// THE APPROACH: try each count from 1 up and take the first that fits. A
-// count fits when no two readable positions that the printer fills from the
-// same instruction hold different colours. Two positions share an instruction
-// when the distance between them is a multiple of the count. A count as long
-// as the barcode always fits, so the walk ends.
+// THE APPROACH: try each count from 1 up and take the first that fits. At a
+// count, a position is printed by the instruction its place leaves as a
+// remainder. The count fits when no instruction is asked for two colours:
+// when there are as many different `(instruction, colour)` pairs among the
+// readable positions as there are instructions in use. A count as long as the
+// barcode always fits, so the walk ends.
 //
-// Every two readable positions are compared, not each with the next one a
-// count further on: an unreadable position between two would hide a clash.
+// Part two's barcode has 20000 positions, which is why the pairs are counted
+// and no two positions are ever compared with each other.
 
 // The fewest instructions each barcode takes, in the file's order.
 public list<int> Fewest(string path)
@@ -21,25 +24,35 @@ Fewest(path) -> Input.Lines(path) |> List.Map(line => Shortest(Readable(line, 0)
 public int PartOne(string path)
 PartOne(path) -> List.Sum(Fewest(path))
 
-// The first count, from `count` up, that no two readable positions clash at.
+// The file is read as its bytes, and `Readable` steps over the newlines.
+public int PartTwo(string path)
+PartTwo(path) -> Shortest(Readable(File.Read(path), 0), 1)
+
+// The first count, from `count` up, that fits.
 private int Shortest(list<(int, int)> readable, int count)
-Shortest(readable, count) -> Settle(Clashes(readable, count), readable, count)
+Shortest(readable, count) -> Settle(Asked(readable, count), Used(readable, count), readable, count)
 
-private int Settle(list<int> clashes, list<(int, int)> readable, int count)
-Settle([], _, count)       -> count
-Settle(_, readable, count) -> Shortest(readable, count + 1)
+private int Settle(int asked, int used, list<(int, int)> readable, int count)
+Settle(asked, == asked, _, count) -> count
+Settle(_, _, readable, count)     -> Shortest(readable, count + 1)
 
-// One item for every two readable positions that share an instruction at this
-// count and hold different colours. Only whether the list is empty is read.
-private list<int> Clashes(list<(int, int)> readable, int count)
-Clashes(readable, count) -> [i for (i, a) in readable for (j, b) in readable when j > i when (j - i) % count == 0 when a != b]
+// How many different `(instruction, colour)` pairs the readable positions ask
+// for at this count. Only the keys are read: every value is `true`.
+private int Asked(list<(int, int)> readable, int count)
+Asked(readable, count) -> Map.Size(Map.FromList([((at % count, colour), true) for (at, colour) in readable]))
+
+// How many instructions the readable positions use at this count.
+private int Used(list<(int, int)> readable, int count)
+Used(readable, count) -> Map.Size(Map.FromList([(at % count, true) for (at, colour) in readable]))
 
 // The positions of a barcode that can be read, as `(position, colour)`,
-// counting from `at`. A colour is kept as its byte.
+// counting from `at`. A colour is kept as its byte. A newline is no position:
+// it is stepped over and the count does not move.
 //
 // A binary's residual is always open, so the last clause is required.
 private list<(int, int)> Readable(binary barcode, int at) {
     (<<"?", rest>>, at)  -> Readable(rest, at + 1),
+    (<<"\n", rest>>, at) -> Readable(rest, at),
     (<<c:8, rest>>, at)  -> [(at, c), ..Readable(rest, at + 1)],
     ("", _)              -> [],
     (_, _)               -> raise :not_a_barcode

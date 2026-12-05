@@ -7,3 +7,9 @@
 
 public :ok PartOne_test()
 PartOne_test() -> Check.Each(Fewest("example.txt"), [3, 2, 5, 4, 1, 1])
+
+// Part two gives one document of fourteen lines and the fewest instructions
+// it takes once its lines are joined into one barcode. It goes in
+// example2.txt, as the puzzle gives it.
+public :ok PartTwo_test()
+PartTwo_test() -> Check.Equal(PartTwo("example2.txt"), 16)
