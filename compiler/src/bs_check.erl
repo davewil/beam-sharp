@@ -1768,12 +1768,12 @@ declared_rows() ->
      {{'Map', 'Merge', 2},      {maps, merge},      [1, 2], "map<K, V> Merge<K, V>(map<K, V> a, map<K, V> b)"},
      {{'Map', 'Take', 2},       {maps, with},       [2, 1], "map<K, V> Take<K, V>(map<K, V> m, list<term> keys)"},
      {{'Map', 'Drop', 2},       {maps, without},    [2, 1], "map<K, V> Drop<K, V>(map<K, V> m, list<term> keys)"},
-     %% Ticket 128: a set is the map OTP's `sets` builds, and `Set.Has` is
-     %% `sets:is_element/2` with its arguments the other way round. Before
-     %% OTP 28 `sets:from_list/1` builds a record, so the row is generated
-     %% around `sets:from_list/2`, asking for the map by name.
+     %% Ticket 128: a set is the map OTP's `sets` builds. Neither row calls
+     %% `sets`, whose own type for that map is opaque: Dialyzer refuses an
+     %% emitted `-spec` that says map on either side of a `sets` call. Each
+     %% is the `maps` function that does the same over the same value.
      {{'Set', 'FromList', 1},   generated,          [1],    "set<T> FromList<T>(list<T> xs)"},
-     {{'Set', 'Has', 2},        {sets, is_element}, [2, 1], "bool Has(set<term> s, term x)"},
+     {{'Set', 'Has', 2},        {maps, is_key},     [2, 1], "bool Has(set<term> s, term x)"},
      %% OTP's `string` keeps valid UTF-8, so the text, the separator and each
      %% piece are `string`, never `binary` (ENG-455). `all` is ticket 96 Q1's
      %% own spelling.

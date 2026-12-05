@@ -47,12 +47,12 @@ of the second list is the map OTP's `sets` builds, which `bsc` prints as it prin
 any `map<K, V>` it returns, `#{{1,2} => [],{3,4} => []}`; `Count` of it is `2`. The program is
 `examples/Grove/`.
 
-`Set.Has(s, x)` compiles to `sets:is_element(X, S)` at the site. `Set.FromList(xs)` calls
+`Set.Has(s, x)` compiles to `maps:is_key(X, S)` at the site. `Set.FromList(xs)` calls
 `'bs@Set@FromList@1'`, a function written into the module:
 
 ```erlang
 'bs@Set@FromList@1'(Xs) ->
-    sets:from_list(Xs, [{version, 2}]).
+    maps:from_keys(Xs, []).
 ```
 
 ## The rule
@@ -61,14 +61,18 @@ any `map<K, V>` it returns, `#{{1,2} => [],{3,4} => []}`; `Count` of it is `2`. 
   beside `option` and `result`. Ticket 128's delta wrote it as a clause of `resolve/3`; the
   alias gives the same type, and with it the refusal of a wrong number of type arguments and a
   `set<T>` over a function's own type variable, with no clause of their own.
-- **Two rows**, declared as B# source: `set<T> FromList<T>(list<T> xs)`, `generated` over `sets:from_list/2`,
-  and `bool Has(set<term> s, term x)` over `sets:is_element/2` with its arguments the other way
+- **Two rows**, declared as B# source: `set<T> FromList<T>(list<T> xs)`, `generated` over `maps:from_keys/2`,
+  and `bool Has(set<term> s, term x)` over `maps:is_key/2` with its arguments the other way
   round. `Set.Has` is checked as `Map.Has` is: a value that can never be one of the set's
   elements is refused (ticket 118 Q5).
-- **The set is asked for as a map by name.** Ticket 128 wrote the row as `sets:from_list/1`,
-  which builds the map from OTP 28 and a record before it. `compiler/README.md` says emitted
-  code runs on OTP 24 to 28, so the row passes `[{version, 2}]`, which is that map on every one
-  of them. On OTP 28 the two calls build the same value.
+- **Neither row calls `sets`.** Ticket 128 wrote the rows as `sets:from_list/1` and
+  `sets:is_element/2`. OTP declares `sets:set()` opaque, and the emitter writes a set into a
+  `-spec` as the map it is, so Dialyzer refused `examples/Grove`: `Trees` returned an opaque
+  value where its spec said map, and with that mended `Blocked` handed a map where
+  `sets:is_element/2` wants the opaque one. `maps:from_keys(Xs, [])` builds the value
+  `sets:from_list(Xs, [{version, 2}])` builds, on every OTP from 24, and `maps:is_key/2`
+  answers what `sets:is_element/2` answers over it. A set built here is still a set to Erlang
+  code that calls `sets` on it.
 - **`Set` is a reserved qualifier**, on `List`'s terms (ticket 96 Q6).
 - **A set is a map**, so every `Map` row takes one, a `set<T>` goes where a
   `map<T, list<none>>` is declared and the other way round. One handed to Erlang is OTP's own
@@ -94,7 +98,7 @@ already made.
 over, with `[Set.Has(Set.FromList(names), n) for n in ["b", "z"]]` of `["a", "b"]` as the value,
 which must print `[:true, :false]`, and a sixth, a set returned where an `int` is declared, which
 must be named `set<string>`. Its self-test holds six red cases: trunk before this feature;
-`sets:from_list/1`, OTP's default; a `Set` written in B# and shipped; a `Has` that answers `:true` for anything; one that hands OTP
+both rows through `sets`, which Dialyzer refuses; a `Set` written in B# and shipped; a `Has` that answers `:true` for anything; one that hands OTP
 the set first; and the type named as the map it is.
 
 ## Scenarios
@@ -110,4 +114,5 @@ the set first; and the type named as the map it is.
 | F83.6 | `Set.FromList(names)` returned as `set<int>`; `Set.Has(s, 1)` over a `set<string>`; a `map<string, int>` handed to `Set.Has`; an `int` handed to `Set.FromList` | refused, naming `set<string>`; refused: *"has Set.Has look for 1 in a collection whose keys are string"*; each refused as an argument the row does not accept |
 | F83.7 | `set<int, int>` | refused: *"set takes 1 type argument, and got 2"* |
 | F83.8 | `module Set`; `Set.Union(s, s)` | refused as a reserved qualifier; *"`Set` has no operation of that name"*, with no import advice |
-| F83.9 | a program calling both rows | its import chunk holds `sets:from_list/2`, not `/1`, and `sets:is_element/2` and no capitalised module; no `Set.beam` is written |
+| F83.9 | a program calling both rows | its import chunk holds `maps:from_keys/2` (`maps:is_key/2` is an instruction and imports nothing), nothing from `sets` and no capitalised module; no `Set.beam` is written |
+| F83.10 | `examples/Grove`, whose functions return and take a set, under `spec-check.sh` | Dialyzer accepts every emitted `-spec` |

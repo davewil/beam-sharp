@@ -188,17 +188,17 @@ set_is_a_reserved_qualifier_test() ->
 
 %%% What the module calls
 
-%% F83.9 — no `Set.beam`: both rows are OTP's `sets`. The set is asked for
-%% as a map by name, through `sets:from_list/2`: `from_list/1` builds one
-%% only from OTP 28.
-the_module_calls_otps_sets_test() ->
+%% F83.9 — no `Set.beam`, and no call into `sets`: its type for the map is
+%% opaque, so Dialyzer refuses a `-spec` that says map on either side of one
+%% (F83.10). Each row is the `maps` function over the same value.
+the_module_calls_maps_and_never_sets_test() ->
     {Root, Out} = compile_("public bool Go(list<int> xs)\n"
                            "Go(xs) -> Set.Has(Set.FromList(xs), 1)\n"),
     ok_rc(Out),
     {ok, {_, [{imports, Is}]}} = beam_lib:chunks(Root ++ "/out/P.beam", [imports]),
-    ?assert(lists:member({sets, from_list, 2}, Is)),
-    ?assertNot(lists:member({sets, from_list, 1}, Is)),
-    ?assert(lists:member({sets, is_element, 2}, Is)),
+    %% `maps:is_key/2` is compiled to an instruction, so it imports nothing.
+    ?assert(lists:member({maps, from_keys, 2}, Is)),
+    ?assertEqual([], [F || {sets, F, _} <- Is]),
     ?assertEqual([], [M || {M, _, _} <- Is,
                            hd(atom_to_list(M)) >= $A, hd(atom_to_list(M)) =< $Z]),
     ?assertNot(filelib:is_file(Root ++ "/out/Set.beam")).

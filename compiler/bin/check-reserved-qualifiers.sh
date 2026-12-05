@@ -477,11 +477,16 @@ judge_file() {
     echo "File crash: File.Read of a path that is not there gave '$crash', wanted 'crashed: enoent \"/no/such/file.txt\"' — ticket 127 Q2 raises the pair of OTP's reason and the path"
 }
 
-## A set is the map OTP's `sets` builds, so both rows are `sets`' own
-## functions, and a diagnostic names the type as its author wrote it (ticket 128).
+## A set is the map OTP's `sets` builds (ticket 128). The rows are `maps`'
+## functions over that map and never `sets`' own: `sets:set()` is opaque, so
+## Dialyzer refuses an emitted spec that says map beside a `sets` call. A
+## diagnostic names the type as its author wrote it.
 judge_set() {
   local named
-  judge_qualifier "$1" Set '[:true, :false]' 7 sets:from_list/2 sets:is_element/2
+  judge_qualifier "$1" Set '[:true, :false]' 7 maps:from_keys/2
+  case " $(cat "$1/Set/calls.out") " in
+    *" sets:"*) echo "Set calls: the beam calls into sets, whose opaque type Dialyzer holds against a spec that says map" ;;
+  esac
   named="$(cat "$1/Set/named.out")"
   case "$named" in
     *"set<string>"*) ;;
@@ -960,7 +965,7 @@ if [ "${1:-}" = "--self-test" ]; then
   ## written in B# and shipped, a `Has` that always answers, one that hands
   ## OTP its arguments in B#'s order, and a set named as the map it is.
   S_VALUE='[:true, :false]'
-  S_CALLS="erlang:get_module_info/1 erlang:get_module_info/2 sets:from_list/2 sets:is_element/2"
+  S_CALLS="erlang:get_module_info/1 erlang:get_module_info/2 maps:from_keys/2"
   S_BARE="error: \`Set\` is a reserved qualifier, so no module may be called it"
   S_SHADOW="error: Go calls Set.Has, and \`Set\` means two things here
   \`Set\` is a reserved qualifier — the compiler's own operations —
@@ -981,22 +986,22 @@ if [ "${1:-}" = "--self-test" ]; then
   sstub s_no_rows       "error: Set is called but never imported" "BEAM-UNREADABLE" \
                                                 "1"        "7"     "7" \
                         "error: Set is called but never imported"
-  ## `sets:from_list/1`, which builds a record and no map before OTP 28.
-  sstub s_otp_default   "$S_VALUE"  "erlang:get_module_info/1 erlang:get_module_info/2 sets:from_list/1 sets:is_element/2" \
+  ## Both rows through `sets`: the same value, and a spec Dialyzer refuses.
+  sstub s_through_sets  "$S_VALUE"  "erlang:get_module_info/1 erlang:get_module_info/2 sets:from_list/2 sets:is_element/2" \
                                                 "$S_BARE"  "7"     "$S_SHADOW"  "$S_NAMED"
   ## A `Set` written in B# and shipped, which ticket 96 Q6's terms rule out.
   sstub s_shipped       "$S_VALUE"  "Set:FromList/1 Set:Has/2 erlang:get_module_info/1 erlang:get_module_info/2" \
                                                 "$S_BARE"  "7"     "$S_SHADOW"  "$S_NAMED"
   ## `Has` answering for anything.
   sstub s_has_always    '[:true, :true]' "$S_CALLS" "$S_BARE" "7"  "$S_SHADOW"  "$S_NAMED"
-  ## OTP handed the set first: `sets:is_element/2` takes the element first.
+  ## OTP handed the set first: `maps:is_key/2` takes the key first.
   sstub s_unswapped     'crashed: error:{badmap,<<"b">>}' "$S_CALLS" "$S_BARE" "7" "$S_SHADOW" "$S_NAMED"
   ## The type named as the map it is, which no author wrote.
   sstub s_named_a_map   "$S_VALUE"  "$S_CALLS"  "$S_BARE"  "7"     "$S_SHADOW" \
                         "error: Go returns a value its signature does not declare
   not covered by the declared return type:
     map<string, []>"
-  for bad in s_no_rows s_otp_default s_shipped s_has_always s_unswapped s_named_a_map; do
+  for bad in s_no_rows s_through_sets s_shipped s_has_always s_unswapped s_named_a_map; do
     if [ -z "$(judge_set "$W/$bad")" ]; then
       echo "  x SELF-TEST: '$bad' produced no complaint - the gate cannot see it"; fail=1
     else
@@ -1020,4 +1025,4 @@ probe "$W"
 probe_added "$W"
 out="$(judge "$W"; judge_added "$W")"
 if [ -n "$out" ]; then echo "$out"; exit 1; fi
-echo "  ok         List/Term/Map/Float/String/Int/Enum/File/Set are reserved qualifiers, lowered to OTP at the site or through a function written into the module, and refused when shadowed; Map's rows lower to maps, String's to string, Map.Get crashes on a missing key and Map.?Get answers, Int.FromString raises (:badarg, text) and Int.?FromString answers (:error, text), Enum.SortBy is stable and refuses a list-or-map argument, Enum.WithIndex gives the item then its place from 0, Enum.Map over a map answers a list, File.Read raises (reason, path), and Set.FromList and Set.Has are OTP's sets over a type named set<T>"
+echo "  ok         List/Term/Map/Float/String/Int/Enum/File/Set are reserved qualifiers, lowered to OTP at the site or through a function written into the module, and refused when shadowed; Map's rows lower to maps, String's to string, Map.Get crashes on a missing key and Map.?Get answers, Int.FromString raises (:badarg, text) and Int.?FromString answers (:error, text), Enum.SortBy is stable and refuses a list-or-map argument, Enum.WithIndex gives the item then its place from 0, Enum.Map over a map answers a list, File.Read raises (reason, path), and Set.FromList and Set.Has build and ask the map OTP's sets builds, through maps, over a type named set<T>"

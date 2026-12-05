@@ -160,5 +160,8 @@ comprehension and `Enum` range over a set.
   resolved the same day in two rounds of one question each. Still held, because no program
   needs them: union, intersection, difference, adding and removing an element, a literal, and
   whether a comprehension and `Enum` range over a set. Built as F83, 2026-12-05 —
-  [ENG-1132](https://linear.app/davewil/issue/ENG-1132).
+  [ENG-1132](https://linear.app/davewil/issue/ENG-1132). *As built, neither row calls `sets`:*
+  `Set.FromList` is `maps:from_keys(Xs, [])` and `Set.Has` is `maps:is_key/2`, the same value
+  and the same answer. `sets:set()` is an opaque type, so Dialyzer refuses the emitted `-spec`
+  of any function that says map on either side of a `sets` call.
 ```
