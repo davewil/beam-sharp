@@ -147,6 +147,45 @@ map_refuses_two_kinds_naming_both_test() ->
     ?assertEqual(1, errors(Out)),
     has(Out, "hands Enum.Map a collection that may be a list or a map").
 
+%% The refusal is the only one, whichever kind's function the call was
+%% written with: neither row is there to type it.
+two_kinds_are_refused_once_under_either_function_test() ->
+    Out = compile("public list<int> Go(list<int> | map<string, int> xs)\n"
+                  "Go(xs) -> Enum.Map(xs, (k, v) => 1)\n"),
+    bad_rc(Out),
+    ?assertEqual(1, errors(Out)),
+    has(Out, "hands Enum.Map a collection that may be a list or a map").
+
+%% A value that may be a map and cannot be a list is checked as a map: what
+%% is wrong with it is the part that is no map, and its function is the map's.
+a_map_or_something_else_is_checked_as_a_map_test() ->
+    Out = compile("public list<int> Go(map<string, int> | :nothing xs)\n"
+                  "Go(xs) -> Enum.Map(xs, (k, v) => 1)\n"),
+    bad_rc(Out),
+    ?assertEqual(1, errors(Out)),
+    has(Out, "hands Enum.Map an argument it does not accept"),
+    has(Out, ":nothing"),
+    hasnt(Out, "map<string, int>").
+
+%% An arm nothing reaches is warned about and compiles, with either kind's
+%% function in it.
+a_call_nothing_reaches_compiles_test() ->
+    [ok_rc(compile("public list<int> Go(map<string, int> m)\n"
+                   "Go(m) -> m switch {\n"
+                   "  x => [1],\n"
+                   "  y => Enum.Map(y, " ++ F ++ ")\n"
+                   "}\n"))
+     || F <- ["(k, v) => v + 2", "v => 2"]].
+
+%% A nest of calls over a map is typed once at each depth: twenty deep
+%% compiles in the time one does.
+a_deep_nest_over_maps_compiles_test() ->
+    Nest = lists:foldl(fun(_, Acc) ->
+                           "Map.FromList(Enum.Map(" ++ Acc ++ ", (k, n) => (k, n + 1)))"
+                       end, "m", lists:seq(1, 20)),
+    ?assertEqual("{\"a\" = 21}", value(run("public map<string, int> Go(map<string, int> m)\n"
+                                    "Go(m) -> " ++ Nest ++ "\n", "Go '#{<<\"a\">> => 1}'"))).
+
 %% What is neither is refused as an argument the operation does not accept.
 map_refuses_what_is_neither_test() ->
     [begin
@@ -169,12 +208,51 @@ no_other_row_takes_a_map_test() ->
                                 {"list<int>", "Enum.SortBy", "Enum.SortBy(m, x => 1)"},
                                 {"list<(int, int)>", "Enum.WithIndex", "Enum.WithIndex(m)"}]].
 
-%% Each kind's function has its own number of parameters.
+%% Each kind's function has its own number of parameters. A lambda with
+%% another number is refused as one is at any row: no arrow of its arity is
+%% expected there.
 the_functions_parameters_follow_the_kind_test() ->
-    bad_rc(compile("public list<int> Go(map<string, int> m)\n"
-                   "Go(m) -> Enum.Map(m, n => 1)\n")),
-    bad_rc(compile("public list<int> Go(list<int> xs)\n"
-                   "Go(xs) -> Enum.Map(xs, (k, n) => 1)\n")).
+    [begin
+         Out = compile(Body),
+         bad_rc(Out),
+         ?assertEqual(1, errors(Out)),
+         has(Out, "a lambda in Go has no arrow to take its type from")
+     end || Body <- ["public list<int> Go(map<string, int> m)\n"
+                     "Go(m) -> Enum.Map(m, n => 1)\n",
+                     "public list<int> Go(list<int> xs)\n"
+                     "Go(xs) -> Enum.Map(xs, (k, n) => 1)\n"]].
+
+%% The operation is named once, with one arity, however many kinds it has.
+map_takes_two_arguments_test() ->
+    Out = compile("public list<int> Go(list<int> xs)\n"
+                  "Go(xs) -> Enum.Map(xs)\n"),
+    bad_rc(Out),
+    has(Out, "`Enum.Map` takes 2 arguments"),
+    hasnt(Out, "2 or 2").
+
+%% A named function serves as the map's function, taking the key and value.
+a_named_function_over_a_map_test() ->
+    ?assertEqual("[7, 4]",
+                 value(run("public list<int> Go(map<string, int> cs)\n"
+                           "Go(cs) -> Enum.Map(cs, Padded)\n"
+                           "int Padded(string sku, int n)\n"
+                           "Padded(sku, n) -> n + 2\n", "Go " ++ stock()))).
+
+%% Two files of one module with a call at the same line and column, one over
+%% each kind: a position names a call only within its file.
+the_same_position_in_two_files_test() ->
+    A = "module P\n"
+        "public list<int> Go(map<string, int> cs)\n"
+        "Go(cs) -> Enum.Map(cs, Value) |> List.Concat(Ot([1]))\n"
+        "int Value(string sku, int n)\n"
+        "Value(sku, n) -> n\n",
+    B = "list<int> Ot(list<int> xs)\n"
+        "Ot(xs) -> Enum.Map(xs, Twice)\n"
+        "int Twice(int n)\n"
+        "Twice(n) -> n * 2\n",
+    {Root, Main} = in_dir([{"P.bs", A}, {"Q.bs", "module P\n" ++ B}]),
+    Out = bs_test_support:run_cli("--src-root " ++ Root ++ " " ++ Main ++ " Go " ++ stock()),
+    ?assertEqual("[5, 2, 2]", value(Out)).
 
 %%% What the module calls
 

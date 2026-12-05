@@ -23,8 +23,7 @@
 -export([clause_accepts/2]).
 %% The emitter lowers each reserved call to its row's target and emits only
 %% operations admitted by the checker.
--export([reserved_qualifiers/0, reserved_table/0, standard_target/1, standard_order/1,
-         default_row/1]).
+-export([reserved_qualifiers/0, reserved_table/0, standard_target/1, standard_order/1]).
 %% The emitter builds `ParseAtom<T>` arms from the admitted member list.
 -export([parse_atom_members/1, built_obligations/0, codegen_obligations/0]).
 
@@ -1708,7 +1707,8 @@ implements_advice(P, Name) ->
 reserved_qualifiers() ->
     ['List', 'Map', 'Term', 'Float', 'String', 'Int', 'Enum', 'File', 'Set'].
 
-%% The standard environment's rows: `{Qualifier, Name, Arity}` and the OTP
+%% The standard environment's rows: `{Qualifier, Name, Arity}`, with the kind
+%% of collection after it where an operation has a row for each (F82), and the OTP
 %% function that already does it, or `generated` where none answers in B#'s
 %% terms. The signature half of each row is `reserved_sig/4`. Keys include
 %% arity, matching BEAM identity and preventing extra arguments from being
@@ -1826,13 +1826,6 @@ row_kinds({Q, Fun, Arity}) ->
     [Kind || {{Q1, F1, A1, Kind}, _, _, _} <- declared_rows(),
              {Q1, F1, A1} =:= {Q, Fun, Arity}].
 
-%% The row a call the checker left no note for is emitted as: its only row, or
-%% the first of its kinds.
-default_row(Name) ->
-    case row_kinds(Name) of
-        []         -> Name;
-        [Kind | _] -> erlang:append_element(Name, Kind)
-    end.
 
 %% Ticket 118 Q5: the rows that look for a value, as `{Collection, Part,
 %% Sought, Shape}`: which argument is searched, whether its elements or its
@@ -3337,6 +3330,10 @@ type_of({e_qcall, L, Mod0, Fun, Args}, S, C) ->
             call(L, {q, Mod, Fun, length(Args)}, qualified_name(Mod, Fun),
                  Args, S, C)
     end;
+%% An argument a caller typed before choosing what to check it against
+%% (`kinded_op/8`): its type and what typing it said, as they were.
+type_of({e_typed, _E, Ty, D}, _S, _C) ->
+    {Ty, D};
 type_of(_, _S, _C) ->
     {bs_types:term(), []}.
 
@@ -3392,36 +3389,49 @@ reserved_op(L, Q, Fun, Args, S, C) ->
             {Ret, D ++ sought_diags(L, Q, Fun, ATys, D, C)};
         {[], none} ->
             written_op(L, Q, Fun, Args, S, C);
-        {Kinds = [First | _], none} ->
-            Under = fun(Kind) ->
-                        {ok, Sig} = declared_sig(erlang:append_element(Name, Kind)),
-                        declared_op(L, Shown, Sig, Args, S, C)
-                    end,
-            Tried = {_, _, _, [ATy | _]} = Under(First),
-            %% Typed under another row, the call is typed afresh: nothing the
-            %% first row said about it, note or complaint, is kept.
-            Kind = picked_kind(ATy, Kinds, First),
-            {Ret, Own, ArgD, ATys} = case Kind of
-                                         First -> Tried;
-                                         _     -> Under(Kind)
-                                     end,
-            case two_kinds(Q, ATys) of
-                %% The row's own complaints, about any argument, are made against
-                %% a list's signature; this one replaces them.
-                true ->
-                    {reported(),
-                     ArgD ++ [{error, L, C#ctx.fname, {enum_two_kinds, Shown, hd(ATys)}}]};
-                false ->
-                    {Ret, [{erow, L, erlang:append_element(Name, Kind)} | Own ++ ArgD]}
-            end
+        {Kinds, none} ->
+            kinded_op(L, Q, Name, Shown, Kinds, Args, S, C)
     end.
 
-%% The map's row for a value that is a map and nothing else; the first row
-%% for everything else, where its own signature says what is wrong.
-picked_kind(Ty, Kinds, First) ->
+%% An operation with a row for each kind of collection. The first argument is
+%% typed once, on its own, and the row is picked from its type (ticket 96 Q5);
+%% the rest are typed under that row alone, which is what gives a lambda its
+%% parameters. The typed argument is handed on as it stands, so a nest of such
+%% calls is typed once at each depth.
+kinded_op(L, Q, Name, Shown, Kinds, [Coll | Rest], S, C) ->
+    {CTy, CD} = type_of(Coll, S, C),
+    Args = [{e_typed, Coll, CTy, CD} | Rest],
+    Under = fun(Kind) ->
+                Key = erlang:append_element(Name, Kind),
+                {ok, Sig} = declared_sig(Key),
+                {Ret, Own, ArgD, _ATys} = declared_op(L, Shown, Sig, Args, S, C),
+                {Ret, [{erow, L, Key} | Own ++ ArgD]}
+            end,
+    case {two_kinds(Q, [CTy]), bs_types:is_none(CTy)} of
+        %% Neither row's signature has anything to say about the other
+        %% arguments, so they are not typed: this is the one complaint.
+        {true, _} ->
+            {reported(), CD ++ [{error, L, C#ctx.fname, {enum_two_kinds, Shown, CTy}}]};
+        %% Nothing reaches the call, so its argument says nothing of the kind:
+        %% the first row the rest of the call is well typed under.
+        {false, true} ->
+            Tried = [Under(Kind) || Kind <- Kinds],
+            Clean = [R || R = {_, D} <- Tried, not lists:any(fun is_error/1, D)],
+            hd(Clean ++ Tried);
+        {false, false} ->
+            Under(picked_kind(CTy, Kinds))
+    end.
+
+is_error(D) -> element(1, D) =:= error.
+
+%% The map's row for a value that may be a map and cannot be a list; the
+%% first row for everything else, where its signature says what is wrong.
+picked_kind(Ty, Kinds = [First | _]) ->
+    Lists = bs_types:list(bs_types:term()),
     Maps = bs_types:map_dom(bs_types:term(), bs_types:term()),
-    case lists:member(map, Kinds) andalso not bs_types:is_none(Ty)
-         andalso bs_types:is_subtype(Ty, Maps) of
+    case lists:member(map, Kinds)
+         andalso bs_types:is_none(bs_types:intersect(Ty, Lists))
+         andalso not bs_types:is_none(bs_types:intersect(Ty, Maps)) of
         true  -> map;
         false -> First
     end.
@@ -4692,6 +4702,7 @@ head_hint({e_var, _, V}, #ctx{binds = B, arity = N, types = Env}) ->
         [I] when is_integer(I) -> {I, N, record_names(Env)};
         _                      -> none
     end;
+head_hint({e_typed, E, _, _}, C) -> head_hint(E, C);
 head_hint(_, _) -> none.
 
 foreign_name(Mod, Fun) ->

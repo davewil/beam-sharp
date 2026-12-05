@@ -2095,8 +2095,8 @@ exact_form() ->
 %%% --- Reserved qualifier operations ---
 %%%
 %%% A row with an OTP target is a remote call at the site; a `generated` row
-%%% is a local function, one per {qualifier, name, arity}, independent of
-%%% element type. Compiled programs need no companion `List.beam`.
+%%% is a local function, one per row of the table, independent of element
+%%% type. Compiled programs need no companion `List.beam`.
 
 reserved_forms(Files, Ctx) ->
     Used = lists:usort([row_key(M, F, length(As), L, Ctx#{file => Path})
@@ -2112,11 +2112,13 @@ reserved_forms(Files, Ctx) ->
 %% The table's row for a call: the one the checker typed it under where the
 %% operation has a row for each kind of collection (F82), and otherwise the
 %% one its name and arity pick. The site and the generated functions both ask
-%% here, so no site calls a function that was not written.
+%% here, so no site calls a function that was not written. The checker notes
+%% every call to an operation with kinds, so one with no note has no row
+%% under its bare name and `standard_target/1` crashes on it.
 row_key(Mod, Fn, Arity, L, C) ->
     case find_note(erows, L, C) of
         {ok, Key} -> Key;
-        error     -> bs_check:default_row({Mod, Fn, Arity})
+        error     -> {Mod, Fn, Arity}
     end.
 
 %% B#'s argument order where OTP's differs. `lists:foldl` and `lists:foldr`

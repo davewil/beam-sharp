@@ -1,8 +1,9 @@
 # F82 — `Enum.Map` over a list and over a map, and `Enum.Sum`
 
-**Status**      **built 2026-12-05**, not closed — 15 tests in `enum_map_tests`, 13 red on
-                `52b6e81` (one control, the list-only rows, green before and after; the
-                lambda-arity test was green before for want of any `Enum.Map`).
+**Status**      **built 2026-12-05**, not closed — 22 tests in `enum_map_tests`, 20 red on
+                `52b6e81` before the row and two controls green before and after (the
+                list-only rows, and a function with the wrong number of parameters, which
+                is refused in the words every row uses).
                 `check-reserved-qualifiers.sh` reads one output more for `Enum`, what one
                 `Enum.Map` over a map and then over the list it answered prints, with three
                 red cases for it in its self-test
@@ -59,20 +60,29 @@ Over `{ "nut" = 2, "bolt" = 5, "washer" = 40 }`, `Stock` prints `47` and `Low` w
   holds `{'Enum', 'Map', 2, list}` over `lists:map/2`, `{'Enum', 'Map', 2, map}`, `generated`,
   and `{'Enum', 'Sum', 1, list}` over `lists:sum/1`. `Enum.SortBy` and `Enum.WithIndex` are
   `list` rows now. No other qualifier's key has a kind.
-- **The row is picked from the first argument's type.** A value that is a map and nothing else
-  picks the map's row where the operation has one. Everything else is typed under the list's
-  row, whose signature then says what is wrong with it, as before.
+- **The row is picked from the first argument's type.** The first argument is typed once, on
+  its own, before any row is looked at; the rest are typed under the row picked, which is what
+  gives a lambda its parameters. A value that may be a map and cannot be a list picks the
+  map's row where the operation has one, so `map<string, int> | :nothing` is told that
+  `:nothing` is not accepted. Everything else is typed under the list's row, whose signature
+  says what is wrong with it. A nest of such calls is typed once at each depth.
+- **A call nothing reaches** has an argument of type `none`, which says nothing of the kind: it
+  is typed under the first row the rest of the call is well typed under, so an arm that is
+  warned about as unreachable compiles with either kind's function in it.
 - **Over a map the function takes the key and the value, and the answer is a list** of what it
   gave for each entry (ticket 129). The items come in the order `maps:to_list/1` gives the
   entries, which is `Map.ToList`'s. Ticket 96 Q5 sketched the lowering as a fold over the map;
   the comprehension over `maps:to_list/1` is what keeps that order.
 - **Each call picks for itself.** `Enum.Sum(Enum.Map(cs, (k, n) => n))` is two calls on one
   line, one over a map and one over the list it answers. The checker leaves a note of the row
-  it typed each call under, keyed by the call's position, and the emitter reads it. A call the
-  checker left no note for is emitted as the operation's first row.
+  it typed each call under, keyed by the call's file and position, and the emitter reads it.
+  Every such call has a note; one without would stop the compiler and never be emitted as a
+  guess.
 - **The generated function's name carries the kind**, `bs@Enum@Map@2@map`, and so do the two
   rows that were generated already: `bs@Enum@SortBy@2@list` and `bs@Enum@WithIndex@1@list`.
 - **An argument that may be a list or a map is refused once, naming both**, by F78's check.
+  The other arguments are not typed, since neither row is there to type them, so the refusal
+  is the only one whichever kind's function was written.
 - **An operation with a list's row alone refuses a map** as an argument it does not accept:
   `Enum.Sum`, `Enum.SortBy` and `Enum.WithIndex` (ticket 129 holds each).
 
@@ -92,6 +102,6 @@ row answering a map, which the outer call cannot take.
 | F82.2 | the call returned as `list<int>`; as `list<string>`; as `map<string, int>`; a map literal and `Map.FromList(…)` as the argument | compiles; the two others refused: *"returns a value its signature does not declare"*; each picks the map's row |
 | F82.3 | `Enum.Map(xs, x => x * 2)` of `[1, 2, 3]` | `[2, 4, 6]` |
 | F82.4 | `Enum.Sum(xs)` of `[1, 2, 3]`; `Enum.Sum(Enum.Map(cs, (k, n) => n))` over the map | `6`; `7` |
-| F82.5 | `Enum.Map(Enum.Map(cs, (k, n) => n), n => n + 1)`; `cs \|> Enum.Map((k, n) => n)`; `Enum.Map(ms, m => Enum.Map(m, (k, n) => n))` over a list of maps; `Enum.SortBy(Enum.WithIndex(xs), First)` | `[6, 3]`; `[5, 2]`; `[[5, 2], []]`; as before F82 |
-| F82.6 | an argument typed `list<int> \| map<string, int>`; `int`; `term`; a map handed to `Enum.Sum`, `Enum.SortBy`, `Enum.WithIndex`; a one-parameter function over a map; a two-parameter one over a list | refused once: *"may be a list or a map"*; the next five refused as an argument the operation does not accept; the last two refused |
+| F82.5 | twenty calls over a map nested in one another; a named function of two parameters over a map; two files of one module with a call at the same line and column, one of each kind; `Enum.Map(Enum.Map(cs, (k, n) => n), n => n + 1)`; `cs \|> Enum.Map((k, n) => n)`; `Enum.Map(ms, m => Enum.Map(m, (k, n) => n))` over a list of maps; `Enum.SortBy(Enum.WithIndex(xs), First)` | compiles and runs; `[7, 4]`; each call its own kind; `[6, 3]`; `[5, 2]`; `[[5, 2], []]`; as before F82 |
+| F82.6 | an argument typed `list<int> \| map<string, int>`, with a one-parameter function and with a two-parameter one; `map<string, int> \| :nothing`; an unreachable arm calling `Enum.Map` with either kind's function; `Enum.Map(xs)`; `int`; `term`; a map handed to `Enum.Sum`, `Enum.SortBy`, `Enum.WithIndex`; a one-parameter function over a map; a two-parameter one over a list | each refused once: *"may be a list or a map"*; refused once, naming `:nothing` and not the map; compiles; *"`Enum.Map` takes 2 arguments"*; the next five refused as an argument the operation does not accept; the last two refused: *"a lambda in Go has no arrow to take its type from"* |
 | F82.7 | a program calling both kinds and `Enum.Sum` | its import chunk holds `lists:map/2`, `lists:sum/1` and `maps:to_list/1` and no capitalised module; no `Enum.beam` is written |

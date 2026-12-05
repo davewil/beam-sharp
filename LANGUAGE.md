@@ -2188,8 +2188,8 @@ and `Total` of `"10,2o,30"` prints `crashed: badarg "2o"`, the field and not the
 a `string`; a `binary` is refused.
 <!-- decided by ticket 97 (the row) and ticket 123 (what the plain form raises); built by F77 -->
 
-`Enum` holds what is the same over any collection. Two operations are built, each over a list.
-The first sorts:
+`Enum` holds what is the same over any collection. Four operations are built: two over a list
+alone, one over a list and over a map, and a sum. The first sorts:
 
 ```csharp
 module Standings
@@ -2206,8 +2206,8 @@ answers a list of the same elements. The sort is stable: elements with the same 
 they came in, so `Table` of `[("Rovers", 7), ("United", 9), ("Albion", 7), ("City", 4)]` is
 `[("United", 9), ("Rovers", 7), ("Albion", 7), ("City", 4)]`, with `Rovers` still ahead of
 `Albion`. Sorting by a key is written `Enum.SortBy` only; `List.SortBy` is refused as an operation
-`List` does not have. No operation over a `map` is built, so a `map` is refused as an argument
-that is no list.
+`List` does not have. `Enum.SortBy` has no operation over a `map`, so a `map` is refused as an
+argument that is no list.
 
 The second numbers a list's items:
 

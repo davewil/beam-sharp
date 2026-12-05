@@ -48,7 +48,7 @@ Each call compiles to a call to `'bs@Enum@WithIndex@1@list'`, a function written
 
 ## The rule
 
-- **One row, declared as B# source** in `bs_check:declared_rows/0`: `{'Enum', 'WithIndex', 1}`,
+- **One row, declared as B# source** in `bs_check:declared_rows/0`: `{'Enum', 'WithIndex', 1, list}` (the kind joined the key in F82),
   `generated`, with the signature `list<(T, int)> WithIndex<T>(list<T> xs)`, which is ticket
   126's.
 - **The item comes first and its place second, and the first place is 0.** OTP's

@@ -18,8 +18,9 @@
                 text), F45 (a polymorphic callee's arguments), F62 (the row table), F32 (the
                 reservation and its three refusals)
 **Leaves**      Every row over a `map`, and with the first of them the kind in the table's
-                key (see *What was not built*). The rest of ENG-453's roster: `Map`, `Filter`,
-                `Reduce`/`Fold`, `Sum`, `Count`, `Any`, `All`, `Find`, `Take`, `Drop`,
+                key (see *What was not built*; F82 built both since). The rest of ENG-453's
+                roster, of which F82 built `Map` and `Sum`: `Filter`,
+                `Reduce`/`Fold`, `Count`, `Any`, `All`, `Find`, `Take`, `Drop`,
                 `FlatMap`, `GroupBy`, `Uniq`, `Zip`, `Partition`, `Max`, `Min`, `Join`,
                 `ToList`. `Enum.WithIndex`
                 ([ticket 126](../../wayfinder/issues/126-numbering-a-lists-items.md))
@@ -62,7 +63,7 @@ No `Enum.beam` ships and no `using` line is written.
 
 ## The rule
 
-- **One row, declared as B# source** in `bs_check:declared_rows/0`: `{'Enum', 'SortBy', 2}`,
+- **One row, declared as B# source** in `bs_check:declared_rows/0`: `{'Enum', 'SortBy', 2, list}` (the kind joined the key in F82),
   `generated`, with the signature `list<T> SortBy<T, K>(list<T> xs, fn(T) -> K key)`.
 - **The elements come back ordered by their keys, smallest first**, as the BEAM orders any two
   terms. The answer is a list of the same elements, so its type is the argument's.
@@ -158,7 +159,9 @@ arguments' moved no other call in the corpus.
   accept, and so is `List.Reverse(n)` on `2528d7d`. That is older than this row and is
   [ENG-1137](https://linear.app/davewil/issue/ENG-1137). A test for it was drafted here and
   taken out.
-- **An argument of two kinds is refused once when the key function is itself well typed.** A
+- **An argument of two kinds is refused once when the key function is itself well typed.**
+  *Since F82 it is refused once whatever the other arguments are: they are not typed, since
+  neither kind's row is there to type them. What follows is how it stood before.* A
   lambda that fits a list's element, a named function, and a call whose declared return type is
   another list each print the one refusal. A key expression that is wrong in itself prints its
   own error beside it: a call to a function nobody declared, and a lambda of two parameters,
