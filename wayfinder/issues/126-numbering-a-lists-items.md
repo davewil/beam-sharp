@@ -137,7 +137,6 @@ The two held questions are not asked here. The row this decides is the `list` on
   `list<(T, int)> WithIndex<T>(list<T> xs)`. Raised 2026-12-03 by David after AoC 2026 Day 3
   numbered its rows with a helper; resolved the same day in one round of two questions. The
   row decided is the `list` one. Not asked: what `Enum.WithIndex` does over a map, and a second
-  argument saying where the count starts. Not built —
-  [ENG-1133](https://linear.app/davewil/issue/ENG-1133), which waits on `Enum` itself
-  ([ENG-453](https://linear.app/davewil/issue/ENG-453)).
+  argument saying where the count starts. Built — F80
+  ([ENG-1133](https://linear.app/davewil/issue/ENG-1133)), 2026-12-05.
 ```

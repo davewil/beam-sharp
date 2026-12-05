@@ -1,0 +1,10 @@
+// `Enum.WithIndex` numbers a list's items: each item and then its place,
+// counting from 0 (ticket 126). A podium counts from 1, so `Places` adds
+// one. No `Enum.beam` ships and no `using` line is written.
+module Podium
+
+public list<(string, int)> Places(list<string> finishers)
+Places(finishers) -> [(name, place + 1) for (name, place) in Enum.WithIndex(finishers)]
+
+public list<string> Medals(list<string> finishers)
+Medals(finishers) -> [name for (name, place) in Enum.WithIndex(finishers) when place < 3]

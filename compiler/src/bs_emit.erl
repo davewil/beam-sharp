@@ -2177,6 +2177,12 @@ reserved_form(Key = {'Int', 'FromString', 1}) ->
 %% `lists:sort/2` keeps equal elements in the order they came when its
 %% function answers true for them, so the keys are compared with `=<`: under
 %% `<` it would put the later of two equal keys first (ticket 124).
+%% `lists:enumerate/2` pairs the place with the item, in that order; ticket
+%% 126 decided the item first.
+reserved_form(Key = {'Enum', 'WithIndex', 1}) ->
+    Text = "with_index(Xs) ->\n"
+           "    [{X, I} || {I, X} <- lists:enumerate(0, Xs)].\n",
+    erl_text_form(Key, Text);
 reserved_form(Key = {'Enum', 'SortBy', 2}) ->
     Text = "sort_by(Xs, Key) ->\n"
            "    lists:sort(fun(A, B) -> Key(A) =< Key(B) end, Xs).\n",

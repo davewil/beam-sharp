@@ -297,6 +297,15 @@ public list<int> Go(list<int> | map<string, int> xs)
 Go(xs) -> Enum.SortBy(xs, x => x)
 ' > "$1/Enum/src/T/T.bs"
   "$BSC" --src-root "$1/Enum/src" "$1/Enum/src/T" Go '[1]' > "$1/Enum/kinds.out" 2>&1 || true
+  ## Numbering: the item first and the count from 0 are what ticket 126
+  ## decided, and OTP's `lists:enumerate/1` answers neither way.
+  mkdir -p "$1/Enum/src/I"
+  printf '%s' 'module I
+
+public list<(string, int)> Go(list<string> xs)
+Go(xs) -> Enum.WithIndex(xs)
+' > "$1/Enum/src/I/I.bs"
+  "$BSC" --src-root "$1/Enum/src" "$1/Enum/src/I" Go '["a","b"]' > "$1/Enum/index.out" 2>&1 || true
 
   ## The file is five ASCII bytes with no newline, so the value is one line.
   mkdir -p "$1/File"
@@ -343,14 +352,18 @@ judge_int() {
 
 ## `Enum.SortBy` is `lists:sort/2` over a comparison of the keys with `=<`,
 ## which keeps equal keys in the order they came (ticket 124).
+## `Enum.WithIndex` gives the item and then its place, from 0 (ticket 126).
 judge_enum() {
-  local kinds
+  local kinds index
   judge_qualifier "$1" Enum '[2, 6, 4, 5, 3, 1]' 7 lists:sort/2
   kinds="$(cat "$1/Enum/kinds.out")"
   case "$kinds" in
     *"may be a list or a map"*) ;;
     *) echo "Enum kinds: an argument typed list | map was not refused naming both (got '$kinds') — 96 Q5 chooses the row when the program is compiled" ;;
   esac
+  index="$(cat "$1/Enum/index.out")"
+  [ "$index" = '[("a", 0), ("b", 1)]' ] || \
+    echo "Enum index: Enum.WithIndex of [\"a\", \"b\"] gave '$index', wanted '[(\"a\", 0), (\"b\", 1)]' — ticket 126 gives the item first and counts from 0"
 }
 
 ## `File.Read` of a path that cannot be read raises the pair of OTP's reason
@@ -464,10 +477,10 @@ called_functions() {
 }
 
 # ---------------------------------------------------------------------------
-# --self-test — thirty-eight defects and five correct forms.
+# --self-test — forty-one defects and five correct forms.
 #
 # A check that fires on everything passes the red half and is worthless, so the
-# green half is not optional. Three of the thirty-eight are CRY-WOLF stubs: they
+# green half is not optional. Three of the forty-one are CRY-WOLF stubs: they
 # satisfy a red probe by being too aggressive, which is the failure mode a gate
 # written only from the refusals cannot see.
 # ---------------------------------------------------------------------------
@@ -654,14 +667,25 @@ if [ "${1:-}" = "--self-test" ]; then
   and a \`using\` line also short-qualifies these to it:
     Shop.Text.Enum.SortBy(...)"
   E_KINDS="error: Go hands Enum.SortBy a collection that may be a list or a map"
+  E_INDEX='[("a", 0), ("b", 1)]'
   estub() {
     mkdir -p "$W/$1/Enum"
     printf '%s' "$2" > "$W/$1/Enum/value.out"; printf '%s' "$3" > "$W/$1/Enum/calls.out"
     printf '%s' "$4" > "$W/$1/Enum/bare.out";  printf '%s' "$5" > "$W/$1/Enum/dotted.out"
     printf '%s' "$6" > "$W/$1/Enum/shadow.out"; printf '%s' "$7" > "$W/$1/Enum/kinds.out"
+    printf '%s' "${8-$E_INDEX}" > "$W/$1/Enum/index.out"
   }
   #                     value       calls       bare       dotted  shadow       kinds
   estub e_good          "$E_VALUE"  "$E_CALLS"  "$E_BARE"  "7"     "$E_SHADOW"  "$E_KINDS"
+  ## Master before F80: `Enum` had no operation of the name.
+  estub e_no_index      "$E_VALUE"  "$E_CALLS"  "$E_BARE"  "7"     "$E_SHADOW"  "$E_KINDS" \
+                        "error: Go calls Enum.WithIndex, and \`Enum\` has no operation of that name"
+  ## `lists:enumerate/2` handed back as it comes: the place first.
+  estub e_place_first   "$E_VALUE"  "$E_CALLS"  "$E_BARE"  "7"     "$E_SHADOW"  "$E_KINDS" \
+                        '[(0, "a"), (1, "b")]'
+  ## The count from 1, as `lists:enumerate/1` counts.
+  estub e_from_one      "$E_VALUE"  "$E_CALLS"  "$E_BARE"  "7"     "$E_SHADOW"  "$E_KINDS" \
+                        '[("a", 1), ("b", 2)]'
   ## Master before F78: `Enum` was an unimported module.
   estub e_no_rows       "error: Enum is called but never imported" "BEAM-UNREADABLE" \
                                                 "1"        "7"     "7" \
@@ -675,7 +699,7 @@ if [ "${1:-}" = "--self-test" ]; then
   ## name neither kind.
   estub e_kinds_unnamed "$E_VALUE"  "$E_CALLS"  "$E_BARE"  "7"     "$E_SHADOW" \
                         "error: Go hands Enum.SortBy an argument it does not accept"
-  for bad in e_no_rows e_unstable e_key_ignored e_kinds_unnamed; do
+  for bad in e_no_rows e_unstable e_key_ignored e_kinds_unnamed e_no_index e_place_first e_from_one; do
     if [ -z "$(judge_enum "$W/$bad")" ]; then
       echo "  x SELF-TEST: '$bad' produced no complaint - the gate cannot see it"; fail=1
     else
@@ -742,7 +766,7 @@ if [ "${1:-}" = "--self-test" ]; then
   fi
 
   [ "$fail" -eq 0 ] || { echo "self-test FAILED"; exit 1; }
-  echo "self-test passed: thirty-eight defects seen, all five correct forms accepted"
+  echo "self-test passed: forty-one defects seen, all five correct forms accepted"
   exit 0
 fi
 
@@ -752,4 +776,4 @@ probe "$W"
 probe_added "$W"
 out="$(judge "$W"; judge_added "$W")"
 if [ -n "$out" ]; then echo "$out"; exit 1; fi
-echo "  ok         List/Term/Map/Float/String/Int/Enum/File are reserved qualifiers, lowered to OTP at the site or through a function written into the module, and refused when shadowed; Map's rows lower to maps, String's to string, Int.FromString raises (:badarg, text), Enum.SortBy is stable and refuses a list-or-map argument, and File.Read raises (reason, path)"
+echo "  ok         List/Term/Map/Float/String/Int/Enum/File are reserved qualifiers, lowered to OTP at the site or through a function written into the module, and refused when shadowed; Map's rows lower to maps, String's to string, Int.FromString raises (:badarg, text), Enum.SortBy is stable and refuses a list-or-map argument, Enum.WithIndex gives the item then its place from 0, and File.Read raises (reason, path)"

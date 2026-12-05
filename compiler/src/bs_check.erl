@@ -1769,6 +1769,10 @@ declared_rows() ->
      %% refuses an argument that may also be a map (ticket 96 Q5).
      {{'Enum', 'SortBy', 2},    generated,          [1, 2],
       "list<T> SortBy<T, K>(list<T> xs, fn(T) -> K key)"},
+     %% The item first and the count from 0 (ticket 126): `lists:enumerate/2`
+     %% answers the place first, so the row is generated around it.
+     {{'Enum', 'WithIndex', 1}, generated,          [1],
+      "list<(T, int)> WithIndex<T>(list<T> xs)"},
      %% `file:read_file/1` answers `{ok, Bytes}` or `{error, Reason}` and never
      %% the bytes themselves (ticket 120), so the row is generated around it. A
      %% file that cannot be read raises `(reason, path)` (ticket 127 Q2).
