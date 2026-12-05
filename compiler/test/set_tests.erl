@@ -92,6 +92,20 @@ a_set_from_erlang_is_a_set_test() ->
                  value(run("public bool Go(set<int> s)\n"
                            "Go(s) -> Set.Has(s, 2)\n", "Go '#{1 => [], 2 => []}'"))).
 
+%% F83.12 — and the other way: a set built here is a set to OTP's `sets`.
+a_set_built_here_is_a_set_to_erlang_test() ->
+    Body = "using :sets {\n"
+           "    bool is_element(int x, set<int> s)\n"
+           "    int size(set<int> s)\n"
+           "    bool is_set(set<int> s)\n"
+           "}\n"
+           "public (bool, bool, int, bool) Go(list<int> xs)\n"
+           "Go(xs) -> Asked(Set.FromList(xs))\n"
+           "(bool, bool, int, bool) Asked(set<int> s)\n"
+           "Asked(s) -> (:sets.is_element(2, s), :sets.is_element(9, s),"
+           " :sets.size(s), :sets.is_set(s))\n",
+    ?assertEqual("(:true, :false, 2, :true)", value(run(Body, "Go '[1,2,1]'"))).
+
 %% A function over a set of anything.
 a_set_of_a_type_variable_test() ->
     ?assertEqual(":true",

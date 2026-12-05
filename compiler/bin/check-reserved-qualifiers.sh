@@ -986,8 +986,8 @@ if [ "${1:-}" = "--self-test" ]; then
   sstub s_no_rows       "error: Set is called but never imported" "BEAM-UNREADABLE" \
                                                 "1"        "7"     "7" \
                         "error: Set is called but never imported"
-  ## Both rows through `sets`: the same value, and a spec Dialyzer refuses.
-  sstub s_through_sets  "$S_VALUE"  "erlang:get_module_info/1 erlang:get_module_info/2 sets:from_list/2 sets:is_element/2" \
+  ## A set asked through `sets`: the same answer, and a spec Dialyzer refuses.
+  sstub s_through_sets  "$S_VALUE"  "$S_CALLS sets:is_element/2" \
                                                 "$S_BARE"  "7"     "$S_SHADOW"  "$S_NAMED"
   ## A `Set` written in B# and shipped, which ticket 96 Q6's terms rule out.
   sstub s_shipped       "$S_VALUE"  "Set:FromList/1 Set:Has/2 erlang:get_module_info/1 erlang:get_module_info/2" \

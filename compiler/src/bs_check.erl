@@ -3418,7 +3418,10 @@ kinded_op(L, Q, Name, Shown, Kinds, [Coll | Rest], S, C) ->
         %% the first row the rest of the call is well typed under.
         {false, true} ->
             Tried = [Under(Kind) || Kind <- Kinds],
-            Clean = [R || R = {_, D} <- Tried, not lists:any(fun is_error/1, D)],
+            %% The argument's own complaint is in every row's answer, and
+            %% says nothing of which row the rest of the call fits.
+            Clean = [R || R = {_, D} <- Tried,
+                          not lists:any(fun is_error/1, D -- CD)],
             hd(Clean ++ Tried);
         {false, false} ->
             Under(picked_kind(CTy, Kinds))

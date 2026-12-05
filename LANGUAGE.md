@@ -2188,8 +2188,8 @@ and `Total` of `"10,2o,30"` prints `crashed: badarg "2o"`, the field and not the
 a `string`; a `binary` is refused.
 <!-- decided by ticket 97 (the row) and ticket 123 (what the plain form raises); built by F77 -->
 
-`Enum` holds what is the same over any collection. Four operations are built: two over a list
-alone, one over a list and over a map, and a sum. The first sorts:
+`Enum` holds what is the same over any collection. Four operations are built: three over a list
+alone, one of them a sum, and one over a list and over a map. The first sorts:
 
 ```csharp
 module Standings

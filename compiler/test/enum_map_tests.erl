@@ -177,8 +177,17 @@ a_call_nothing_reaches_compiles_test() ->
                    "}\n"))
      || F <- ["(k, v) => v + 2", "v => 2"]].
 
-%% A nest of calls over a map is typed once at each depth: twenty deep
-%% compiles in the time one does.
+%% F82.8 — a first argument the compiler has already refused is the one
+%% complaint: the lambda written for a map's row is not blamed as well.
+a_refused_first_argument_is_the_one_error_test() ->
+    Out = compile("public list<int> Go(map<string, int> m)\n"
+                  "Go(m) -> Enum.Map(Nope(m), (k, v) => v)\n"),
+    bad_rc(Out),
+    has(Out, "Nope/1, which nothing declares"),
+    ?assertEqual(1, errors(Out)).
+
+%% A nest of calls over a map, twenty deep, compiles and answers. Typed twice
+%% at each depth it would not finish.
 a_deep_nest_over_maps_compiles_test() ->
     Nest = lists:foldl(fun(_, Acc) ->
                            "Map.FromList(Enum.Map(" ++ Acc ++ ", (k, n) => (k, n + 1)))"

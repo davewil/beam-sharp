@@ -1,6 +1,6 @@
 # F82 — `Enum.Map` over a list and over a map, and `Enum.Sum`
 
-**Status**      **built 2026-12-05**, not closed — 22 tests in `enum_map_tests`, 20 red on
+**Status**      **built 2026-12-05**, not closed — 23 tests in `enum_map_tests`, 20 red on
                 `52b6e81` before the row and two controls green before and after (the
                 list-only rows, and a function with the wrong number of parameters, which
                 is refused in the words every row uses).
@@ -105,3 +105,4 @@ row answering a map, which the outer call cannot take.
 | F82.5 | twenty calls over a map nested in one another; a named function of two parameters over a map; two files of one module with a call at the same line and column, one of each kind; `Enum.Map(Enum.Map(cs, (k, n) => n), n => n + 1)`; `cs \|> Enum.Map((k, n) => n)`; `Enum.Map(ms, m => Enum.Map(m, (k, n) => n))` over a list of maps; `Enum.SortBy(Enum.WithIndex(xs), First)` | compiles and runs; `[7, 4]`; each call its own kind; `[6, 3]`; `[5, 2]`; `[[5, 2], []]`; as before F82 |
 | F82.6 | an argument typed `list<int> \| map<string, int>`, with a one-parameter function and with a two-parameter one; `map<string, int> \| :nothing`; an unreachable arm calling `Enum.Map` with either kind's function; `Enum.Map(xs)`; `int`; `term`; a map handed to `Enum.Sum`, `Enum.SortBy`, `Enum.WithIndex`; a one-parameter function over a map; a two-parameter one over a list | each refused once: *"may be a list or a map"*; refused once, naming `:nothing` and not the map; compiles; *"`Enum.Map` takes 2 arguments"*; the next five refused as an argument the operation does not accept; the last two refused: *"a lambda in Go has no arrow to take its type from"* |
 | F82.7 | a program calling both kinds and `Enum.Sum` | its import chunk holds `lists:map/2`, `lists:sum/1` and `maps:to_list/1` and no capitalised module; no `Enum.beam` is written |
+| F82.8 | `Enum.Map(Nope(m), (k, v) => v)`, where nothing declares `Nope` | one error, naming `Nope/1`; the lambda is not blamed as well |

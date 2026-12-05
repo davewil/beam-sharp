@@ -1,6 +1,6 @@
 # F83 — `set<T>`, `Set.FromList` and `Set.Has`
 
-**Status**      **built 2026-12-05**, not closed — 17 tests in `set_tests`, 16 red on `e031564`
+**Status**      **built 2026-12-05**, not closed — 18 tests in `set_tests`, 16 red on `e031564`
                 and one control green before and after (a map to something else is still
                 named a map). `check-reserved-qualifiers.sh` judges `Set` as it judges each
                 qualifier, and reads one output more, what a set is called in a diagnostic;
@@ -61,16 +61,17 @@ any `map<K, V>` it returns, `#{{1,2} => [],{3,4} => []}`; `Count` of it is `2`. 
   beside `option` and `result`. Ticket 128's delta wrote it as a clause of `resolve/3`; the
   alias gives the same type, and with it the refusal of a wrong number of type arguments and a
   `set<T>` over a function's own type variable, with no clause of their own.
-- **Two rows**, declared as B# source: `set<T> FromList<T>(list<T> xs)`, `generated` over `maps:from_keys/2`,
+- **Two rows**, declared as B# source: `set<T> FromList<T>(list<T> xs)`, `generated`, a function written into the calling module around `maps:from_keys/2`,
   and `bool Has(set<term> s, term x)` over `maps:is_key/2` with its arguments the other way
   round. `Set.Has` is checked as `Map.Has` is: a value that can never be one of the set's
   elements is refused (ticket 118 Q5).
 - **Neither row calls `sets`.** Ticket 128 wrote the rows as `sets:from_list/1` and
   `sets:is_element/2`. OTP declares `sets:set()` opaque, and the emitter writes a set into a
   `-spec` as the map it is, so Dialyzer refused `examples/Grove`: `Trees` returned an opaque
-  value where its spec said map, and with that mended `Blocked` handed a map where
+  value where its spec said map, and with that mended `Unblocked` handed a map where
   `sets:is_element/2` wants the opaque one. `maps:from_keys(Xs, [])` builds the value
-  `sets:from_list(Xs, [{version, 2}])` builds, on every OTP from 24, and `maps:is_key/2`
+  `sets:from_list(Xs, [{version, 2}])` builds (`maps:from_keys/2` is in OTP from 24; the two values were compared on 28 and 29),
+  and `maps:is_key/2`
   answers what `sets:is_element/2` answers over it. A set built here is still a set to Erlang
   code that calls `sets` on it.
 - **`Set` is a reserved qualifier**, on `List`'s terms (ticket 96 Q6).
@@ -98,7 +99,7 @@ already made.
 over, with `[Set.Has(Set.FromList(names), n) for n in ["b", "z"]]` of `["a", "b"]` as the value,
 which must print `[:true, :false]`, and a sixth, a set returned where an `int` is declared, which
 must be named `set<string>`. Its self-test holds six red cases: trunk before this feature;
-both rows through `sets`, which Dialyzer refuses; a `Set` written in B# and shipped; a `Has` that answers `:true` for anything; one that hands OTP
+a set asked through `sets`, which Dialyzer refuses; a `Set` written in B# and shipped; a `Has` that answers `:true` for anything; one that hands OTP
 the set first; and the type named as the map it is.
 
 ## Scenarios
@@ -110,9 +111,10 @@ the set first; and the type named as the map it is.
 | F83.3 | `Map.Size(Set.FromList(names))` of `["a", "b", "a"]`; `Map.Keys` of the set of `["b", "a", "b"]` | `2`; `["a", "b"]` |
 | F83.4 | a `set<string>` returned as `map<string, list<none>>` and the other way round; a `map<string, int>` returned as `set<string>`; a set built by Erlang handed to `Set.Has`; `bool Seen<T>(set<T> s, T x)` | both compile; refused; `:true`; compiles and answers |
 | F83.5 | a set returned where `int` is declared; a `map<string, list<int>>` returned there | named `set<string>`, never `map<string`, and the offered signature is `public int \| set<string> Go(…)`; named a map |
-| F83.5 | `Set.FromList([])` returned where `int` is declared; a function over `set<string> \| int` with a clause for `0` alone | named `set<none>`; the clause to add is proposed as `m: set<string>` |
+| F83.11 | `Set.FromList([])` returned where `int` is declared; a function over `set<string> \| int` with a clause for `0` alone | named `set<none>`; the clause to add is proposed as `m: set<string>` |
 | F83.6 | `Set.FromList(names)` returned as `set<int>`; `Set.Has(s, 1)` over a `set<string>`; a `map<string, int>` handed to `Set.Has`; an `int` handed to `Set.FromList` | refused, naming `set<string>`; refused: *"has Set.Has look for 1 in a collection whose keys are string"*; each refused as an argument the row does not accept |
 | F83.7 | `set<int, int>` | refused: *"set takes 1 type argument, and got 2"* |
 | F83.8 | `module Set`; `Set.Union(s, s)` | refused as a reserved qualifier; *"`Set` has no operation of that name"*, with no import advice |
 | F83.9 | a program calling both rows | its import chunk holds `maps:from_keys/2` (`maps:is_key/2` is an instruction and imports nothing), nothing from `sets` and no capitalised module; no `Set.beam` is written |
+| F83.12 | a set built by `Set.FromList` handed to `sets:is_element/2`, `sets:size/1` and `sets:is_set/1` | each answers as for a set of its own |
 | F83.10 | `examples/Grove`, whose functions return and take a set, under `spec-check.sh` | Dialyzer accepts every emitted `-spec` |
