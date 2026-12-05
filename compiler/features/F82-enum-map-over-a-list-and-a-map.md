@@ -1,6 +1,6 @@
 # F82 — `Enum.Map` over a list and over a map, and `Enum.Sum`
 
-**Status**      **built 2026-12-05**, not closed — 23 tests in `enum_map_tests`, 20 red on
+**Status**      **built 2026-12-05**, not closed — 23 tests in `enum_map_tests`, 22 red on
                 `52b6e81` before the row and two controls green before and after (the
                 list-only rows, and a function with the wrong number of parameters, which
                 is refused in the words every row uses).

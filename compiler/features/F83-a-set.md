@@ -1,6 +1,6 @@
 # F83 — `set<T>`, `Set.FromList` and `Set.Has`
 
-**Status**      **built 2026-12-05**, not closed — 18 tests in `set_tests`, 16 red on `e031564`
+**Status**      **built 2026-12-05**, not closed — 18 tests in `set_tests`, 17 red on `e031564`
                 and one control green before and after (a map to something else is still
                 named a map). `check-reserved-qualifiers.sh` judges `Set` as it judges each
                 qualifier, and reads one output more, what a set is called in a diagnostic;
