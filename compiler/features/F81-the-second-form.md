@@ -1,6 +1,6 @@
 # F81 — the second form: `Map.?Get` and `Int.?FromString` answer where the plain call crashes
 
-**Status**      **built 2026-12-05**, not closed — 31 tests in `second_form_tests`. The first
+**Status**      **built 2026-12-05**, not closed — 32 tests in `second_form_tests`. The first
                 25 were written on 2026-12-02 against the trunk of that day and parked
                 unlanded; replayed onto `1dd8496`, 23 were red and two controls green. Of the
                 six for `Int.?FromString`, five were red before its row and one is a control.
