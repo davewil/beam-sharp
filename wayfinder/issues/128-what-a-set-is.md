@@ -102,8 +102,39 @@ own functions take it unchanged, and the build is a resolver clause, two rows an
 clause. The cost is that `Map` rows work on a set, which reads as a small surprise and takes
 nothing away.
 
-## Held until Q1 is answered
+**Round 1 answered 2026-12-05 (David): Q1 yes.**
 
-From ticket 125: the two operations' names and the rest of the roster, a literal, whether a
-comprehension and `Enum` range over a set, how one prints, how one crosses a boundary, and
-equality.
+- **Q1.** `set<T>` is another way to write `map<T, list<none>>`, the map OTP's `sets` builds.
+  `Map.Size(trees)` compiles, as every `Map` row does over a set.
+
+Three of ticket 125's held questions are answered by that and need no asking. A set prints as
+the map it is. One crosses a boundary as that map, with nothing converted. Two sets are equal
+when the maps are.
+
+## Round 2
+
+One question, which Q1's yes makes askable.
+
+**Q2. Are the two operations `Set.FromList` and `Set.Has`, the names `Map` uses?**
+
+```csharp
+Tree(spots, p) -> Set.Has(Set.FromList(spots), p)
+```
+
+Under yes that line compiles, and `Set.New` and `Set.Member` are refused as operations `Set`
+does not have. `Map.FromList` and `Map.Has` are what F75 built, so one pair of names serves
+both, and since a set is a map `Map.Has(trees, p)` already answers the same. Under no the names
+are Elixir's `MapSet` ones, PascalCased as ticket 96 Q2 has the roster: `Set.New(spots)` and
+`Set.Member(trees, p)`.
+
+Compiler delta, either way: the two keys in `bs_check:declared_rows/0` and their signature
+text. Nothing else changes with the names.
+
+**Lean (Claude, 2026-12-05): yes.** A reader who knows `Map.FromList` and `Map.Has` has nothing
+new to learn.
+
+## Still held
+
+From ticket 125, and not asked because no program needs them yet: the rest of the roster
+(union, intersection, difference, adding and removing one element), a literal, and whether a
+comprehension and `Enum` range over a set.
