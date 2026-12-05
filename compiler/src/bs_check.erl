@@ -1356,6 +1356,11 @@ stratum_one() ->
       result => {parametric, ['T', 'E'],
                  {t_union, [{t_ref, 'T'},
                             {t_tuple, [{t_atom, error}, {t_ref, 'E'}]}]}},
+      %% Ticket 128: the map OTP's `sets` builds, from each element to `[]`.
+      %% Only `[]` is a `list<none>`, so the type holds nothing but a set.
+      set => {parametric, ['T'],
+              {t_generic, map, [{t_ref, 'T'},
+                                {t_generic, list, [{t_builtin, none}]}]}},
       %% Exception classes are distinct by tag, so collapse checks accept them.
       foreign_error =>
           {t_union, [{t_tuple, [{t_atom, error}, {t_builtin, term}]},
@@ -1700,7 +1705,8 @@ implements_advice(P, Name) ->
 %%% Rationale: compiler/features/F32-reserved-qualifiers.md.
 
 %% `Map` is reserved even without operations.
-reserved_qualifiers() -> ['List', 'Map', 'Term', 'Float', 'String', 'Int', 'Enum', 'File'].
+reserved_qualifiers() ->
+    ['List', 'Map', 'Term', 'Float', 'String', 'Int', 'Enum', 'File', 'Set'].
 
 %% The standard environment's rows: `{Qualifier, Name, Arity}` and the OTP
 %% function that already does it, or `generated` where none answers in B#'s
@@ -1762,6 +1768,10 @@ declared_rows() ->
      {{'Map', 'Merge', 2},      {maps, merge},      [1, 2], "map<K, V> Merge<K, V>(map<K, V> a, map<K, V> b)"},
      {{'Map', 'Take', 2},       {maps, with},       [2, 1], "map<K, V> Take<K, V>(map<K, V> m, list<term> keys)"},
      {{'Map', 'Drop', 2},       {maps, without},    [2, 1], "map<K, V> Drop<K, V>(map<K, V> m, list<term> keys)"},
+     %% Ticket 128: a set is the map `sets:from_list/1` builds, and `Set.Has`
+     %% is `sets:is_element/2` with its arguments the other way round.
+     {{'Set', 'FromList', 1},   {sets, from_list},  [1],    "set<T> FromList<T>(list<T> xs)"},
+     {{'Set', 'Has', 2},        {sets, is_element}, [2, 1], "bool Has(set<term> s, term x)"},
      %% OTP's `string` keeps valid UTF-8, so the text, the separator and each
      %% piece are `string`, never `binary` (ENG-455). `all` is ticket 96 Q1's
      %% own spelling.
@@ -1833,6 +1843,7 @@ sought_row({'List', Op, 2}) when Op =:= 'Contains'; Op =:= 'Delete' -> {1, elem,
 sought_row({'Map', Op, 2}) when Op =:= 'Remove'; Op =:= 'Has'       -> {1, key, 2, one};
 sought_row({'Map', Op, 2}) when Op =:= 'Get'; Op =:= '?Get'         -> {1, key, 2, one};
 sought_row({'Map', Op, 2}) when Op =:= 'Take'; Op =:= 'Drop'        -> {1, key, 2, each};
+sought_row({'Set', 'Has', 2})                                       -> {1, key, 2, one};
 sought_row(_)                                                       -> none.
 
 %% The emitter's argument order for a declared row, or `none` for the rows

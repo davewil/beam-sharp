@@ -2140,7 +2140,7 @@ operation; the rows built today are `Sum`, `Length`, `Reverse`, `Sort`, `Map`, `
 `FoldRight`, `Seq`, `Concat`, `Zip`, `Flatten`, `Insert`, `Contains`, `Delete` and `Duplicate` under
 `List`; `FromList`, `ToList`, `Put`, `Get`, `Remove`, `Update`, `Has`, `Keys`, `Values`, `Size`, `Merge`,
 `Take` and `Drop` under `Map`; `Split` and `Replace` under `String`; `Term.Compare`,
-`Float.FromInt`, `Int.FromString`, `Enum.SortBy`, `Enum.WithIndex`, `Enum.Map`, `Enum.Sum` and `File.Read`. For `List` and `Map` the names, argument order and
+`Float.FromInt`, `Int.FromString`, `Enum.SortBy`, `Enum.WithIndex`, `Enum.Map`, `Enum.Sum`, `File.Read`, `Set.FromList` and `Set.Has`. For `List` and `Map` the names, argument order and
 behaviour are Elixir's, the collection first so a pipe feeds it: `List.Zip` stops at the shorter
 list, `List.Flatten` flattens at every depth, `List.Insert` counts a negative index from the end,
 and `Map.Update` takes a default for a missing key. A row keeps its argument's types: `Map.Put`
@@ -2281,6 +2281,28 @@ file that cannot be read crashes, and the crash names the file: `Read` of `"/no/
 <!-- decided by ticket 120 (the row) and ticket 127 (what it raises, and that no `File` written
      in B# ships); built by F79 -->
 
+A set is written `set<T>`, and two operations are built under `Set`:
+
+```csharp
+module Grove
+
+public set<(int, int)> Trees(list<(int, int)> positions)
+Trees(positions) -> Set.FromList(positions)
+
+public bool Blocked(set<(int, int)> trees, (int, int) at)
+Blocked(trees, at) -> Set.Has(trees, at)
+
+public int Count(set<(int, int)> trees)
+Count(trees) -> Map.Size(trees)
+```
+
+`Set.FromList` builds a set of a list's elements, each once, and `Set.Has` asks whether a value
+is in one. `set<T>` is another way to write `map<T, list<none>>`, the map from each element to
+`[]` that OTP's `sets` builds, so every `Map` operation takes a set, as `Count` shows, and a set
+goes to Erlang and comes back with nothing converted. No literal builds a set, and union,
+intersection and difference are not built.
+<!-- decided by ticket 128; built by F83 -->
+
 Looking for a value the collection cannot hold is refused, because the answer is known before the
 program runs:
 
@@ -2360,7 +2382,7 @@ decided as pairs and not built.
 <!-- pairs: tickets 48 Q8 and 96 Q3; a conversion's: ticket 97 Q2; the marker: ticket 108;
      built by F81 -->
 
-**Eight names are reserved: `List`, `Map`, `Term`, `Float`, `String`, `Int`, `Enum` and `File`.** Every qualifier the
+**Nine names are reserved: `List`, `Map`, `Term`, `Float`, `String`, `Int`, `Enum`, `File` and `Set`.** Every qualifier the
 standard environment adds is reserved on the same terms. `Map` was reserved before it had an
 operation — reserving it later would have meant taking it away from a program that had already
 used it.
@@ -4012,6 +4034,7 @@ the parser accepts back exactly what the printer emits. **shipped**
 | `Enum.SortBy` over a list, stable, over OTP's `lists:sort/2`; an argument that may be a list or a map is refused | **built** — F78, not closed. What `Enum.SortBy` over a `map` would mean is not decided. The rest of `Enum`'s roster (`Filter`, `Count` and the others) is not started |
 | `Enum.Map` over a list, over OTP's `lists:map/2`, and over a map, where its function takes the key and the value and the answer is a list; `Enum.Sum` over a list of `int` | **built** — F82, not closed. `Enum.Sum`, `Enum.SortBy` and `Enum.WithIndex` over a `map` have not been asked |
 | `Enum.WithIndex` over a list: each item and then its place, counting from 0, over OTP's `lists:enumerate/2` | **built** — F80, not closed. What it does over a `map`, and a second argument saying where the count starts, have not been asked |
+| `set<T>`, the map OTP's `sets` builds, with `Set.FromList` and `Set.Has` over `sets:from_list/1` and `sets:is_element/2` | **built** — F83, not closed. The rest of a set's operations, a literal, and ranging over a set's elements have not been asked |
 | `File.Read`, a file's bytes, over OTP's `file:read_file/1`; a file that cannot be read crashes naming OTP's reason and the path | **built** — F79, not closed. `File.?Read`, which would answer without crashing, and `File.Write` have not been asked |
 | `Map.Get` and `Map.?Get` — the second form of a pair, called with a `?` after the qualifier's dot | **built** — F81, not closed. The `map<K, V>` type itself is **shipped** — F33 — and `ValidateAs` walks one — F43 |
 | the other operations that can find nothing (`Map.Find`, `List.First` / `Last` / `At`) | not started — each is a pair as `Map.Get` is, and the `?` that marks its second form is built. What `Map.Find` is beside `Map.?Get`, and where `List.At` counts from, are not decided |
@@ -4046,7 +4069,7 @@ the parser accepts back exactly what the printer emits. **shipped**
   an **alias** (`using Orders = Shop.Orders`). <!-- tracked by ENG-219 -->
 - ~~**Stdlib shape**~~ — **decided and built**: the standard environment is the builtin type names,
   the declared aliases, the codegen obligations, and compiler-known operations inlined under the
-  reserved qualifiers `Map`, `List`, `Term`, `Float`, `String`, `Int`, `Enum` and `File`; nothing unqualified is a function, and `raise` is a
+  reserved qualifiers `Map`, `List`, `Term`, `Float`, `String`, `Int`, `Enum`, `File` and `Set`; nothing unqualified is a function, and `raise` is a
   keyword. *Corrected 2026-09-04: this said "Unbuilt, and the build is its own issue" until that
   build shipped.* `Map`'s own operations remain unbuilt, and ~~`raise` is still owed~~ — **`raise`
   shipped 2026-09-05 (F34)**; ~~what the error model still owes is a **writable `none`**~~ —

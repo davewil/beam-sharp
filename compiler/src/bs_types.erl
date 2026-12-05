@@ -1433,13 +1433,20 @@ b_str([{cofinite, L}]) ->
 b_str([other | Strs]) -> ["binary \\ string" | b_str(Strs)].
 
 
+%% A map whose every value is `[]` is a set (ticket 128), and is printed as
+%% the author wrote it. A map with no keys at all is not one.
+dom_str(K, V) ->
+    case not is_none(K) andalso is_subtype(V, list(none())) andalso not is_none(V) of
+        true  -> "set<" ++ to_string(K) ++ ">";
+        false -> "map<" ++ to_string(K) ++ ", " ++ to_string(V) ++ ">"
+    end.
+
 ms_str(top) -> ["map"];
 ms_str(Members) -> [m_str(M) || M <- Members].
 
 %% Print the Kind discriminator first. Domain maps have no brace pattern
 %% spelling. Every member kind must render as source syntax.
-m_str({dom, K, V}) ->
-    "map<" ++ to_string(K) ++ ", " ++ to_string(V) ++ ">";
+m_str({dom, K, V}) -> dom_str(K, V);
 m_str({Kind, Fields}) ->
     Ks = case maps:is_key('Kind', Fields) of
              true  -> ['Kind' | lists:sort(maps:keys(maps:remove('Kind', Fields)))];
@@ -1967,8 +1974,7 @@ ms_pat(Members) -> [m_pat(M) || M <- Members].
 
 %% Descriptions must not contain binder control bytes: only nb/5 removes those
 %% delimiters, and it runs exclusively on the head channel.
-m_pat({dom, K, V}) ->
-    "map<" ++ to_string(K) ++ ", " ++ to_string(V) ++ ">";
+m_pat({dom, K, V}) -> dom_str(K, V);
 m_pat({_Kind, Fields}) ->
     case maps:find('Kind', Fields) of
         %% Require an empty binary part so a Kind union containing string

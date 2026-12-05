@@ -234,6 +234,7 @@ ToJson<T>|codegen|ToJson<int>(1)
 FromJson<T>|codegen|FromJson<int>("1")
 ToExistingAtom|codegen|ToExistingAtom("true")
 map<K, V>|type|map<atom, term>
+set<T>|type|set<int>
 List.Sum|qualified|List.Sum([1, 2])
 Term.Compare|qualified|Term.Compare(1, 2)
 Float.FromInt|qualified|Float.FromInt(n)
@@ -245,6 +246,7 @@ Enum.SortBy|qualified|Enum.SortBy([1], x => x)
 Enum.WithIndex|qualified|Enum.WithIndex([1])
 Enum.Map|qualified|Enum.Map([1], x => x)
 File.Read|qualified|File.Read("a.txt")
+Set.FromList|qualified|Set.FromList([1])
 EOF
 }
 

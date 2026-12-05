@@ -66,7 +66,8 @@
 # second (F77), which adds one output of its own: what a failed conversion
 # raises. `Enum` is the third (F78), and its one more is what an argument of two
 # kinds is told, and what one operation answers over a map and then a list (F82). `File` is the fourth (F79), and its one output more is what a file that
-# cannot be read raises (ticket 127 Q2). The probe reads the beam's imports as
+# cannot be read raises (ticket 127 Q2). `Set` is the fifth (F83), and its one more
+# is what a set is called in a diagnostic (ticket 128). The probe reads the beam's imports as
 # `module:function/arity`, because `erlang` is in every beam and a row over a BIF
 # would pass a check on the module alone.
 #
@@ -394,6 +395,35 @@ Go(n) -> File.Read(n)
   ## The same program over a path that is not there: what it raises is ticket
   ## 127 Q2's answer. The path is fixed, so no temporary directory is in the line.
   "$BSC" --src-root "$1/File/src" "$1/File/src/U" Go '"/no/such/file.txt"' > "$1/File/crash.out" 2>&1 || true
+
+  ## One element that is in the set and one that is not, so a `Has` that
+  ## always answers, or takes its arguments as OTP orders them, shows.
+  probe_qualifier "$1" Set \
+    'module U
+
+public list<bool> Go(list<string> names)
+Go(names) -> [Set.Has(Set.FromList(names), n) for n in ["b", "z"]]
+' '["a","b"]' \
+    'module Shop.Text.Set
+
+public int Has(int n)
+Has(n) -> n + 6
+' 'Has 1' \
+    'module S
+
+using Shop.Text
+
+public int Go(int n)
+Go(n) -> Set.Has(n)
+'
+  ## What a set is called where the compiler names a type (ticket 128).
+  mkdir -p "$1/Set/src/N"
+  printf '%s' 'module N
+
+public int Go(list<string> names)
+Go(names) -> Set.FromList(names)
+' > "$1/Set/src/N/N.bs"
+  "$BSC" --src-root "$1/Set/src" "$1/Set/src/N" Go '["a"]' > "$1/Set/named.out" 2>&1 || true
 }
 
 ## The probe's text holds two `;` and one `,`, so each row's `all` shows in the
@@ -447,11 +477,24 @@ judge_file() {
     echo "File crash: File.Read of a path that is not there gave '$crash', wanted 'crashed: enoent \"/no/such/file.txt\"' — ticket 127 Q2 raises the pair of OTP's reason and the path"
 }
 
+## A set is the map OTP's `sets` builds, so both rows are `sets`' own
+## functions, and a diagnostic names the type as its author wrote it (ticket 128).
+judge_set() {
+  local named
+  judge_qualifier "$1" Set '[:true, :false]' 7 sets:from_list/1 sets:is_element/2
+  named="$(cat "$1/Set/named.out")"
+  case "$named" in
+    *"set<string>"*) ;;
+    *) echo "Set named: a set returned where an int is declared was not named set<string> (got '$named') — ticket 128 writes the map from T to [] as set<T>" ;;
+  esac
+}
+
 judge_added() {
   judge_string "$1"
   judge_int "$1"
   judge_enum "$1"
   judge_file "$1"
+  judge_set "$1"
 }
 
 # ---------------------------------------------------------------------------
@@ -566,10 +609,10 @@ called_functions() {
 }
 
 # ---------------------------------------------------------------------------
-# --self-test — fifty-five defects and five correct forms.
+# --self-test — sixty defects and six correct forms.
 #
 # A check that fires on everything passes the red half and is worthless, so the
-# green half is not optional. Four of the fifty-five are CRY-WOLF stubs: they
+# green half is not optional. Four of the sixty are CRY-WOLF stubs: they
 # satisfy a red probe by being too aggressive, which is the failure mode a gate
 # written only from the refusals cannot see.
 # ---------------------------------------------------------------------------
@@ -913,8 +956,58 @@ if [ "${1:-}" = "--self-test" ]; then
     echo "  ok green on the correct form of File"
   fi
 
+  ## judge_set. `Set` carries what is its own: master before F83, a `Set`
+  ## written in B# and shipped, a `Has` that always answers, one that hands
+  ## OTP its arguments in B#'s order, and a set named as the map it is.
+  S_VALUE='[:true, :false]'
+  S_CALLS="erlang:get_module_info/1 erlang:get_module_info/2 sets:from_list/1 sets:is_element/2"
+  S_BARE="error: \`Set\` is a reserved qualifier, so no module may be called it"
+  S_SHADOW="error: Go calls Set.Has, and \`Set\` means two things here
+  \`Set\` is a reserved qualifier — the compiler's own operations —
+  and a \`using\` line also short-qualifies these to it:
+    Shop.Text.Set.Has(...)"
+  S_NAMED="error: Go returns a value its signature does not declare
+  not covered by the declared return type:
+    set<string>"
+  sstub() {
+    mkdir -p "$W/$1/Set"
+    printf '%s' "$2" > "$W/$1/Set/value.out"; printf '%s' "$3" > "$W/$1/Set/calls.out"
+    printf '%s' "$4" > "$W/$1/Set/bare.out";  printf '%s' "$5" > "$W/$1/Set/dotted.out"
+    printf '%s' "$6" > "$W/$1/Set/shadow.out"; printf '%s' "$7" > "$W/$1/Set/named.out"
+  }
+  #                     value       calls       bare       dotted  shadow       named
+  sstub s_good          "$S_VALUE"  "$S_CALLS"  "$S_BARE"  "7"     "$S_SHADOW"  "$S_NAMED"
+  ## Master before F83: `Set` was an unimported module and `set` no type.
+  sstub s_no_rows       "error: Set is called but never imported" "BEAM-UNREADABLE" \
+                                                "1"        "7"     "7" \
+                        "error: Set is called but never imported"
+  ## A `Set` written in B# and shipped, which ticket 96 Q6's terms rule out.
+  sstub s_shipped       "$S_VALUE"  "Set:FromList/1 Set:Has/2 erlang:get_module_info/1 erlang:get_module_info/2" \
+                                                "$S_BARE"  "7"     "$S_SHADOW"  "$S_NAMED"
+  ## `Has` answering for anything.
+  sstub s_has_always    '[:true, :true]' "$S_CALLS" "$S_BARE" "7"  "$S_SHADOW"  "$S_NAMED"
+  ## OTP handed the set first: `sets:is_element/2` takes the element first.
+  sstub s_unswapped     'crashed: error:{badmap,<<"b">>}' "$S_CALLS" "$S_BARE" "7" "$S_SHADOW" "$S_NAMED"
+  ## The type named as the map it is, which no author wrote.
+  sstub s_named_a_map   "$S_VALUE"  "$S_CALLS"  "$S_BARE"  "7"     "$S_SHADOW" \
+                        "error: Go returns a value its signature does not declare
+  not covered by the declared return type:
+    map<string, []>"
+  for bad in s_no_rows s_shipped s_has_always s_unswapped s_named_a_map; do
+    if [ -z "$(judge_set "$W/$bad")" ]; then
+      echo "  x SELF-TEST: '$bad' produced no complaint - the gate cannot see it"; fail=1
+    else
+      echo "  ok red on $bad"
+    fi
+  done
+  if [ -n "$(judge_set "$W/s_good")" ]; then
+    echo "  x SELF-TEST: the CORRECT form of Set was rejected -"; judge_set "$W/s_good"; fail=1
+  else
+    echo "  ok green on the correct form of Set"
+  fi
+
   [ "$fail" -eq 0 ] || { echo "self-test FAILED"; exit 1; }
-  echo "self-test passed: fifty-five defects seen, all five correct forms accepted"
+  echo "self-test passed: sixty defects seen, all six correct forms accepted"
   exit 0
 fi
 
@@ -924,4 +1017,4 @@ probe "$W"
 probe_added "$W"
 out="$(judge "$W"; judge_added "$W")"
 if [ -n "$out" ]; then echo "$out"; exit 1; fi
-echo "  ok         List/Term/Map/Float/String/Int/Enum/File are reserved qualifiers, lowered to OTP at the site or through a function written into the module, and refused when shadowed; Map's rows lower to maps, String's to string, Map.Get crashes on a missing key and Map.?Get answers, Int.FromString raises (:badarg, text) and Int.?FromString answers (:error, text), Enum.SortBy is stable and refuses a list-or-map argument, Enum.WithIndex gives the item then its place from 0, Enum.Map over a map answers a list, and File.Read raises (reason, path)"
+echo "  ok         List/Term/Map/Float/String/Int/Enum/File/Set are reserved qualifiers, lowered to OTP at the site or through a function written into the module, and refused when shadowed; Map's rows lower to maps, String's to string, Map.Get crashes on a missing key and Map.?Get answers, Int.FromString raises (:badarg, text) and Int.?FromString answers (:error, text), Enum.SortBy is stable and refuses a list-or-map argument, Enum.WithIndex gives the item then its place from 0, Enum.Map over a map answers a list, File.Read raises (reason, path), and Set.FromList and Set.Has are OTP's sets over a type named set<T>"

@@ -1,0 +1,16 @@
+module Grove
+
+public set<(int, int)> Trees(list<(int, int)> positions)
+Trees(positions) -> Set.FromList(positions)
+
+public bool Blocked(set<(int, int)> trees, (int, int) at)
+Blocked(trees, at) -> Set.Has(trees, at)
+
+public int Count(set<(int, int)> trees)
+Count(trees) -> Map.Size(trees)
+
+public list<(int, int)> Clear(list<(int, int)> path, list<(int, int)> positions)
+Clear(path, positions) -> Unblocked(path, Trees(positions))
+
+list<(int, int)> Unblocked(list<(int, int)> path, set<(int, int)> trees)
+Unblocked(path, trees) -> List.Filter(path, at => Set.Has(trees, at) == false)
