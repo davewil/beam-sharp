@@ -23,7 +23,8 @@
 -export([clause_accepts/2]).
 %% The emitter lowers each reserved call to its row's target and emits only
 %% operations admitted by the checker.
--export([reserved_qualifiers/0, reserved_table/0, standard_target/1, standard_order/1]).
+-export([reserved_qualifiers/0, reserved_table/0, standard_target/1, standard_order/1,
+         default_row/1]).
 %% The emitter builds `ParseAtom<T>` arms from the admitted member list.
 -export([parse_atom_members/1, built_obligations/0, codegen_obligations/0]).
 
@@ -133,6 +134,8 @@ check_dir1(Sources0, World, Expect) ->
     Pcalls = Keyed(pcall),
     %% F66: each template hole's part, by the hole's `{`.
     Iholes = Keyed(ihole),
+    %% F82: the row each call to an operation with kinds was typed under.
+    Erows = Keyed(erow),
     PerFile1 = [{P, prune_valves(Fs, P, Prunes)} || {P, Fs} <- PerFile],
     Fns1 = lists:append([Fs || {_, Fs} <- PerFile1]),
     case [D || {_, D} <- Tagged, element(1, D) =:= error] of
@@ -162,7 +165,8 @@ check_dir1(Sources0, World, Expect) ->
                          fdivs => Fdivs,
                          vprojs => Vprojs,
                          pcalls => Pcalls,
-                         iholes => Iholes}, Tagged};
+                         iholes => Iholes,
+                         erows => Erows}, Tagged};
         _Fatal -> {error, Tagged}
     end.
 
@@ -1661,7 +1665,7 @@ map_parts(T) ->
     {Maps, bs_types:subtract(T, (bs_types:none())#{maps => Maps})}.
 
 %% Checker notes travel through the diagnostic channel to the emitter.
-is_note(D) -> lists:member(element(1, D), [prune, fname, fdiv, vproj, pcall, ihole]).
+is_note(D) -> lists:member(element(1, D), [prune, fname, fdiv, vproj, pcall, ihole, erow]).
 
 %% F64: a diagnostic names an implementation by its operation, never by its
 %% export. Notes keep the export, which the emitter calls.
@@ -1775,14 +1779,24 @@ declared_rows() ->
      %% it could not read (ticket 97 Q2): a parse's failure has a reason.
      {{'Int', '?FromString', 1}, generated,         [1],
       "result<int, string> FromString(string s)"},
+     %% An `Enum` row's key ends in the kind of collection it is over: the
+     %% row is picked from the first argument's type (ticket 96 Q5), a list's
+     %% first where an operation has both. `two_kinds/2` refuses an argument
+     %% that may be either.
+     %% Over a map the function takes the key and the value and the answer is
+     %% a list, in `maps:to_list/1`'s order (ticket 129).
+     {{'Enum', 'Map', 2, list}, {lists, map},       [2, 1],
+      "list<R> Map<T, R>(list<T> xs, fn(T) -> R f)"},
+     {{'Enum', 'Map', 2, map},  generated,          [1, 2],
+      "list<R> Map<K, V, R>(map<K, V> m, fn(K, V) -> R f)"},
+     {{'Enum', 'Sum', 1, list}, {lists, sum},       [1],    "int Sum(list<int> xs)"},
      %% Stable (ticket 124): no OTP function sorts by a key, so the row is
-     %% generated around `lists:sort/2`. Only a list has a row; `two_kinds/2`
-     %% refuses an argument that may also be a map (ticket 96 Q5).
-     {{'Enum', 'SortBy', 2},    generated,          [1, 2],
+     %% generated around `lists:sort/2`.
+     {{'Enum', 'SortBy', 2, list}, generated,       [1, 2],
       "list<T> SortBy<T, K>(list<T> xs, fn(T) -> K key)"},
      %% The item first and the count from 0 (ticket 126): `lists:enumerate/2`
      %% answers the place first, so the row is generated around it.
-     {{'Enum', 'WithIndex', 1}, generated,          [1],
+     {{'Enum', 'WithIndex', 1, list}, generated,    [1],
       "list<(T, int)> WithIndex<T>(list<T> xs)"},
      %% `file:read_file/1` answers `{ok, Bytes}` or `{error, Reason}` and never
      %% the bytes themselves (ticket 120), so the row is generated around it. A
@@ -1790,7 +1804,25 @@ declared_rows() ->
      {{'File', 'Read', 1},      generated,          [1],
       "binary Read(string path)"}].
 
-reserved_table() -> [K || {K, _} <- standard_table()].
+%% The operations by name and arity, each once however many kinds it has.
+reserved_table() -> lists:uniq([plain_key(K) || {K, _} <- standard_table()]).
+
+plain_key({Q, Fun, Arity, _Kind}) -> {Q, Fun, Arity};
+plain_key(Key)                    -> Key.
+
+%% The kinds of collection an operation has a row over, in the table's order,
+%% or none for an operation whose key carries no kind.
+row_kinds({Q, Fun, Arity}) ->
+    [Kind || {{Q1, F1, A1, Kind}, _, _, _} <- declared_rows(),
+             {Q1, F1, A1} =:= {Q, Fun, Arity}].
+
+%% The row a call the checker left no note for is emitted as: its only row, or
+%% the first of its kinds.
+default_row(Name) ->
+    case row_kinds(Name) of
+        []         -> Name;
+        [Kind | _] -> erlang:append_element(Name, Kind)
+    end.
 
 %% Ticket 118 Q5: the rows that look for a value, as `{Collection, Part,
 %% Sought, Shape}`: which argument is searched, whether its elements or its
@@ -3340,10 +3372,28 @@ reserved_call(L, Q, Fun, Args, S, C) ->
     end.
 
 reserved_op(L, Q, Fun, Args, S, C) ->
-    case declared_sig({Q, Fun, length(Args)}) of
-        {ok, Sig} ->
-            Shown = qualified_name(Q, Fun),
+    Name = {Q, Fun, length(Args)},
+    Shown = qualified_name(Q, Fun),
+    case {row_kinds(Name), declared_sig(Name)} of
+        {[], {ok, Sig}} ->
             {Ret, Own, ArgD, ATys} = declared_op(L, Shown, Sig, Args, S, C),
+            D = Own ++ ArgD,
+            {Ret, D ++ sought_diags(L, Q, Fun, ATys, D, C)};
+        {[], none} ->
+            written_op(L, Q, Fun, Args, S, C);
+        {Kinds = [First | _], none} ->
+            Under = fun(Kind) ->
+                        {ok, Sig} = declared_sig(erlang:append_element(Name, Kind)),
+                        declared_op(L, Shown, Sig, Args, S, C)
+                    end,
+            Tried = {_, _, _, [ATy | _]} = Under(First),
+            %% Typed under another row, the call is typed afresh: nothing the
+            %% first row said about it, note or complaint, is kept.
+            Kind = picked_kind(ATy, Kinds, First),
+            {Ret, Own, ArgD, ATys} = case Kind of
+                                         First -> Tried;
+                                         _     -> Under(Kind)
+                                     end,
             case two_kinds(Q, ATys) of
                 %% The row's own complaints, about any argument, are made against
                 %% a list's signature; this one replaces them.
@@ -3351,10 +3401,18 @@ reserved_op(L, Q, Fun, Args, S, C) ->
                     {reported(),
                      ArgD ++ [{error, L, C#ctx.fname, {enum_two_kinds, Shown, hd(ATys)}}]};
                 false ->
-                    D = Own ++ ArgD,
-                    {Ret, D ++ sought_diags(L, Q, Fun, ATys, D, C)}
-            end;
-        none -> written_op(L, Q, Fun, Args, S, C)
+                    {Ret, [{erow, L, erlang:append_element(Name, Kind)} | Own ++ ArgD]}
+            end
+    end.
+
+%% The map's row for a value that is a map and nothing else; the first row
+%% for everything else, where its own signature says what is wrong.
+picked_kind(Ty, Kinds, First) ->
+    Maps = bs_types:map_dom(bs_types:term(), bs_types:term()),
+    case lists:member(map, Kinds) andalso not bs_types:is_none(Ty)
+         andalso bs_types:is_subtype(Ty, Maps) of
+        true  -> map;
+        false -> First
     end.
 
 %% `Enum` chooses its row from the first argument's type when the program is

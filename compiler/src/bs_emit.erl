@@ -62,7 +62,9 @@ forms(Module = #{module := Mod, functions := Fns, env := Env}) ->
             %% F64: each protocol call's implementations.
             pcalls => maps:get(pcalls, Module, #{}),
             %% F66: each template hole's part.
-            iholes => maps:get(iholes, Module, #{})},
+            iholes => maps:get(iholes, Module, #{}),
+            %% F82: the row a call to an operation with kinds was typed under.
+            erows => maps:get(erows, Module, #{})},
     %% A crash names the `.bs` file the function was written in. A module is a
     %% directory, so one `.beam` holds functions from several files, and a
     %% repeated `{attribute, _, file, {Name, Line}}` re-points every form
@@ -88,7 +90,7 @@ forms(Module = #{module := Mod, functions := Fns, env := Env}) ->
     %% `ToJson<T>` generates does, on a value its validator refused, and the
     %% stack still names the B# function that called it.
     ++ validator_forms(Validators)
-    ++ reserved_forms(Fns).
+    ++ reserved_forms(Files, Ctx).
 
 %% `undefined` is the one-source callers (`compile_string/2`, the REPL) that
 %% have no path to attribute to; no attribute is emitted for them.
@@ -1049,14 +1051,14 @@ expr({e_qcall, L, _Mod, _Fn, As}, C)
 expr({e_qcall, L, Mod, Fn, As}, C) ->
     case lists:member(Mod, bs_check:reserved_qualifiers()) of
         true ->
-            Key = {Mod, Fn, length(As)},
+            Key = row_key(Mod, Fn, length(As), L, C),
             Es = [expr(A, C) || A <- As],
             case bs_check:standard_target(Key) of
                 {TMod, TFn} ->
                     {call, L, {remote, L, {atom, L, TMod}, {atom, L, TFn}},
                      otp_args(Key, Es, L)};
                 generated ->
-                    {call, L, {atom, L, reserved_name(Mod, Fn, length(As))}, Es}
+                    {call, L, {atom, L, reserved_name(Key)}, Es}
             end;
         false -> remote(L, Mod, Fn, As, C)
     end;
@@ -2096,15 +2098,26 @@ exact_form() ->
 %%% is a local function, one per {qualifier, name, arity}, independent of
 %%% element type. Compiled programs need no companion `List.beam`.
 
-reserved_forms(Fns) ->
-    Used = lists:usort([{M, F, length(As)}
-                        || {e_qcall, _, M, F, As} <- qcall_nodes(Fns),
+reserved_forms(Files, Ctx) ->
+    Used = lists:usort([row_key(M, F, length(As), L, Ctx#{file => Path})
+                        || {Path, Fns} <- Files,
+                           {e_qcall, L, M, F, As} <- qcall_nodes(Fns),
                            lists:member(M, bs_check:reserved_qualifiers())]),
     lists:append([reserved_form(K) || K <- Used,
                                       bs_check:standard_target(K) =:= generated])
     ++ lists:append([fold_flip_form()
                      || lists:any(fun(K) -> lists:member(K, Used) end,
                                   [{'List', 'Fold', 3}, {'List', 'FoldRight', 3}])]).
+
+%% The table's row for a call: the one the checker typed it under where the
+%% operation has a row for each kind of collection (F82), and otherwise the
+%% one its name and arity pick. The site and the generated functions both ask
+%% here, so no site calls a function that was not written.
+row_key(Mod, Fn, Arity, L, C) ->
+    case find_note(erows, L, C) of
+        {ok, Key} -> Key;
+        error     -> bs_check:default_row({Mod, Fn, Arity})
+    end.
 
 %% B#'s argument order where OTP's differs. `lists:foldl` and `lists:foldr`
 %% call their fun as (elem, acc) and B#'s callback is (acc, elem), ticket 75's
@@ -2144,9 +2157,11 @@ qcall_nodes(L) when is_list(L) -> lists:append([qcall_nodes(E) || E <- L]);
 qcall_nodes(_)                 -> [].
 
 %% `bs@` names cannot collide with author identifiers, which exclude `@`.
-reserved_name(Q, Fn, Arity) ->
+reserved_name({Q, Fn, Arity}) ->
     list_to_atom("bs@" ++ atom_to_list(Q) ++ "@" ++ atom_to_list(Fn)
-                 ++ "@" ++ integer_to_list(Arity)).
+                 ++ "@" ++ integer_to_list(Arity));
+reserved_name({Q, Fn, Arity, Kind}) ->
+    list_to_atom(atom_to_list(reserved_name({Q, Fn, Arity})) ++ "@" ++ atom_to_list(Kind)).
 
 %% Elixir's `List.insert_at/3` (ticket 118 Q3): an index past the end appends,
 %% a negative one counts from the end, and one before the start prepends.
@@ -2185,14 +2200,20 @@ reserved_form(Key = {'Int', '?FromString', 1}) ->
     erl_text_form(Key, Text);
 %% `lists:enumerate/2` pairs the place with the item, in that order; ticket
 %% 126 decided the item first.
-reserved_form(Key = {'Enum', 'WithIndex', 1}) ->
+reserved_form(Key = {'Enum', 'WithIndex', 1, list}) ->
     Text = "with_index(Xs) ->\n"
            "    [{X, I} || {I, X} <- lists:enumerate(0, Xs)].\n",
     erl_text_form(Key, Text);
 %% `lists:sort/2` keeps equal elements in the order they came when its
 %% function answers true for them, so the keys are compared with `=<`: under
 %% `<` it would put the later of two equal keys first (ticket 124).
-reserved_form(Key = {'Enum', 'SortBy', 2}) ->
+%% Ticket 129: one item for each entry, in `maps:to_list/1`'s order, which is
+%% the order `Map.ToList` answers in.
+reserved_form(Key = {'Enum', 'Map', 2, map}) ->
+    Text = "map(M, F) ->\n"
+           "    [F(K, V) || {K, V} <- maps:to_list(M)].\n",
+    erl_text_form(Key, Text);
+reserved_form(Key = {'Enum', 'SortBy', 2, list}) ->
     Text = "sort_by(Xs, Key) ->\n"
            "    lists:sort(fun(A, B) -> Key(A) =< Key(B) end, Xs).\n",
     erl_text_form(Key, Text);
@@ -2208,18 +2229,19 @@ reserved_form(Key = {'File', 'Read', 1}) ->
 reserved_form({'Term', 'Compare', 2}) ->
     A = {var, ?A, 'Bs@a'},
     B = {var, ?A, 'Bs@b'},
-    [{function, ?A, reserved_name('Term', 'Compare', 2), 2,
+    [{function, ?A, reserved_name({'Term', 'Compare', 2}), 2,
       [{clause, ?A, [A, B], [[{op, ?A, '<', A, B}]], [{atom, ?A, lt}]},
        {clause, ?A, [A, B], [[{op, ?A, '>', A, B}]], [{atom, ?A, gt}]},
        {clause, ?A, [{var, ?A, '_'}, {var, ?A, '_'}], [], [{atom, ?A, eq}]}]}].
 
 %% A generated row written as one Erlang function. The text's own name is
 %% dropped for the row's `bs@` name, and its arity must be the row's.
-erl_text_form({Q, Fn, Arity}, Text) ->
+erl_text_form(Key, Text) ->
+    Arity = element(3, Key),
     {ok, Toks, _} = erl_scan:string(Text),
     {ok, {function, _, _, Arity, Clauses}} = erl_parse:parse_form(Toks),
     [erl_parse:map_anno(fun(_) -> ?A end,
-                        {function, ?A, reserved_name(Q, Fn, Arity), Arity, Clauses})].
+                        {function, ?A, reserved_name(Key), Arity, Clauses})].
 
 %% `ParseAtom` matches the atom's name without source quoting.
 atom_name_pattern(L, A) ->

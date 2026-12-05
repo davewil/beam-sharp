@@ -2140,7 +2140,7 @@ operation; the rows built today are `Sum`, `Length`, `Reverse`, `Sort`, `Map`, `
 `FoldRight`, `Seq`, `Concat`, `Zip`, `Flatten`, `Insert`, `Contains`, `Delete` and `Duplicate` under
 `List`; `FromList`, `ToList`, `Put`, `Get`, `Remove`, `Update`, `Has`, `Keys`, `Values`, `Size`, `Merge`,
 `Take` and `Drop` under `Map`; `Split` and `Replace` under `String`; `Term.Compare`,
-`Float.FromInt`, `Int.FromString`, `Enum.SortBy`, `Enum.WithIndex` and `File.Read`. For `List` and `Map` the names, argument order and
+`Float.FromInt`, `Int.FromString`, `Enum.SortBy`, `Enum.WithIndex`, `Enum.Map`, `Enum.Sum` and `File.Read`. For `List` and `Map` the names, argument order and
 behaviour are Elixir's, the collection first so a pipe feeds it: `List.Zip` stops at the shorter
 list, `List.Flatten` flattens at every depth, `List.Insert` counts a negative index from the end,
 and `Map.Update` takes a default for a missing key. A row keeps its argument's types: `Map.Put`
@@ -2223,6 +2223,24 @@ Places(finishers) -> [(name, place + 1) for (name, place) in Enum.WithIndex(fini
 one: `Places` of `["Asha", "Ben"]` is `[("Asha", 1), ("Ben", 2)]`. `List.WithIndex` is refused as
 an operation `List` does not have.
 <!-- decided by ticket 126; built by F80 -->
+
+`Enum.Map` is built over a list and over a map:
+
+```csharp
+module Stockroom
+
+public int Stock(map<string, int> counts)
+Stock(counts) -> Enum.Sum(Enum.Map(counts, (sku, n) => n))
+
+public list<int> Restocked(list<int> shelves, int extra)
+Restocked(shelves, extra) -> Enum.Map(shelves, n => n + extra)
+```
+
+Over a list its function takes each item. Over a map it takes each entry's key and value, and
+the answer is a list of what it gave, one item for each entry, in the order `Map.ToList` gives
+the entries: `Stock` of `{ "nut" = 2, "bolt" = 5 }` maps to `[5, 2]` and sums it to `7`.
+`Enum.Sum` adds up a list of `int`.
+<!-- decided by ticket 129 and ticket 96 Q5; built by F82 -->
 
 A list and a map each have their own operation under `Enum`, chosen from the argument's type when
 the program is compiled. A value that may be either has none, and is refused whichever of the two
@@ -3991,7 +4009,8 @@ the parser accepts back exactly what the printer emits. **shipped**
 | `List.Seq` / `Concat` / `Zip` / `Flatten` / `Insert` / `Contains` / `Delete` / `Duplicate`; `Map.FromList` / `ToList` / `Put` / `Remove` / `Update` / `Has` / `Keys` / `Values` / `Size` / `Merge` / `Take` / `Drop` | **built** — F75, not closed |
 | `String.Split` and `String.Replace`, over OTP's `string` | **built** — F76, not closed. The rest of `String` (`Length`, `Trim`, `Join` and the others) is not started |
 | `Int.FromString`, the form that crashes naming the text, over OTP's `binary_to_integer/1` | **built** — F77, not closed. `Int.?FromString`, which answers the number or `(:error, text)`, is **built** — F81. The other conversions (`String.FromInt`, `Float.FromString`, `Int.Round` and the rest) are not started |
-| `Enum.SortBy` over a list, stable, over OTP's `lists:sort/2`; an argument that may be a list or a map is refused | **built** — F78, not closed. No operation over a `map` is built, and what `Enum.SortBy` over one would mean is not decided. The rest of `Enum`'s roster (`Map`, `Filter`, `Sum`, `Count` and the others) is not started |
+| `Enum.SortBy` over a list, stable, over OTP's `lists:sort/2`; an argument that may be a list or a map is refused | **built** — F78, not closed. What `Enum.SortBy` over a `map` would mean is not decided. The rest of `Enum`'s roster (`Filter`, `Count` and the others) is not started |
+| `Enum.Map` over a list, over OTP's `lists:map/2`, and over a map, where its function takes the key and the value and the answer is a list; `Enum.Sum` over a list of `int` | **built** — F82, not closed. `Enum.Sum`, `Enum.SortBy` and `Enum.WithIndex` over a `map` have not been asked |
 | `Enum.WithIndex` over a list: each item and then its place, counting from 0, over OTP's `lists:enumerate/2` | **built** — F80, not closed. What it does over a `map`, and a second argument saying where the count starts, have not been asked |
 | `File.Read`, a file's bytes, over OTP's `file:read_file/1`; a file that cannot be read crashes naming OTP's reason and the path | **built** — F79, not closed. `File.?Read`, which would answer without crashing, and `File.Write` have not been asked |
 | `Map.Get` and `Map.?Get` — the second form of a pair, called with a `?` after the qualifier's dot | **built** — F81, not closed. The `map<K, V>` type itself is **shipped** — F33 — and `ValidateAs` walks one — F43 |

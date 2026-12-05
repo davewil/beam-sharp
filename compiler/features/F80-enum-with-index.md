@@ -39,10 +39,10 @@ Medals(finishers) -> [name for (name, place) in Enum.WithIndex(finishers) when p
 `[("Asha", 1), ("Ben", 2), ("Chidi", 3), ("Dee", 4)]`, and `Medals` of the same list is
 `["Asha", "Ben", "Chidi"]`. The program is `examples/Podium/`.
 
-Each call compiles to a call to `'bs@Enum@WithIndex@1'`, a function written into the module:
+Each call compiles to a call to `'bs@Enum@WithIndex@1@list'`, a function written into the module:
 
 ```erlang
-'bs@Enum@WithIndex@1'(Xs) ->
+'bs@Enum@WithIndex@1@list'(Xs) ->
     [{X, I} || {I, X} <- lists:enumerate(0, Xs)].
 ```
 

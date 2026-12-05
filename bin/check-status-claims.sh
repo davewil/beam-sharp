@@ -243,6 +243,7 @@ String.Split|qualified|String.Split("a,b", ",")
 Int.FromString|qualified|Int.FromString("1")
 Enum.SortBy|qualified|Enum.SortBy([1], x => x)
 Enum.WithIndex|qualified|Enum.WithIndex([1])
+Enum.Map|qualified|Enum.Map([1], x => x)
 File.Read|qualified|File.Read("a.txt")
 EOF
 }

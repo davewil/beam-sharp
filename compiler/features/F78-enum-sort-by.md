@@ -51,10 +51,10 @@ Names(results) -> [team for (team, points) in Table(results)]
 `[("United", 9), ("Rovers", 7), ("Albion", 7), ("City", 4)]`. `Rovers` and `Albion` are level on
 seven points and `Rovers` came first, so it stays first. The program is `examples/Standings/`.
 
-`Table` compiles to a call to `'bs@Enum@SortBy@2'`, a function written into the module:
+`Table` compiles to a call to `'bs@Enum@SortBy@2@list'`, a function written into the module:
 
 ```erlang
-'bs@Enum@SortBy@2'(Xs, Key) ->
+'bs@Enum@SortBy@2@list'(Xs, Key) ->
     lists:sort(fun(A, B) -> Key(A) =< Key(B) end, Xs).
 ```
 
@@ -96,6 +96,11 @@ No `Enum.beam` ships and no `using` line is written.
 - **`List.SortBy` stays refused**, as an operation `List` does not have (ticket 124).
 
 ## What was not built
+
+**Built since, by [F82](F82-enum-map-over-a-list-and-a-map.md) on 2026-12-05**: the first row
+over a map is `Enum.Map`, and with it the key gained the kind, so this row is
+`{'Enum', 'SortBy', 2, list}` and its function `bs@Enum@SortBy@2@list`. What follows is the
+record of why it was left until then.
 
 ENG-453's delta, from ticket 96 Q5, is that *"the signature table's key gains the argument's
 kind, `{Enum, Map, 2, list}` and `{Enum, Map, 2, map}`, and the checker picks the row after typing

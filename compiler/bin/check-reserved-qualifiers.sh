@@ -65,7 +65,7 @@
 # the call with the full path printed. `String` is the first (F76) and `Int` the
 # second (F77), which adds one output of its own: what a failed conversion
 # raises. `Enum` is the third (F78), and its one more is what an argument of two
-# kinds is told. `File` is the fourth (F79), and its one output more is what a file that
+# kinds is told, and what one operation answers over a map and then a list (F82). `File` is the fourth (F79), and its one output more is what a file that
 # cannot be read raises (ticket 127 Q2). The probe reads the beam's imports as
 # `module:function/arity`, because `erlang` is in every beam and a row over a BIF
 # would pass a check on the module alone.
@@ -360,6 +360,15 @@ public list<(string, int)> Go(list<string> xs)
 Go(xs) -> Enum.WithIndex(xs)
 ' > "$1/Enum/src/I/I.bs"
   "$BSC" --src-root "$1/Enum/src" "$1/Enum/src/I" Go '["a","b"]' > "$1/Enum/index.out" 2>&1 || true
+  ## One operation over both kinds on one line: the inner call is handed a map
+  ## and answers a list (ticket 129), which the outer call is handed.
+  mkdir -p "$1/Enum/src/B"
+  printf '%s' 'module B
+
+public list<int> Go(map<string, int> counts)
+Go(counts) -> Enum.Map(Enum.Map(counts, (sku, n) => n * 2), n => n + 1)
+' > "$1/Enum/src/B/B.bs"
+  "$BSC" --src-root "$1/Enum/src" "$1/Enum/src/B" Go '#{<<"nut">> => 2, <<"bolt">> => 5}' > "$1/Enum/both.out" 2>&1 || true
 
   ## The file is five ASCII bytes with no newline, so the value is one line.
   mkdir -p "$1/File"
@@ -410,8 +419,10 @@ judge_int() {
 ## `Enum.SortBy` is `lists:sort/2` over a comparison of the keys with `=<`,
 ## which keeps equal keys in the order they came (ticket 124).
 ## `Enum.WithIndex` gives the item and then its place, from 0 (ticket 126).
+## `Enum.Map` has a row over a list and one over a map, which answers a list
+## of what its function gave for each entry (ticket 129).
 judge_enum() {
-  local kinds index
+  local kinds index both
   judge_qualifier "$1" Enum '[2, 6, 4, 5, 3, 1]' 7 lists:sort/2
   kinds="$(cat "$1/Enum/kinds.out")"
   case "$kinds" in
@@ -421,6 +432,9 @@ judge_enum() {
   index="$(cat "$1/Enum/index.out")"
   [ "$index" = '[("a", 0), ("b", 1)]' ] || \
     echo "Enum index: Enum.WithIndex of [\"a\", \"b\"] gave '$index', wanted '[(\"a\", 0), (\"b\", 1)]' — ticket 126 gives the item first and counts from 0"
+  both="$(cat "$1/Enum/both.out")"
+  [ "$both" = '[11, 5]' ] || \
+    echo "Enum both: Enum.Map over a map and then over the list it answered gave '$both', wanted '[11, 5]' — ticket 129 answers a list, one item for each entry"
 }
 
 ## `File.Read` of a path that cannot be read raises the pair of OTP's reason
@@ -552,10 +566,10 @@ called_functions() {
 }
 
 # ---------------------------------------------------------------------------
-# --self-test — fifty-two defects and five correct forms.
+# --self-test — fifty-five defects and five correct forms.
 #
 # A check that fires on everything passes the red half and is worthless, so the
-# green half is not optional. Four of the fifty-two are CRY-WOLF stubs: they
+# green half is not optional. Four of the fifty-five are CRY-WOLF stubs: they
 # satisfy a red probe by being too aggressive, which is the failure mode a gate
 # written only from the refusals cannot see.
 # ---------------------------------------------------------------------------
@@ -789,14 +803,16 @@ if [ "${1:-}" = "--self-test" ]; then
     Shop.Text.Enum.SortBy(...)"
   E_KINDS="error: Go hands Enum.SortBy a collection that may be a list or a map"
   E_INDEX='[("a", 0), ("b", 1)]'
+  E_BOTH='[11, 5]'
   estub() {
     mkdir -p "$W/$1/Enum"
     printf '%s' "$2" > "$W/$1/Enum/value.out"; printf '%s' "$3" > "$W/$1/Enum/calls.out"
     printf '%s' "$4" > "$W/$1/Enum/bare.out";  printf '%s' "$5" > "$W/$1/Enum/dotted.out"
     printf '%s' "$6" > "$W/$1/Enum/shadow.out"; printf '%s' "$7" > "$W/$1/Enum/kinds.out"
     printf '%s' "${8-$E_INDEX}" > "$W/$1/Enum/index.out"
+    printf '%s' "${9-$E_BOTH}" > "$W/$1/Enum/both.out"
   }
-  #                     value       calls       bare       dotted  shadow       kinds        [index]
+  #                     value       calls       bare       dotted  shadow       kinds        [index]  [both]
   estub e_good          "$E_VALUE"  "$E_CALLS"  "$E_BARE"  "7"     "$E_SHADOW"  "$E_KINDS"
   ## Master before F80: `Enum` had no operation of the name.
   estub e_no_index      "$E_VALUE"  "$E_CALLS"  "$E_BARE"  "7"     "$E_SHADOW"  "$E_KINDS" \
@@ -807,6 +823,16 @@ if [ "${1:-}" = "--self-test" ]; then
   ## The count from 1, as `lists:enumerate/1` counts.
   estub e_from_one      "$E_VALUE"  "$E_CALLS"  "$E_BARE"  "7"     "$E_SHADOW"  "$E_KINDS" \
                         '[("a", 1), ("b", 2)]'
+  ## Master before F82: `Enum` had no `Map`.
+  estub e_no_map        "$E_VALUE"  "$E_CALLS"  "$E_BARE"  "7"     "$E_SHADOW"  "$E_KINDS"  "$E_INDEX" \
+                        "error: Go calls Enum.Map, and \`Enum\` has no operation of that name"
+  ## A list's row alone: the map is an argument the operation does not accept.
+  estub e_map_list_only "$E_VALUE"  "$E_CALLS"  "$E_BARE"  "7"     "$E_SHADOW"  "$E_KINDS"  "$E_INDEX" \
+                        "error: Go hands Enum.Map an argument it does not accept"
+  ## The map's row answering a map with the same keys, which the outer call
+  ## then has no list to take.
+  estub e_map_a_map     "$E_VALUE"  "$E_CALLS"  "$E_BARE"  "7"     "$E_SHADOW"  "$E_KINDS"  "$E_INDEX" \
+                        "error: Go returns a value its signature does not declare"
   ## Master before F78: `Enum` was an unimported module.
   estub e_no_rows       "error: Enum is called but never imported" "BEAM-UNREADABLE" \
                                                 "1"        "7"     "7" \
@@ -820,7 +846,8 @@ if [ "${1:-}" = "--self-test" ]; then
   ## name neither kind.
   estub e_kinds_unnamed "$E_VALUE"  "$E_CALLS"  "$E_BARE"  "7"     "$E_SHADOW" \
                         "error: Go hands Enum.SortBy an argument it does not accept"
-  for bad in e_no_rows e_unstable e_key_ignored e_kinds_unnamed e_no_index e_place_first e_from_one; do
+  for bad in e_no_rows e_unstable e_key_ignored e_kinds_unnamed e_no_index e_place_first e_from_one \
+             e_no_map e_map_list_only e_map_a_map; do
     if [ -z "$(judge_enum "$W/$bad")" ]; then
       echo "  x SELF-TEST: '$bad' produced no complaint - the gate cannot see it"; fail=1
     else
@@ -887,7 +914,7 @@ if [ "${1:-}" = "--self-test" ]; then
   fi
 
   [ "$fail" -eq 0 ] || { echo "self-test FAILED"; exit 1; }
-  echo "self-test passed: fifty-two defects seen, all five correct forms accepted"
+  echo "self-test passed: fifty-five defects seen, all five correct forms accepted"
   exit 0
 fi
 
@@ -897,4 +924,4 @@ probe "$W"
 probe_added "$W"
 out="$(judge "$W"; judge_added "$W")"
 if [ -n "$out" ]; then echo "$out"; exit 1; fi
-echo "  ok         List/Term/Map/Float/String/Int/Enum/File are reserved qualifiers, lowered to OTP at the site or through a function written into the module, and refused when shadowed; Map's rows lower to maps, String's to string, Map.Get crashes on a missing key and Map.?Get answers, Int.FromString raises (:badarg, text) and Int.?FromString answers (:error, text), Enum.SortBy is stable and refuses a list-or-map argument, Enum.WithIndex gives the item then its place from 0, and File.Read raises (reason, path)"
+echo "  ok         List/Term/Map/Float/String/Int/Enum/File are reserved qualifiers, lowered to OTP at the site or through a function written into the module, and refused when shadowed; Map's rows lower to maps, String's to string, Map.Get crashes on a missing key and Map.?Get answers, Int.FromString raises (:badarg, text) and Int.?FromString answers (:error, text), Enum.SortBy is stable and refuses a list-or-map argument, Enum.WithIndex gives the item then its place from 0, Enum.Map over a map answers a list, and File.Read raises (reason, path)"

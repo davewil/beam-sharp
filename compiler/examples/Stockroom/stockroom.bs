@@ -1,0 +1,10 @@
+module Stockroom
+
+public int Stock(map<string, int> counts)
+Stock(counts) -> Enum.Sum(Enum.Map(counts, (sku, n) => n))
+
+public list<string> Low(map<string, int> counts, int floor)
+Low(counts, floor) -> [sku for (sku, n) in Enum.Map(counts, (sku, n) => (sku, n)) when n < floor]
+
+public list<int> Restocked(list<int> shelves, int extra)
+Restocked(shelves, extra) -> Enum.Map(shelves, n => n + extra)
