@@ -109,7 +109,7 @@ with_index_takes_one_argument_test() ->
     Out = compile("public list<(int, int)> Go(list<int> xs)\n"
                   "Go(xs) -> Enum.WithIndex(xs, 1)\n"),
     bad_rc(Out),
-    has(Out, "Enum.WithIndex").
+    has(Out, "`Enum.WithIndex` takes 1 argument").
 
 %% F80.5 — `List.WithIndex` stays an operation `List` does not have.
 list_with_index_is_refused_by_name_test() ->

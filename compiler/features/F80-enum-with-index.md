@@ -1,15 +1,17 @@
 # F80 — `Enum.WithIndex` over a list
 
 **Status**      **built 2026-12-05**, not closed — 11 tests in `enum_with_index_tests`, 9 red on
-                `1dd8496` and two controls green before and after.
+                `1dd8496` and two controls green before and after (a third, the two-argument
+                call, was a control until the review tightened it).
                 `check-reserved-qualifiers.sh` reads one output more for `Enum`, what
                 numbering `["a", "b"]` prints; seen red on `1dd8496`, with three red cases
                 for it in its self-test
 **Implements**  [ticket 126](../../wayfinder/issues/126-numbering-a-lists-items.md) (numbering
                 a list's items is `Enum.WithIndex`, the item first and its place second,
                 counting from 0, and `List.WithIndex` is refused). Decides nothing
-**Closes**      [ENG-1133](https://linear.app/davewil/issue/ENG-1133), and one more row of
-                [ENG-453](https://linear.app/davewil/issue/ENG-453)'s `Enum`
+**Closes**      [ENG-1133](https://linear.app/davewil/issue/ENG-1133). The row is not on
+                [ENG-453](https://linear.app/davewil/issue/ENG-453)'s roster, which ticket 96
+                wrote before ticket 126 named it
 **Depends on**  F78 (`Enum` reserved, and the refusal of an argument that may be a list or a
                 map), F75 (a `generated` row written from Erlang text)
 **Leaves**      `Enum.WithIndex` over a `map`, and a second argument saying where the count
@@ -74,6 +76,6 @@ the count from 1.
 | F80.1 | `Enum.WithIndex(xs)` of `["a", "b"]`; of `["x", "x", "y"]`; of `[]`; of `["a"]` | `[("a", 0), ("b", 1)]`; `[("x", 0), ("x", 1), ("y", 2)]`; `[]`; `[("a", 0)]` |
 | F80.2 | the call returned as `list<(string, int)>`; as `list<(int, string)>`; `[x + i for (x, i) in Enum.WithIndex(xs)]` of `[10, 20, 30]` | compiles; refused: *"returns a value its signature does not declare"*; `[10, 21, 32]` |
 | F80.3 | `xs \|> Enum.WithIndex()` of `[3, 1]`; `Enum.SortBy(Enum.WithIndex(xs), First)` of `[3, 1, 2]` | `[(3, 0), (1, 1)]`; `[(1, 1), (2, 2), (3, 0)]` |
-| F80.4 | an argument typed `map<string, int>`; `int`; `term`; `list<int> \| map<string, int>`; `Enum.WithIndex(xs, 1)` | the first three refused as an argument the row does not accept, with nothing said of two kinds; refused once: *"may be a list or a map"*; refused, naming `Enum.WithIndex` |
+| F80.4 | an argument typed `map<string, int>`; `int`; `term`; `list<int> \| map<string, int>`; `Enum.WithIndex(xs, 1)` | the first three refused as an argument the row does not accept, with nothing said of two kinds; refused once: *"may be a list or a map"*; refused: *"`Enum.WithIndex` takes 1 argument"* |
 | F80.5 | `List.WithIndex(xs)` | *"has no operation of that name"*, with no import advice |
 | F80.6 | a program calling the row | its import chunk holds `lists:enumerate/2` and no capitalised module; no `Enum.beam` is written |
