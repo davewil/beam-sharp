@@ -237,7 +237,8 @@ map<K, V>|type|map<atom, term>
 List.Sum|qualified|List.Sum([1, 2])
 Term.Compare|qualified|Term.Compare(1, 2)
 Float.FromInt|qualified|Float.FromInt(n)
-Map.Get|qualified|Map.Get([1], 1)
+Map.Get|qualified|Map.Get(Map.FromList([(n, n)]), n)
+List.First|qualified|List.First([n])
 String.Split|qualified|String.Split("a,b", ",")
 Int.FromString|qualified|Int.FromString("1")
 Enum.SortBy|qualified|Enum.SortBy([1], x => x)
@@ -668,11 +669,15 @@ if [ "${1:-}" = "--self-test" ]; then
     #
     # THE SUBJECT WAS `ParseAtom<T>` UNTIL 2026-09-09, and F39 built it — so
     # the mutation stopped being a lie and the control stopped controlling
-    # anything. `Map.Get` replaces it: decided by 48 Q8, refused by the
-    # compiler today (ENG-324), and reached in expression position, so the
-    # mutation is false in exactly the way this control exists to catch.
+    # anything. `Map.Get` replaced it: decided by 48 Q8, refused by the
+    # compiler (ENG-324), and reached in expression position, so the
+    # mutation was false in exactly the way this control exists to catch.
     # A control whose subject ships must move to one that has not.
-    sed 's/| `Map.Get` \(.*\)\*\*decided\*\*/| `Map.Get` \1**built**/' \
+    #
+    # AND `Map.Get` SHIPPED ON 2026-12-05 (F81), so the subject moved again, to
+    # `List.First`: decided by 96 Q3, one of the pairs ENG-324 still owes, and
+    # refused today. The next feature to build it must move this a third time.
+    sed 's/| `List.First` \(.*\)\*\*decided\*\*/| `List.First` \1**built**/' \
         "$CTL/STANDARD-ENVIRONMENT.md" > "$CTL/PRELUDE.mut.md"
     out="$(check_prelude "$CTL/PRELUDE.mut.md" 2>&1)"; rc=$?
     if [ "$rc" -eq 0 ]; then

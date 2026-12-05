@@ -109,6 +109,13 @@ integers(Tag, Key, L) ->
             end
     end.
 
+%% An operation's name without the second form's marker.
+plain_op(Op) ->
+    case bs_lower:form(Op) of
+        {second, Plain} -> Plain;
+        plain           -> Op
+    end.
+
 format(Desc) ->
     {Fmt, Args} = message(Desc),
     io_lib:format(Fmt, Args).
@@ -377,6 +384,12 @@ built(Path, {Sev, Line, Fn,
     (at(Sev, Path, Line, Fn))#{tag => unknown_reserved_operation,
                                qualifier => Q, operation => Op,
                                got => Got, declared => Have};
+built(Path, {Sev, Line, Fn, {second_form_not_standard, Q, Op}}) ->
+    (at(Sev, Path, Line, Fn))#{tag => second_form_not_standard,
+                               qualifier => Q, operation => Op};
+built(Path, {Sev, Line, Fn, {no_second_form, Q, Op, Paired}}) ->
+    (at(Sev, Path, Line, Fn))#{tag => no_second_form,
+                               qualifier => Q, operation => Op, paired => Paired};
 built(Path, {Sev, Line, Fn, {sought_never_found, Op, Pos, Shape, Sought, Part, Held}}) ->
     (at(Sev, Path, Line, Fn))#{tag => sought_never_found, operation => Op,
                                position => Pos, shape => Shape,
@@ -1414,8 +1427,10 @@ message(#{tag := reserved_qualifier_shadowed, file := P, line := L, column := C,
      "~s"
      "  write the module's full path to reach it, or drop the namespace~n"
      "  import to reach `~s.~s`.~n",
+     %% A user's module has no second form (ticket 108), so the path that
+     %% reaches one is written without the marker.
      [P, L, C, Fn, Q, Op, Q, Q,
-      [io_lib:format("    ~s.~s(...)~n", [M, Op]) || M <- Mods],
+      [io_lib:format("    ~s.~s(...)~n", [M, plain_op(Op)]) || M <- Mods],
       Q, Op]};
 %% Stops an unknown operation falling through to `module_not_imported`, whose
 %% "add `using List`" is the one fix that can never work for a reserved
@@ -1436,6 +1451,32 @@ message(#{tag := unknown_reserved_operation, file := P, line := L, column := C,
      [P, L, C, Fn, Q, Op, Got, Q, Op,
       lists:join(" or ", [[integer_to_list(A), " argument",
                            case A of 1 -> ""; _ -> "s" end] || A <- Have])]};
+%% Ticket 108: the `?` selects one of two forms the compiler supplies, so it
+%% means nothing under a qualifier whose functions an author declares. Both
+%% tags say the call was marked, so `operation` is the name without the marker.
+message(#{tag := second_form_not_standard, file := P, line := L, column := C,
+          function := Fn, qualifier := Q, operation := Op}) ->
+    {"~s:~p:~p: error: ~s calls ~s.?~s, and `?` marks a standard operation's second form~n"
+     "  A `?` after a qualifier's dot calls the form that answers where the~n"
+     "  plain call would crash, and only the compiler's own qualifiers carry~n"
+     "  one. `~s` is not one of them, so its functions have the one form their~n"
+     "  signatures declare: write `~s.~s(...)`.~n",
+     [P, L, C, Fn, Q, Op, Q, Q, Op]};
+message(#{tag := no_second_form, file := P, line := L, column := C,
+          function := Fn, qualifier := Q, operation := Op, paired := Paired}) ->
+    {"~s:~p:~p: error: ~s calls ~s.?~s, and `~s.~s` has no second form~n"
+     "  A `?` after a qualifier's dot calls the form that answers where the~n"
+     "  plain call would crash, and only an operation that can find nothing~n"
+     "  comes as such a pair. ~s~n"
+     "  Write `~s.~s(...)`.~n",
+     [P, L, C, Fn, Q, Op, Q, Op,
+      case Paired of
+          [] -> io_lib:format("No operation under `~s` does.", [Q]);
+          _  -> ["Under `", atom_to_list(Q), "` those are ",
+                 lists:join(", ", [["`", atom_to_list(Q), ".?", atom_to_list(N), "`"]
+                                   || N <- Paired]), "."]
+      end,
+      Q, Op]};
 %% Ticket 118 Q5: a lookup that cannot succeed is a mistake, not a `false`.
 message(#{tag := sought_never_found, file := P, line := L, column := C, function := Fn,
           operation := Op, position := Pos, shape := Shape, sought := Sought,

@@ -1740,6 +1740,13 @@ declared_rows() ->
      {{'Map', 'FromList', 1},   {maps, from_list},  [1],    "map<K, V> FromList<K, V>(list<(K, V)> pairs)"},
      {{'Map', 'ToList', 1},     {maps, to_list},    [1],    "list<(K, V)> ToList<K, V>(map<K, V> m)"},
      {{'Map', 'Put', 3},        {maps, put},        [2, 3, 1], "map<K, V> Put<K, V>(map<K, V> m, K k, V v)"},
+     %% The pair (48 Q8, 96 Q3): the plain name crashes on a missing key, as
+     %% `maps:get/2` does, and the marked form (ticket 108) is `maps:get/3`
+     %% with `:nothing` as its default. A second form's key carries the marker
+     %% in its name, `bs_lower:marked/1`; its text names the operation plainly.
+     {{'Map', 'Get', 2},        {maps, get},        [2, 1], "V Get<K, V>(map<K, V> m, term k)"},
+     {{'Map', '?Get', 2},       {maps, get},        [2, 1, {atom, nothing}],
+      "option<V> Get<K, V>(map<K, V> m, term k)"},
      {{'Map', 'Remove', 2},     {maps, remove},     [2, 1], "map<K, V> Remove<K, V>(map<K, V> m, term k)"},
      %% Elixir's `update/4`; `update!/3` is one of 96 Q3's pairs (ticket 118 Q4).
      {{'Map', 'Update', 4},     {maps, update_with}, [2, 4, 3, 1],
@@ -1764,6 +1771,10 @@ declared_rows() ->
      %% row is generated around `binary_to_integer/1` to catch its bare `badarg`.
      {{'Int', 'FromString', 1}, generated,          [1],
       "int FromString(string s)"},
+     %% Its second form answers the number, or `(:error, text)` with the text
+     %% it could not read (ticket 97 Q2): a parse's failure has a reason.
+     {{'Int', '?FromString', 1}, generated,         [1],
+      "result<int, string> FromString(string s)"},
      %% Stable (ticket 124): no OTP function sorts by a key, so the row is
      %% generated around `lists:sort/2`. Only a list has a row; `two_kinds/2`
      %% refuses an argument that may also be a map (ticket 96 Q5).
@@ -1788,6 +1799,7 @@ reserved_table() -> [K || {K, _} <- standard_table()].
 %% able to equal something the collection holds.
 sought_row({'List', Op, 2}) when Op =:= 'Contains'; Op =:= 'Delete' -> {1, elem, 2, one};
 sought_row({'Map', Op, 2}) when Op =:= 'Remove'; Op =:= 'Has'       -> {1, key, 2, one};
+sought_row({'Map', Op, 2}) when Op =:= 'Get'; Op =:= '?Get'         -> {1, key, 2, one};
 sought_row({'Map', Op, 2}) when Op =:= 'Take'; Op =:= 'Drop'        -> {1, key, 2, each};
 sought_row(_)                                                       -> none.
 
@@ -3265,10 +3277,18 @@ type_of({e_qcall, L, Mod0, Fun, Args}, S, C) ->
     %% Handle reserved qualifiers before import resolution: they have no
     %% entries in the import tables. A protocol's name qualifies its
     %% operations the same way (F64).
+    %% A `?` after the dot asks for a second form, which only the compiler
+    %% supplies (ticket 108): under any other qualifier it is refused here,
+    %% before the name is looked up as a function nobody could have declared.
     case {maps:is_key(Mod0, protocol_table()),
-          lists:member(Mod0, reserved_qualifiers())} of
-        {true, _} -> protocol_call(L, Mod0, Fun, Args, S, C);
-        {_, true} -> reserved_call(L, Mod0, Fun, Args, S, C);
+          lists:member(Mod0, reserved_qualifiers()),
+          bs_lower:form(Fun)} of
+        {true, _, plain} -> protocol_call(L, Mod0, Fun, Args, S, C);
+        {false, true, _} -> reserved_call(L, Mod0, Fun, Args, S, C);
+        {_, _, {second, Plain}} ->
+            {_ATys, D} = type_of_all(Args, S, C),
+            {reported(),
+             D ++ [{error, L, C#ctx.fname, {second_form_not_standard, Mod0, Plain}}]};
         _ ->
             Mod = qualified_module(Mod0, L, C),
             call(L, {q, Mod, Fun, length(Args)}, qualified_name(Mod, Fun),
@@ -3382,10 +3402,11 @@ sought_diags(L, Q, Fun, ATys, D, C) ->
 holds_variable(_Ty, #ctx{tvars = []}) -> false;
 holds_variable(Ty, #ctx{tvars = Vars}) -> bs_types:names_var(Vars, Ty).
 
-%% A row's text names builtins and its own variables only, so it resolves in
-%% an empty environment, where no author's alias can capture a name it uses.
+%% A row's text names builtins, its own variables and the prelude's lowercase
+%% aliases (`option<V>`), so it resolves in that environment alone, where no
+%% author's alias can capture a name it uses: an author's are PascalCase.
 declared_op(L, Shown, {signature, _, _, R, Ps, _, TV}, Args, S, C) ->
-    Env = #{},
+    Env = stratum_one(),
     Template = case TV of
                    [] -> undefined;
                    _  -> template(TV, Ps, R, Env)
@@ -3397,12 +3418,30 @@ written_op(L, Q, Fun, Args, S, C) ->
     case reserved_sig(Q, Fun, length(Args), ATys) of
         error ->
             {reported(),
-             D ++ [{error, L, C#ctx.fname,
-                    {unknown_reserved_operation, Q, Fun, length(Args),
-                     reserved_arities(Q, Fun)}}]};
+             D ++ [{error, L, C#ctx.fname, unanswered(Q, Fun, length(Args))}]};
         {ok, {Ps, Ret}} ->
             {Ret, arg_diags(L, qualified_name(Q, Fun), Args, ATys, Ps, 1, C) ++ D}
     end.
+
+%% What the table does not answer. A marked call is told apart three ways: its
+%% second form exists at another arity; the operation has one form only, which
+%% is named plainly, since there is no `?Sum` to go and find; or the qualifier
+%% has no such operation under either form, and the marker is beside the point.
+unanswered(Q, Fun, Arity) ->
+    case {bs_lower:form(Fun), reserved_arities(Q, Fun)} of
+        {{second, Plain}, []} ->
+            case reserved_arities(Q, Plain) of
+                [] -> {unknown_reserved_operation, Q, Plain, Arity, []};
+                _  -> {no_second_form, Q, Plain, second_forms(Q)}
+            end;
+        {_, Have} ->
+            {unknown_reserved_operation, Q, Fun, Arity, Have}
+    end.
+
+%% The operations under a qualifier that come as a pair, by their plain names.
+second_forms(Q) ->
+    lists:usort([Plain || {Q1, F, _} <- reserved_table(), Q1 =:= Q,
+                          {second, Plain} <- [bs_lower:form(F)]]).
 
 %% Type the list before the callback to supply its element-type expectation.
 %% Fold also needs an accumulator expectation computed by iteration.

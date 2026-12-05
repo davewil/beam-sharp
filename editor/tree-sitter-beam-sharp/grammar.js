@@ -596,9 +596,17 @@ module.exports = grammar({
     // `List.Map(xs)` — a uident path on the left, which is the third and last of
     // the dot-forms. `lident` projects a field, `atom` calls Erlang, `uident`
     // calls a B# module.
+    //
+    // `Map.?Get(m, k)` — a `?` after the dot calls a standard operation's second
+    // form, the one that answers where the plain call would crash (ticket 108).
+    // It is the call's own token and not part of the name, so the function is
+    // still the `uident` after it. Only the compiler's qualifiers carry a second
+    // form; this grammar parses the marker under any path, and `bsc` refuses it
+    // on a user's module by name.
     qualified_call: $ => prec(1, seq(
       field('module', $.module_path),
       '.',
+      optional(field('second_form', '?')),
       field('function', $.uident),
       '(', optional(commaSep1($._expression)), ')',
     )),

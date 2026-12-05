@@ -2174,6 +2174,15 @@ reserved_form(Key = {'Int', 'FromString', 1}) ->
            "    catch error:badarg -> erlang:error({badarg, S})\n"
            "    end.\n",
     erl_text_form(Key, Text);
+%% The second form answers where the plain one raises: the number, or
+%% `(:error, text)` with the text it could not read (ticket 97 Q2). A
+%% `result<int, string>` is `int | (:error, string)`, so success is bare.
+reserved_form(Key = {'Int', '?FromString', 1}) ->
+    Text = "from_string(S) ->\n"
+           "    try erlang:binary_to_integer(S)\n"
+           "    catch error:badarg -> {error, S}\n"
+           "    end.\n",
+    erl_text_form(Key, Text);
 %% `lists:enumerate/2` pairs the place with the item, in that order; ticket
 %% 126 decided the item first.
 reserved_form(Key = {'Enum', 'WithIndex', 1}) ->

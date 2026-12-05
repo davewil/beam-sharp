@@ -41,6 +41,21 @@
 # capitalised module. P2 alone cannot see a `Map` row that generated a local
 # walker: the probe there calls only `List`.
 #
+# P9 TO P12 ARE THE PAIR (ticket 108, F81). An operation that can find nothing
+# comes twice: `Map.Get` crashes on a missing key and `Map.?Get`, marked with a
+# `?` after the qualifier's dot, answers `:nothing`. The four probes fail in
+# four directions, and two of them are the wrong design returning a value:
+#
+#   P9  the marked form answers        · a marker that parsed and lowered to the
+#       `(7, :nothing)`                   plain form crashes instead
+#   P10 the plain form crashes on a    · a plain form that answers `:nothing` is
+#       missing key                       the non-preferred half shipped alone,
+#                                         the silent-absent read 48 Q8 refused
+#   P11 `Ints.?Sum(…)` on a user's     · P6 is its control: the same call with
+#       module is refused                 no marker must still give 6
+#   P12 `List.?Sum(…)` is refused      · and not as "no operation `?Sum`", a
+#       naming `List.Sum`                 name nobody can go and find
+#
 # A QUALIFIER ADDED AFTER `List` AND `Map` IS JUDGED BY ONE FUNCTION, `judge_qualifier`.
 # Ticket 96 Q6 gave every qualifier the standard environment adds its name on the
 # terms `List` took it, so the opinions are the same five for each and only the
@@ -75,11 +90,13 @@ BSC="$HERE/_build/default/bin/bsc"
 # drives THIS code path against fixtures rather than a second copy of it.
 # ---------------------------------------------------------------------------
 judge() {
-  local dir="$1" p1 p2 p3 p4 p5 p6 p7 p8
+  local dir="$1" p1 p2 p3 p4 p5 p6 p7 p8 p9 p10 p11 p12
   p1="$(cat "$dir/P1.out")"; p2="$(cat "$dir/P2.out")"
   p3="$(cat "$dir/P3.out")"; p4="$(cat "$dir/P4.out")"
   p5="$(cat "$dir/P5.out")"; p6="$(cat "$dir/P6.out")"
   p7="$(cat "$dir/P7.out")"; p8="$(cat "$dir/P8.out")"
+  p9="$(cat "$dir/P9.out")"; p10="$(cat "$dir/P10.out")"
+  p11="$(cat "$dir/P11.out")"; p12="$(cat "$dir/P12.out")"
 
   [ "$p1" = "6" ] || \
     echo "P1: List.Sum([2,2,2]) gave '$p1', wanted 6 — the reserved qualifier does not resolve"
@@ -148,6 +165,34 @@ judge() {
   case "$p7" in
     *"never imported"*|*"using List"*)
       echo "P7: the unknown operation fell through to the import advice — 'using List' can never work" ;;
+    *) ;;
+  esac
+
+  ## THE PAIR. One program reads the marked form at a key the map holds and at
+  ## one it does not, so a form that is right at one and wrong at the other
+  ## cannot pass.
+  [ "$p9" = "(7, :nothing)" ] || \
+    echo "P9: Map.?Get at a present and a missing key gave '$p9', wanted (7, :nothing) — the marked form does not answer"
+  ## The assertive half. `:nothing` here is a program that runs, which is why
+  ## it needs a probe: the value is plausible and the design is the one 48 Q8
+  ## declined.
+  case "$p10" in
+    *badkey*) ;;
+    *) echo "P10: Map.Get at a missing key did not crash naming the key (got '$p10') — the plain form is the assertive one" ;;
+  esac
+  ## `?` is syntax for a form the compiler supplies, so a user's module has
+  ## none. P6 is the control: the unmarked call on the same module.
+  case "$p11" in
+    *"second form"*) ;;
+    *) echo "P11: a marked call on a user's module was not refused as having no second form (got '$p11')" ;;
+  esac
+  case "$p12" in
+    *"\`List.Sum\` has no second form"*) ;;
+    *) echo "P12: a marker on a one-form operation was not refused by the operation's own name (got '$p12')" ;;
+  esac
+  case "$p12" in
+    *"no operation"*|*"never imported"*)
+      echo "P12: the marker fell through to an unknown-operation or import message — there is no '?Sum' to look for" ;;
     *) ;;
   esac
 }
@@ -267,6 +312,15 @@ Go(n) -> Int.FromString(n)
   ## The same program over text that is no integer: what it raises is ticket
   ## 123's answer, and none of the five outputs above can see it.
   "$BSC" --src-root "$1/Int/src" "$1/Int/src/U" Go '"1x"' > "$1/Int/crash.out" 2>&1 || true
+  ## The second form over the same text: a conversion's is a `result` whose
+  ## failure carries the text (ticket 97 Q2), not `:nothing` and not a crash.
+  mkdir -p "$1/Int/src/V"
+  printf '%s' 'module V
+
+public result<int, string> Go(string s)
+Go(s) -> Int.?FromString(s)
+' > "$1/Int/src/V/V.bs"
+  "$BSC" --src-root "$1/Int/src" "$1/Int/src/V" Go '"1x"' > "$1/Int/second.out" 2>&1 || true
 
   ## Three even and three odd numbers, so the keys tie: a sort that is not
   ## stable shows in the value.
@@ -343,11 +397,14 @@ judge_string() {
 ## `Int.FromString` of text that is no integer raises the tagged pair
 ## `(:badarg, text)` (ticket 123), which `bsc` prints as its tag and detail.
 judge_int() {
-  local crash
+  local crash second
   judge_qualifier "$1" Int 42 7 erlang:binary_to_integer/1
   crash="$(cat "$1/Int/crash.out")"
   [ "$crash" = 'crashed: badarg "1x"' ] || \
     echo "Int crash: Int.FromString of \"1x\" gave '$crash', wanted 'crashed: badarg \"1x\"' — ticket 123 raises the tagged pair naming the text"
+  second="$(cat "$1/Int/second.out")"
+  [ "$second" = '(:error, "1x")' ] || \
+    echo "Int second: Int.?FromString of \"1x\" gave '$second', wanted '(:error, \"1x\")' — ticket 97 Q2 answers the text it could not read"
 }
 
 ## `Enum.SortBy` is `lists:sort/2` over a comparison of the keys with `=<`,
@@ -441,6 +498,24 @@ probe() {
   if ! called_modules "$dir/mout/M.beam" > "$dir/P8.out" 2>&1; then
     printf 'BEAM-UNREADABLE\n' > "$dir/P8.out"
   fi
+
+  ## P9 to P12: the pair. Each program is a module of its own, per F15.
+  mkdir -p "$dir/src/G" "$dir/src/H" "$dir/src/U" "$dir/src/O"
+  ## The missing key arrives as an argument. Written as a literal it is a key
+  ## the map's type cannot hold, and the call is refused before it runs
+  ## (ticket 118 Q5), which is a different rule from the one probed here.
+  printf 'module G\n\npublic (option<int>, option<int>) Go(int n, int k)\nGo(n, k) -> (Map.?Get(Map.FromList([(1, n)]), 1), Map.?Get(Map.FromList([(1, n)]), k))\n' \
+    > "$dir/src/G/G.bs"
+  printf 'module H\n\npublic int Go(int n, int k)\nGo(n, k) -> Map.Get(Map.FromList([(1, n)]), k)\n' \
+    > "$dir/src/H/H.bs"
+  printf 'module U\n\nusing Shop\n\npublic int Go(int n)\nGo(n) -> Ints.?Sum([n, n, n], 0)\n' \
+    > "$dir/src/U/U.bs"
+  printf 'module O\n\npublic int Go(int n)\nGo(n) -> List.?Sum([n, n, n])\n' \
+    > "$dir/src/O/O.bs"
+  "$BSC" --src-root "$dir/src" "$dir/src/G" Go 7 2 > "$dir/P9.out" 2>&1 || true
+  "$BSC" --src-root "$dir/src" "$dir/src/H" Go 7 2 > "$dir/P10.out" 2>&1 || true
+  "$BSC" --src-root "$dir/src" "$dir/src/U" Go 2 > "$dir/P11.out" 2>&1 || true
+  "$BSC" --src-root "$dir/src" "$dir/src/O" Go 2 > "$dir/P12.out" 2>&1 || true
 }
 
 # Every module the beam calls remotely, from its own import chunk.
@@ -477,10 +552,10 @@ called_functions() {
 }
 
 # ---------------------------------------------------------------------------
-# --self-test — forty-one defects and five correct forms.
+# --self-test — fifty-two defects and five correct forms.
 #
 # A check that fires on everything passes the red half and is worthless, so the
-# green half is not optional. Three of the forty-one are CRY-WOLF stubs: they
+# green half is not optional. Three of the fifty-two are CRY-WOLF stubs: they
 # satisfy a red probe by being too aggressive, which is the failure mode a gate
 # written only from the refusals cannot see.
 # ---------------------------------------------------------------------------
@@ -490,12 +565,25 @@ if [ "${1:-}" = "--self-test" ]; then
   RESERVED="error: \`List\` is a reserved qualifier"
   COLLIDE="error: \`List\` is a reserved qualifier and \`using Shop\` also short-qualifies \`Shop.List\` to it; write \`Shop.List.Sum\` in full"
   NOOP="error: \`List\` has no operation \`Frobnicate/1\`"
+  NOPAIR="error: Go calls Ints.?Sum, and \`?\` marks a standard operation's second form"
+  ONEFORM="error: Go calls List.?Sum, and \`List.Sum\` has no second form"
   stub() {
     mkdir -p "$W/$1"
     printf '%s' "$2" > "$W/$1/P1.out"; printf '%s' "$3" > "$W/$1/P2.out"
     printf '%s' "$4" > "$W/$1/P3.out"; printf '%s' "$5" > "$W/$1/P4.out"
     printf '%s' "$6" > "$W/$1/P5.out"; printf '%s' "$7" > "$W/$1/P6.out"
     printf '%s' "$8" > "$W/$1/P7.out"; printf '%s' "${9:-erlang maps}" > "$W/$1/P8.out"
+    ## The pair's probes default to the correct form, so each stub above P9
+    ## stays red on its own defect alone; `pair` overrides one of them.
+    printf '%s' "(7, :nothing)" > "$W/$1/P9.out"
+    printf '%s' "crashed: badkey 2" > "$W/$1/P10.out"
+    printf '%s' "$NOPAIR" > "$W/$1/P11.out"
+    printf '%s' "$ONEFORM" > "$W/$1/P12.out"
+  }
+  ## pair NAME PROBE OUTPUT — the correct form with one of P9 to P12 replaced.
+  pair() {
+    stub "$1" "6" "erlang lists" "$RESERVED" "1" "$COLLIDE" "6" "$NOOP"
+    printf '%s' "$3" > "$W/$1/$2.out"
   }
   #                 P1    P2                 P3          P4  P5         P6   P7      P8 (default "erlang maps")
   stub good         "6"   "erlang lists"     "$RESERVED" "1" "$COLLIDE" "6"  "$NOOP"
@@ -534,8 +622,31 @@ if [ "${1:-}" = "--self-test" ]; then
   ## Master before F75: `Map` had no operation, so the probe never compiled.
   stub no_map_rows     "6" "erlang lists"    "$RESERVED" "1" "$COLLIDE" "6" "$NOOP" "BEAM-UNREADABLE"
 
+  ## The pair. Trunk before F81: the `?` did not parse after a dot.
+  pair no_marker           P9  "error: syntax error before: '?'"
+  ## The marker parsed and lowered to the plain form: a crash where the
+  ## author asked for an answer.
+  pair marker_crashes      P9  "crashed: badkey 2"
+  ## The non-preferred half shipped alone: a missing key reads as absent,
+  ## silently, which is the workaround's defect (48l) under a decided name.
+  pair plain_answers       P10 ":nothing"
+  ## The marker dropped on a user's module, so `Ints.?Sum` ran `Ints.Sum`.
+  pair user_marker_ignored P11 "6"
+  ## Refused, but as a function the module lacks: it sends the author to
+  ## declare one, and no declaration can be marked.
+  pair user_marker_as_name P11 "error: Go calls Ints.?Sum/2, and Shop.Ints declares no function of that name"
+  ## The marker dropped on a one-form operation, so `List.?Sum` ran `List.Sum`.
+  pair one_form_ignored    P12 "6"
+  ## Refused through the unknown-operation path, naming `?Sum`.
+  pair one_form_as_unknown P12 "error: Go calls List.?Sum/1, and \`List\` has no operation of that name"
+  ## CRY-WOLF: the refusal fires on every call to a user's module, marked or
+  ## not, satisfying P11 while taking the namespace tier's calls away.
+  pair marker_refuses_wide P6  "$NOPAIR"
+
   for bad in shipped_module shipped_map shipped_enum generated_local no_reservation over_reserved \
-             no_collision collides_wide stale_advice shipped_map_row generated_map no_map_rows; do
+             no_collision collides_wide stale_advice shipped_map_row generated_map no_map_rows \
+             no_marker marker_crashes plain_answers user_marker_ignored user_marker_as_name \
+             one_form_ignored one_form_as_unknown marker_refuses_wide; do
     if [ -z "$(judge "$W/$bad")" ]; then
       echo "  x SELF-TEST: '$bad' produced no complaint - the gate cannot see it"; fail=1
     else
@@ -623,11 +734,13 @@ if [ "${1:-}" = "--self-test" ]; then
   and a \`using\` line also short-qualifies these to it:
     Shop.Text.Int.FromString(...)"
   I_CRASH='crashed: badarg "1x"'
+  I_SECOND='(:error, "1x")'
   istub() {
     mkdir -p "$W/$1/Int"
     printf '%s' "$2" > "$W/$1/Int/value.out"; printf '%s' "$3" > "$W/$1/Int/calls.out"
     printf '%s' "$4" > "$W/$1/Int/bare.out";  printf '%s' "$5" > "$W/$1/Int/dotted.out"
     printf '%s' "$6" > "$W/$1/Int/shadow.out"; printf '%s' "$7" > "$W/$1/Int/crash.out"
+    printf '%s' "${8-$I_SECOND}" > "$W/$1/Int/second.out"
   }
   #                     value  calls       bare       dotted  shadow       crash
   istub i_good          "42"   "$I_CALLS"  "$I_BARE"  "7"     "$I_SHADOW"  "$I_CRASH"
@@ -643,7 +756,15 @@ if [ "${1:-}" = "--self-test" ]; then
   istub i_bare_badarg   "42"   "$I_CALLS"  "$I_BARE"  "7"     "$I_SHADOW"  "crashed: error:badarg"
   ## The text raised alone, the answer ticket 123 did not take.
   istub i_text_alone    "42"   "$I_CALLS"  "$I_BARE"  "7"     "$I_SHADOW"  'crashed: error:<<"1x">>'
-  for bad in i_no_rows i_other_bif i_bare_badarg i_text_alone; do
+  ## Trunk before F81: the `?` did not parse after a dot.
+  istub i_no_marker     "42"   "$I_CALLS"  "$I_BARE"  "7"     "$I_SHADOW"  "$I_CRASH" \
+                        "error: syntax error before: '?'"
+  ## The marker parsed and reached the plain form: a crash where the author
+  ## asked for an answer.
+  istub i_second_crashes "42"  "$I_CALLS"  "$I_BARE"  "7"     "$I_SHADOW"  "$I_CRASH" "$I_CRASH"
+  ## The answer ticket 97 Q2 did not take: `option<int>`, the text thrown away.
+  istub i_second_option "42"   "$I_CALLS"  "$I_BARE"  "7"     "$I_SHADOW"  "$I_CRASH" ":nothing"
+  for bad in i_no_rows i_other_bif i_bare_badarg i_text_alone i_no_marker i_second_crashes i_second_option; do
     if [ -z "$(judge_int "$W/$bad")" ]; then
       echo "  x SELF-TEST: '$bad' produced no complaint - the gate cannot see it"; fail=1
     else
@@ -675,7 +796,7 @@ if [ "${1:-}" = "--self-test" ]; then
     printf '%s' "$6" > "$W/$1/Enum/shadow.out"; printf '%s' "$7" > "$W/$1/Enum/kinds.out"
     printf '%s' "${8-$E_INDEX}" > "$W/$1/Enum/index.out"
   }
-  #                     value       calls       bare       dotted  shadow       kinds
+  #                     value       calls       bare       dotted  shadow       kinds        [index]
   estub e_good          "$E_VALUE"  "$E_CALLS"  "$E_BARE"  "7"     "$E_SHADOW"  "$E_KINDS"
   ## Master before F80: `Enum` had no operation of the name.
   estub e_no_index      "$E_VALUE"  "$E_CALLS"  "$E_BARE"  "7"     "$E_SHADOW"  "$E_KINDS" \
@@ -766,7 +887,7 @@ if [ "${1:-}" = "--self-test" ]; then
   fi
 
   [ "$fail" -eq 0 ] || { echo "self-test FAILED"; exit 1; }
-  echo "self-test passed: forty-one defects seen, all five correct forms accepted"
+  echo "self-test passed: fifty-two defects seen, all five correct forms accepted"
   exit 0
 fi
 
@@ -776,4 +897,4 @@ probe "$W"
 probe_added "$W"
 out="$(judge "$W"; judge_added "$W")"
 if [ -n "$out" ]; then echo "$out"; exit 1; fi
-echo "  ok         List/Term/Map/Float/String/Int/Enum/File are reserved qualifiers, lowered to OTP at the site or through a function written into the module, and refused when shadowed; Map's rows lower to maps, String's to string, Int.FromString raises (:badarg, text), Enum.SortBy is stable and refuses a list-or-map argument, Enum.WithIndex gives the item then its place from 0, and File.Read raises (reason, path)"
+echo "  ok         List/Term/Map/Float/String/Int/Enum/File are reserved qualifiers, lowered to OTP at the site or through a function written into the module, and refused when shadowed; Map's rows lower to maps, String's to string, Map.Get crashes on a missing key and Map.?Get answers, Int.FromString raises (:badarg, text) and Int.?FromString answers (:error, text), Enum.SortBy is stable and refuses a list-or-map argument, Enum.WithIndex gives the item then its place from 0, and File.Read raises (reason, path)"

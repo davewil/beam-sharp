@@ -648,6 +648,17 @@ call -> modpath '.' uident '(' expr_list ')' :
 call -> modpath '.' uident '(' ')' :
     {e_qcall, line('$2'), modatom('$1'), value('$3'), []}.
 
+%% `Map.?Get(m, k)` — a `?` after the qualifier's dot calls the operation's
+%% second form (ticket 108). The lexer already emits `?` alone, for the
+%% optional-field refusal, and here it follows a dot, where no other
+%% production takes one. The marker is kept in the node's name by
+%% `bs_lower:marked/1`; whether the qualifier has such a form is the checker's
+%% to say, so `Orders.?All()` parses and is refused there.
+call -> modpath '.' '?' uident '(' expr_list ')' :
+    {e_qcall, line('$2'), modatom('$1'), bs_lower:marked(value('$4')), '$6'}.
+call -> modpath '.' '?' uident '(' ')' :
+    {e_qcall, line('$2'), modatom('$1'), bs_lower:marked(value('$4')), []}.
+
 %% `rule(cents)` calls through a BOUND NAME: a lowercase name followed by `(`
 %% is the fourth call form (ticket 75, F46). It is a `call` so the pipe
 %% reaches it, `n |> rule()`. One shift/reduce conflict — `rule(` shifts into

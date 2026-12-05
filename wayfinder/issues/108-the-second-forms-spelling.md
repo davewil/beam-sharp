@@ -176,5 +176,6 @@ decided: `option<T>` for a lookup, `result<T, string>` carrying the input for a 
   standard environment's reserved qualifiers; it echoes the valve `|?>`
   ([31](issues/31-composable-middleware.md)). Return types unchanged: `option<T>` for a lookup,
   97's `result<T, string>` for a conversion, 98's pair for `Await`. The resemblance to C#'s `?.`
-  is stated in the spec. Unbuilt — ENG-324 first, then the row tickets' pair rows.
+  is stated in the spec. The marker is built — F81, 2026-12-05, with `Map.?Get` and
+  `Int.?FromString`; the other pairs are not.
 ```

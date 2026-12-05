@@ -22,7 +22,29 @@
 %%% Rationale: compiler/features/F14-pipe-and-valve.md.
 %%% ---------------------------------------------------------------------------
 
--export([pipe_into/3, valves/1]).
+-export([pipe_into/3, valves/1, marked/1, form/1]).
+
+%%% ---------------------------------------------------------------------------
+%%% The second form's marker
+%%% ---------------------------------------------------------------------------
+
+%% `Map.?Get(m, k)` calls the form of `Map.Get` that answers where the plain
+%% call would crash. The `?` is syntax, not part of the name (ticket 108), but
+%% the node stays an `e_qcall` and the marker rides in its name as `'?Get'`.
+%% A new node kind would fall through the catch-all of every walker that
+%% enumerates expressions. No identifier can spell a `?` (ticket 50), so the
+%% marked atom collides with nothing an author writes, and
+%% `{Qualifier, '?Get', Arity}` is the second form's own key on the standard
+%% table.
+%% Rationale: compiler/features/F76-the-second-form.md.
+marked(Name) -> list_to_atom([$? | atom_to_list(Name)]).
+
+%% `{second, Plain}` for a marked name, `plain` for any other.
+form(Fun) ->
+    case atom_to_list(Fun) of
+        [$? | Plain] -> {second, list_to_atom(Plain)};
+        _            -> plain
+    end.
 
 %%% ---------------------------------------------------------------------------
 %%% The pipe

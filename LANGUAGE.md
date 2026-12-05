@@ -2138,7 +2138,7 @@ that uses it, as `List.Insert` and `String.Replace` are. `List.Map`, `List.Filte
 calls its fun the other way round. Standard-library breadth is in scope, one row per
 operation; the rows built today are `Sum`, `Length`, `Reverse`, `Sort`, `Map`, `Filter`, `Fold`,
 `FoldRight`, `Seq`, `Concat`, `Zip`, `Flatten`, `Insert`, `Contains`, `Delete` and `Duplicate` under
-`List`; `FromList`, `ToList`, `Put`, `Remove`, `Update`, `Has`, `Keys`, `Values`, `Size`, `Merge`,
+`List`; `FromList`, `ToList`, `Put`, `Get`, `Remove`, `Update`, `Has`, `Keys`, `Values`, `Size`, `Merge`,
 `Take` and `Drop` under `Map`; `Split` and `Replace` under `String`; `Term.Compare`,
 `Float.FromInt`, `Int.FromString`, `Enum.SortBy`, `Enum.WithIndex` and `File.Read`. For `List` and `Map` the names, argument order and
 behaviour are Elixir's, the collection first so a pipe feeds it: `List.Zip` stops at the shorter
@@ -2274,6 +2274,74 @@ public bool Tagged(list<atom> tags)
 Tagged(tags) -> List.Contains(tags, "urgent")
 ```
 
+**An operation that can find nothing comes as a pair.** The plain name is the assertive form: it
+returns the value, and it crashes where there is none. The same call with a `?` after the
+qualifier's dot is the second form, which returns the value or `:nothing`:
+
+```csharp
+module Stock
+
+public int Held(map<string, int> counts, string sku)
+Held(counts, sku) -> Map.Get(counts, sku)
+
+public int HeldOrZero(map<string, int> counts, string sku)
+HeldOrZero(counts, sku) -> Map.?Get(counts, sku) switch {
+    :nothing => 0,
+    n        => n
+}
+```
+
+`Map.Get` is for a key the program knows is there. Its type is the map's value type, an `int`
+here, and a key the map does not hold is a bug: the call crashes naming the key, `badkey "sku-9"`.
+`Map.?Get` is for a key that may be missing. Its type is `option<int>`, so the two arms above
+close the `switch` with no catch-all. Both are OTP's `maps:get`, and the key is a sought value
+like `List.Contains`'s: one the map's key type could never hold is refused.
+
+The `?` is the call's own token and not part of the operation's name. It is not C#'s `?.` either:
+nothing here is null, and the marker tests nothing about the value on its left. It selects one of
+two forms the compiler supplies, so it exists only under a reserved qualifier. A function of your
+own has the one form its signature declares:
+
+<!-- diagnoses: second_form_not_standard -->
+```csharp
+module Report
+
+public list<int> Open(int n)
+Open(n) -> Orders.?All(n)
+```
+
+And an operation that always has an answer has no second form to call:
+
+<!-- diagnoses: no_second_form -->
+```csharp
+module Sums
+
+public int Total(list<int> xs)
+Total(xs) -> List.?Sum(xs)
+```
+
+A conversion that can fail is a pair too, and its second form carries the reason: the text it
+could not read.
+
+```csharp
+module Till
+
+public int Quantity(string field)
+Quantity(field) -> Int.?FromString(field) switch {
+    (:error, text) => 0,
+    n              => n
+}
+```
+
+`Int.?FromString` is a `result<int, string>`, which is the number or `(:error, text)`, so
+`Quantity` of `"42"` is `42` and of `"1x"` is `0`. A lookup that finds nothing has no reason to
+give, so `Map.?Get` answers `:nothing`; a parse has one, so `Int.?FromString` answers the text.
+
+`Map.Get` and `Int.FromString` are the two pairs built today. `List.First`, `Last` and `At` are
+decided as pairs and not built.
+<!-- pairs: tickets 48 Q8 and 96 Q3; a conversion's: ticket 97 Q2; the marker: ticket 108;
+     built by F81 -->
+
 **Eight names are reserved: `List`, `Map`, `Term`, `Float`, `String`, `Int`, `Enum` and `File`.** Every qualifier the
 standard environment adds is reserved on the same terms. `Map` was reserved before it had an
 operation — reserving it later would have meant taking it away from a program that had already
@@ -2391,9 +2459,10 @@ public term Read(map<atom, term> a)
 Read({ Status: s }) -> s
 ```
 
-Reading one value out by its key needs `Map.Get`, which is not built either. Walking all of them
-is built: `Map.ToList`, `Map.Keys` and `Map.Values` keep the map's key and value types, and
-`Map.Put`, `Map.Remove` and `Map.FromList` build one (§8's reserved qualifiers, F75). Coming
+Reading one value out by its key is `Map.Get`, which crashes on a key the map does not hold, or
+`Map.?Get`, which returns `:nothing` for one (§8's reserved qualifiers, F76). Walking all of them
+is built too: `Map.ToList`, `Map.Keys` and `Map.Values` keep the map's key and value types, and
+`Map.Put`, `Map.Remove` and `Map.FromList` build one (F75). Coming
 **in**, it is checked: a map from outside crosses as `map<term, term>` and `ValidateAs<map<K, V>>`
 walks its entries (§4, §10) — **shipped**, F43.
 
@@ -3921,11 +3990,12 @@ the parser accepts back exactly what the printer emits. **shipped**
 | reserved qualifiers — `List.Sum` / `Length` / `Reverse` / `Sort` / `Map` / `Filter` / `Fold` / `FoldRight` lowered to OTP's own function, and `Term.Compare` | **shipped** — F32, F62 |
 | `List.Seq` / `Concat` / `Zip` / `Flatten` / `Insert` / `Contains` / `Delete` / `Duplicate`; `Map.FromList` / `ToList` / `Put` / `Remove` / `Update` / `Has` / `Keys` / `Values` / `Size` / `Merge` / `Take` / `Drop` | **built** — F75, not closed |
 | `String.Split` and `String.Replace`, over OTP's `string` | **built** — F76, not closed. The rest of `String` (`Length`, `Trim`, `Join` and the others) is not started |
-| `Int.FromString`, the form that crashes naming the text, over OTP's `binary_to_integer/1` | **built** — F77, not closed. `Int.?FromString`, which answers a `result`, waits on the `?`. The other conversions (`String.FromInt`, `Float.FromString`, `Int.Round` and the rest) are not started |
+| `Int.FromString`, the form that crashes naming the text, over OTP's `binary_to_integer/1` | **built** — F77, not closed. `Int.?FromString`, which answers the number or `(:error, text)`, is **built** — F81. The other conversions (`String.FromInt`, `Float.FromString`, `Int.Round` and the rest) are not started |
 | `Enum.SortBy` over a list, stable, over OTP's `lists:sort/2`; an argument that may be a list or a map is refused | **built** — F78, not closed. No operation over a `map` is built, and what `Enum.SortBy` over one would mean is not decided. The rest of `Enum`'s roster (`Map`, `Filter`, `Sum`, `Count` and the others) is not started |
 | `Enum.WithIndex` over a list: each item and then its place, counting from 0, over OTP's `lists:enumerate/2` | **built** — F80, not closed. What it does over a `map`, and a second argument saying where the count starts, have not been asked |
 | `File.Read`, a file's bytes, over OTP's `file:read_file/1`; a file that cannot be read crashes naming OTP's reason and the path | **built** — F79, not closed. `File.?Read`, which would answer without crashing, and `File.Write` have not been asked |
-| `Map.Get` and the other operations that can find nothing (`Map.Find`, `List.First` / `Last` / `At`) | not started — the crash-free half is spelled with a `?` after the qualifier's dot, `Map.?Get`, and the `?` is not built. The `map<K, V>` type itself is **shipped** — F33 — and `ValidateAs` walks one — F43 |
+| `Map.Get` and `Map.?Get` — the second form of a pair, called with a `?` after the qualifier's dot | **built** — F81, not closed. The `map<K, V>` type itself is **shipped** — F33 — and `ValidateAs` walks one — F43 |
+| the other operations that can find nothing (`Map.Find`, `List.First` / `Last` / `At`) | not started — each is a pair as `Map.Get` is, and the `?` that marks its second form is built |
 | `behaviour GenServer` — the attribute, callback names, and mandatory-callback presence | **shipped** — F10 |
 | behaviour contract checked as a **type** | not started — Dialyzer does it at the boundary today |
 

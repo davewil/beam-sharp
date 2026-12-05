@@ -19,8 +19,8 @@
                 one row, and the reservation of `Int`
 **Depends on**  F75 (a row's signature as B# source, a `generated` row written from Erlang
                 text), F62 (the row table), F32 (the reservation and its three refusals)
-**Leaves**      `Int.?FromString`, the form that returns a `result<int, string>`: it waits on
-                the `?` marker ([ENG-324](https://linear.app/davewil/issue/ENG-324)). The other
+**Leaves**      `Int.?FromString`, the form that returns a `result<int, string>`: **built by
+                F81, 2026-12-05**. The other
                 rows ENG-462 names: `String.FromInt`, `String.FromFloat`, `String.FromAtom`,
                 `String.FromBinary`, `Float.FromString`, and `Int.Truncate`, `Round`, `Floor`
                 and `Ceiling`. Each is refused today as an operation its qualifier does not
@@ -138,7 +138,7 @@ built as a mutant and printed exactly its stub's line, and each turned the same 
 
 ## Left
 
-- **`Int.?FromString`**, with the marker.
+- **`Int.?FromString`**, with the marker. Built by F81, 2026-12-05.
 - **The other conversion rows**, each one line in `declared_rows/0`. `Float.FromString`'s plain
   form needs ticket 123's question asked of it first.
 - **`Foreign`'s `binary_to_integer` declaration** can go once a program there wants the

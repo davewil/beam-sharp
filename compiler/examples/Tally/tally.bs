@@ -1,0 +1,44 @@
+// A dictionary read through the standard environment. `Map.Get` is a pair
+// (tickets 48 and 96): the plain name is the assertive form and crashes on a
+// key the map does not hold, and `Map.?Get`, marked with a `?` after the
+// qualifier's dot (ticket 108), returns the value or `:nothing`. The marker is
+// not C#'s `?.`: it selects one of two forms the compiler supplies, so it
+// exists only under a reserved qualifier.
+module Tally
+
+type Counts = map<int, int>
+
+// Every row keeps the map's own types, so `Counts` stays `map<int, int>` from
+// the empty map to the last `Put`.
+public Counts Tallied(list<int> ids)
+Tallied(ids) -> List.Fold(ids, Map.FromList([]), (counts, id) => Bump(counts, id))
+
+private Counts Bump(Counts counts, int id)
+Bump(counts, id) -> Map.Put(counts, id, SeenIn(counts, id) + 1)
+
+// An id never seen is an ordinary answer here, so the read is the marked
+// form. Its type is `option<int>`, and the two arms close the switch with no
+// catch-all.
+private int SeenIn(Counts counts, int id)
+SeenIn(counts, id) -> Map.?Get(counts, id) switch {
+    :nothing => 0,
+    n        => n
+}
+
+public int Seen(list<int> ids, int id)
+Seen(ids, id) -> SeenIn(Tallied(ids), id)
+
+// A caller that knows the id was tallied writes the plain form and gets an
+// `int` back. An id that was not is a bug, and it crashes naming the key:
+// `Count([4, 7, 4], 5)` is `badkey 5`.
+public int Count(list<int> ids, int id)
+Count(ids, id) -> Map.Get(Tallied(ids), id)
+
+// The product of the three largest counts, or 0 where fewer than three ids
+// were seen.
+public int Top3(list<int> ids)
+Top3(ids) -> ids |> Tallied() |> Map.Values() |> List.Sort() |> List.Reverse() |> Product3()
+
+private int Product3(list<int> counts)
+Product3([a, b, c, .._]) -> a * b * c
+Product3(_)              -> 0
