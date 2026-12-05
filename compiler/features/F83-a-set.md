@@ -1,10 +1,10 @@
 # F83 — `set<T>`, `Set.FromList` and `Set.Has`
 
-**Status**      **built 2026-12-05**, not closed — 15 tests in `set_tests`, 14 red on `e031564`
+**Status**      **built 2026-12-05**, not closed — 17 tests in `set_tests`, 16 red on `e031564`
                 and one control green before and after (a map to something else is still
                 named a map). `check-reserved-qualifiers.sh` judges `Set` as it judges each
                 qualifier, and reads one output more, what a set is called in a diagnostic;
-                five red cases in its self-test
+                six red cases in its self-test
 **Implements**  [ticket 128](../../wayfinder/issues/128-what-a-set-is.md) (`set<T>` is another
                 way to write `map<T, list<none>>`; its operations are `Set.FromList` and
                 `Set.Has`; `Set` is reserved). Decides nothing
@@ -43,12 +43,17 @@ Unblocked(path, trees) -> List.Filter(path, at => Set.Has(trees, at) == false)
 ```
 
 `bsc Grove Clear '[(0,0),(1,2),(2,2)]' '[(1,2),(3,4),(1,2)]'` prints `[(0, 0), (2, 2)]`. `Trees`
-of the second list is the map OTP's `sets:from_list/1` builds, which `bsc` prints as it prints
+of the second list is the map OTP's `sets` builds, which `bsc` prints as it prints
 any `map<K, V>` it returns, `#{{1,2} => [],{3,4} => []}`; `Count` of it is `2`. The program is
 `examples/Grove/`.
 
-`Set.FromList(xs)` compiles to `sets:from_list(Xs)` and `Set.Has(s, x)` to
-`sets:is_element(X, S)`, each at the site.
+`Set.Has(s, x)` compiles to `sets:is_element(X, S)` at the site. `Set.FromList(xs)` calls
+`'bs@Set@FromList@1'`, a function written into the module:
+
+```erlang
+'bs@Set@FromList@1'(Xs) ->
+    sets:from_list(Xs, [{version, 2}]).
+```
 
 ## The rule
 
@@ -56,18 +61,24 @@ any `map<K, V>` it returns, `#{{1,2} => [],{3,4} => []}`; `Count` of it is `2`. 
   beside `option` and `result`. Ticket 128's delta wrote it as a clause of `resolve/3`; the
   alias gives the same type, and with it the refusal of a wrong number of type arguments and a
   `set<T>` over a function's own type variable, with no clause of their own.
-- **Two rows**, declared as B# source: `set<T> FromList<T>(list<T> xs)` over `sets:from_list/1`,
+- **Two rows**, declared as B# source: `set<T> FromList<T>(list<T> xs)`, `generated` over `sets:from_list/2`,
   and `bool Has(set<term> s, term x)` over `sets:is_element/2` with its arguments the other way
   round. `Set.Has` is checked as `Map.Has` is: a value that can never be one of the set's
   elements is refused (ticket 118 Q5).
+- **The set is asked for as a map by name.** Ticket 128 wrote the row as `sets:from_list/1`,
+  which builds the map from OTP 28 and a record before it. `compiler/README.md` says emitted
+  code runs on OTP 24 to 28, so the row passes `[{version, 2}]`, which is that map on every one
+  of them. On OTP 28 the two calls build the same value.
 - **`Set` is a reserved qualifier**, on `List`'s terms (ticket 96 Q6).
 - **A set is a map**, so every `Map` row takes one, a `set<T>` goes where a
-  `map<T, list<none>>` is declared and the other way round, and nothing is converted where one
-  crosses to Erlang or comes back.
+  `map<T, list<none>>` is declared and the other way round. One handed to Erlang is OTP's own
+  set with nothing converted; one coming back from a foreign function is checked as any
+  `map<K, V>` coming back is.
 - **A diagnostic names the type `set<T>`.** `bs_types:to_string/1` prints a map whose every value
   is `[]` as a set, so the signature the compiler offers for a function returning one is a
-  signature that compiles. A map with no keys at all, the type of `Set.FromList([])`, is still
-  printed as a map.
+  signature that compiles. The same holds where a missing clause or arm is proposed. An
+  author who wrote `map<string, list<none>>` is shown `set<string>` too: the two are one
+  type. A map that can hold no value at all, `map<string, none>`, is still printed as a map.
 
 ## What follows that nobody asked
 
@@ -82,8 +93,8 @@ already made.
 `check-reserved-qualifiers.sh` gains `judge_set`: the five outputs every qualifier is judged
 over, with `[Set.Has(Set.FromList(names), n) for n in ["b", "z"]]` of `["a", "b"]` as the value,
 which must print `[:true, :false]`, and a sixth, a set returned where an `int` is declared, which
-must be named `set<string>`. Its self-test holds five red cases: trunk before this feature; a
-`Set` written in B# and shipped; a `Has` that answers `:true` for anything; one that hands OTP
+must be named `set<string>`. Its self-test holds six red cases: trunk before this feature;
+`sets:from_list/1`, OTP's default; a `Set` written in B# and shipped; a `Has` that answers `:true` for anything; one that hands OTP
 the set first; and the type named as the map it is.
 
 ## Scenarios
@@ -95,7 +106,8 @@ the set first; and the type named as the map it is.
 | F83.3 | `Map.Size(Set.FromList(names))` of `["a", "b", "a"]`; `Map.Keys` of the set of `["b", "a", "b"]` | `2`; `["a", "b"]` |
 | F83.4 | a `set<string>` returned as `map<string, list<none>>` and the other way round; a `map<string, int>` returned as `set<string>`; a set built by Erlang handed to `Set.Has`; `bool Seen<T>(set<T> s, T x)` | both compile; refused; `:true`; compiles and answers |
 | F83.5 | a set returned where `int` is declared; a `map<string, list<int>>` returned there | named `set<string>`, never `map<string`, and the offered signature is `public int \| set<string> Go(…)`; named a map |
+| F83.5 | `Set.FromList([])` returned where `int` is declared; a function over `set<string> \| int` with a clause for `0` alone | named `set<none>`; the clause to add is proposed as `m: set<string>` |
 | F83.6 | `Set.FromList(names)` returned as `set<int>`; `Set.Has(s, 1)` over a `set<string>`; a `map<string, int>` handed to `Set.Has`; an `int` handed to `Set.FromList` | refused, naming `set<string>`; refused: *"has Set.Has look for 1 in a collection whose keys are string"*; each refused as an argument the row does not accept |
 | F83.7 | `set<int, int>` | refused: *"set takes 1 type argument, and got 2"* |
 | F83.8 | `module Set`; `Set.Union(s, s)` | refused as a reserved qualifier; *"`Set` has no operation of that name"*, with no import advice |
-| F83.9 | a program calling both rows | its import chunk holds `sets:from_list/1` and `sets:is_element/2` and no capitalised module; no `Set.beam` is written |
+| F83.9 | a program calling both rows | its import chunk holds `sets:from_list/2`, not `/1`, and `sets:is_element/2` and no capitalised module; no `Set.beam` is written |

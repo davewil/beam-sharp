@@ -481,7 +481,7 @@ judge_file() {
 ## functions, and a diagnostic names the type as its author wrote it (ticket 128).
 judge_set() {
   local named
-  judge_qualifier "$1" Set '[:true, :false]' 7 sets:from_list/1 sets:is_element/2
+  judge_qualifier "$1" Set '[:true, :false]' 7 sets:from_list/2 sets:is_element/2
   named="$(cat "$1/Set/named.out")"
   case "$named" in
     *"set<string>"*) ;;
@@ -609,10 +609,10 @@ called_functions() {
 }
 
 # ---------------------------------------------------------------------------
-# --self-test — sixty defects and six correct forms.
+# --self-test — sixty-one defects and six correct forms.
 #
 # A check that fires on everything passes the red half and is worthless, so the
-# green half is not optional. Four of the sixty are CRY-WOLF stubs: they
+# green half is not optional. Four of the sixty-one are CRY-WOLF stubs: they
 # satisfy a red probe by being too aggressive, which is the failure mode a gate
 # written only from the refusals cannot see.
 # ---------------------------------------------------------------------------
@@ -960,7 +960,7 @@ if [ "${1:-}" = "--self-test" ]; then
   ## written in B# and shipped, a `Has` that always answers, one that hands
   ## OTP its arguments in B#'s order, and a set named as the map it is.
   S_VALUE='[:true, :false]'
-  S_CALLS="erlang:get_module_info/1 erlang:get_module_info/2 sets:from_list/1 sets:is_element/2"
+  S_CALLS="erlang:get_module_info/1 erlang:get_module_info/2 sets:from_list/2 sets:is_element/2"
   S_BARE="error: \`Set\` is a reserved qualifier, so no module may be called it"
   S_SHADOW="error: Go calls Set.Has, and \`Set\` means two things here
   \`Set\` is a reserved qualifier — the compiler's own operations —
@@ -981,6 +981,9 @@ if [ "${1:-}" = "--self-test" ]; then
   sstub s_no_rows       "error: Set is called but never imported" "BEAM-UNREADABLE" \
                                                 "1"        "7"     "7" \
                         "error: Set is called but never imported"
+  ## `sets:from_list/1`, which builds a record and no map before OTP 28.
+  sstub s_otp_default   "$S_VALUE"  "erlang:get_module_info/1 erlang:get_module_info/2 sets:from_list/1 sets:is_element/2" \
+                                                "$S_BARE"  "7"     "$S_SHADOW"  "$S_NAMED"
   ## A `Set` written in B# and shipped, which ticket 96 Q6's terms rule out.
   sstub s_shipped       "$S_VALUE"  "Set:FromList/1 Set:Has/2 erlang:get_module_info/1 erlang:get_module_info/2" \
                                                 "$S_BARE"  "7"     "$S_SHADOW"  "$S_NAMED"
@@ -993,7 +996,7 @@ if [ "${1:-}" = "--self-test" ]; then
                         "error: Go returns a value its signature does not declare
   not covered by the declared return type:
     map<string, []>"
-  for bad in s_no_rows s_shipped s_has_always s_unswapped s_named_a_map; do
+  for bad in s_no_rows s_otp_default s_shipped s_has_always s_unswapped s_named_a_map; do
     if [ -z "$(judge_set "$W/$bad")" ]; then
       echo "  x SELF-TEST: '$bad' produced no complaint - the gate cannot see it"; fail=1
     else
@@ -1007,7 +1010,7 @@ if [ "${1:-}" = "--self-test" ]; then
   fi
 
   [ "$fail" -eq 0 ] || { echo "self-test FAILED"; exit 1; }
-  echo "self-test passed: sixty defects seen, all six correct forms accepted"
+  echo "self-test passed: sixty-one defects seen, all six correct forms accepted"
   exit 0
 fi
 

@@ -1434,9 +1434,10 @@ b_str([other | Strs]) -> ["binary \\ string" | b_str(Strs)].
 
 
 %% A map whose every value is `[]` is a set (ticket 128), and is printed as
-%% the author wrote it. A map with no keys at all is not one.
+%% one, whichever of the two spellings its author wrote. A map that can hold
+%% no value at all is not.
 dom_str(K, V) ->
-    case not is_none(K) andalso is_subtype(V, list(none())) andalso not is_none(V) of
+    case is_subtype(V, list(none())) andalso not is_none(V) of
         true  -> "set<" ++ to_string(K) ++ ">";
         false -> "map<" ++ to_string(K) ++ ", " ++ to_string(V) ++ ">"
     end.
@@ -1869,8 +1870,7 @@ ms_hd(Members, Names) -> lists:append([m_hd(M, Names) || M <- Members]).
 %% Prefer an in-scope record name; otherwise use its Kind discriminator. Domain
 %% maps yield annotated binders, which have no legal clause head.
 m_hd({dom, K, V}, _Names) ->
-    [{annotated,
-      binder("m") ++ ": map<" ++ to_string(K) ++ ", " ++ to_string(V) ++ ">"}];
+    [{annotated, binder("m") ++ ": " ++ dom_str(K, V)}];
 m_hd({_Kind, Fields}, Names) ->
     case maps:find('Kind', Fields) of
         {ok, #{atoms := {finite, [Tag]}, ints := [], floats := {finite, []},

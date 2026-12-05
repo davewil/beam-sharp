@@ -2219,6 +2219,12 @@ reserved_form(Key = {'Enum', 'SortBy', 2, list}) ->
     Text = "sort_by(Xs, Key) ->\n"
            "    lists:sort(fun(A, B) -> Key(A) =< Key(B) end, Xs).\n",
     erl_text_form(Key, Text);
+%% `{version, 2}` is the map from each element to `[]` on every OTP that has
+%% the option (24 and later); it became `sets`' default only in 28.
+reserved_form(Key = {'Set', 'FromList', 1}) ->
+    Text = "from_list(Xs) ->\n"
+           "    sets:from_list(Xs, [{version, 2}]).\n",
+    erl_text_form(Key, Text);
 %% Ticket 127 Q2: a file that cannot be read raises the pair of OTP's reason
 %% and the path, which `bsc` prints as `crashed: enoent "/no/such.txt"`.
 reserved_form(Key = {'File', 'Read', 1}) ->

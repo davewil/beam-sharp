@@ -112,6 +112,23 @@ a_diagnostic_names_a_set_test() ->
     hasnt(Out, "map<string"),
     has(Out, "public int | set<string> Go(list<string> names)").
 
+%% A set of nothing is still named a set.
+an_empty_set_is_named_a_set_test() ->
+    Out = compile("public int Go(int n)\n"
+                  "Go(n) -> Set.FromList([])\n"),
+    bad_rc(Out),
+    has(Out, "set<none>"),
+    hasnt(Out, "map<").
+
+%% The clause the compiler proposes for a set it was not given one for names
+%% the set as its author did.
+a_proposed_clause_names_a_set_test() ->
+    Out = compile("public int Go(set<string> | int v)\n"
+                  "Go(0) -> 0\n"),
+    bad_rc(Out),
+    has(Out, "Go(m: set<string>) -> ..."),
+    hasnt(Out, "map<string").
+
 %% A map to anything else is still a map.
 a_map_is_still_named_a_map_test() ->
     Out = compile("public int Go(map<string, list<int>> m)\n"
@@ -171,13 +188,16 @@ set_is_a_reserved_qualifier_test() ->
 
 %%% What the module calls
 
-%% F83.9 — no `Set.beam`: both rows are OTP's `sets` at the site.
+%% F83.9 — no `Set.beam`: both rows are OTP's `sets`. The set is asked for
+%% as a map by name, through `sets:from_list/2`: `from_list/1` builds one
+%% only from OTP 28.
 the_module_calls_otps_sets_test() ->
     {Root, Out} = compile_("public bool Go(list<int> xs)\n"
                            "Go(xs) -> Set.Has(Set.FromList(xs), 1)\n"),
     ok_rc(Out),
     {ok, {_, [{imports, Is}]}} = beam_lib:chunks(Root ++ "/out/P.beam", [imports]),
-    ?assert(lists:member({sets, from_list, 1}, Is)),
+    ?assert(lists:member({sets, from_list, 2}, Is)),
+    ?assertNot(lists:member({sets, from_list, 1}, Is)),
     ?assert(lists:member({sets, is_element, 2}, Is)),
     ?assertEqual([], [M || {M, _, _} <- Is,
                            hd(atom_to_list(M)) >= $A, hd(atom_to_list(M)) =< $Z]),

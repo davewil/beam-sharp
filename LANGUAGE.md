@@ -2298,8 +2298,8 @@ Count(trees) -> Map.Size(trees)
 
 `Set.FromList` builds a set of a list's elements, each once, and `Set.Has` asks whether a value
 is in one. `set<T>` is another way to write `map<T, list<none>>`, the map from each element to
-`[]` that OTP's `sets` builds, so every `Map` operation takes a set, as `Count` shows, and a set
-goes to Erlang and comes back with nothing converted. No literal builds a set, and union,
+`[]` that OTP's `sets` builds, so every `Map` operation takes a set, as `Count` shows. A set
+handed to Erlang is OTP's own set, and one coming back is checked as any map is. No literal builds a set, and union,
 intersection and difference are not built.
 <!-- decided by ticket 128; built by F83 -->
 
@@ -4034,7 +4034,7 @@ the parser accepts back exactly what the printer emits. **shipped**
 | `Enum.SortBy` over a list, stable, over OTP's `lists:sort/2`; an argument that may be a list or a map is refused | **built** — F78, not closed. What `Enum.SortBy` over a `map` would mean is not decided. The rest of `Enum`'s roster (`Filter`, `Count` and the others) is not started |
 | `Enum.Map` over a list, over OTP's `lists:map/2`, and over a map, where its function takes the key and the value and the answer is a list; `Enum.Sum` over a list of `int` | **built** — F82, not closed. `Enum.Sum`, `Enum.SortBy` and `Enum.WithIndex` over a `map` have not been asked |
 | `Enum.WithIndex` over a list: each item and then its place, counting from 0, over OTP's `lists:enumerate/2` | **built** — F80, not closed. What it does over a `map`, and a second argument saying where the count starts, have not been asked |
-| `set<T>`, the map OTP's `sets` builds, with `Set.FromList` and `Set.Has` over `sets:from_list/1` and `sets:is_element/2` | **built** — F83, not closed. The rest of a set's operations, a literal, and ranging over a set's elements have not been asked |
+| `set<T>`, the map OTP's `sets` builds, with `Set.FromList` and `Set.Has` over `sets:from_list/2` and `sets:is_element/2` | **built** — F83, not closed. The rest of a set's operations, a literal, and ranging over a set's elements have not been asked |
 | `File.Read`, a file's bytes, over OTP's `file:read_file/1`; a file that cannot be read crashes naming OTP's reason and the path | **built** — F79, not closed. `File.?Read`, which would answer without crashing, and `File.Write` have not been asked |
 | `Map.Get` and `Map.?Get` — the second form of a pair, called with a `?` after the qualifier's dot | **built** — F81, not closed. The `map<K, V>` type itself is **shipped** — F33 — and `ValidateAs` walks one — F43 |
 | the other operations that can find nothing (`Map.Find`, `List.First` / `Last` / `At`) | not started — each is a pair as `Map.Get` is, and the `?` that marks its second form is built. What `Map.Find` is beside `Map.?Get`, and where `List.At` counts from, are not decided |

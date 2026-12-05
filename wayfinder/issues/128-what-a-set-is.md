@@ -159,6 +159,6 @@ comprehension and `Enum` range over a set.
   2026-12-05 when David asked for the build ticket [125](issues/125-is-there-a-set.md) held;
   resolved the same day in two rounds of one question each. Still held, because no program
   needs them: union, intersection, difference, adding and removing an element, a literal, and
-  whether a comprehension and `Enum` range over a set. Not built —
+  whether a comprehension and `Enum` range over a set. Built as F83, 2026-12-05 —
   [ENG-1132](https://linear.app/davewil/issue/ENG-1132).
 ```
