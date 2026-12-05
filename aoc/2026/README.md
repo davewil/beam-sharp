@@ -51,6 +51,7 @@ A puzzle is **solved** only when the site accepted the answer. `puzzle.md` carri
 | Day 1 | **solved**, both parts: the site accepted 689672100 and 157068288 |
 | Day 2 | **solved**, both parts: the site accepted 3895 and 6337 |
 | Day 3 | **solved**, both parts: the site accepted 300 and 1219 |
+| Day 4 | **solved**, both parts: the site accepted 7928 and 1844 |
 
 ## What each puzzle needed that B# does not have
 
@@ -66,7 +67,7 @@ built in is Linear's, and is not kept here.
 | read a file | Day 1, Day 2 and Day 3, through `Input` | none since 2026-12-03: `Input` calls `File.Read` | built — [F79](../../compiler/features/F79-file-read.md), [ENG-1128](https://linear.app/davewil/issue/ENG-1128). A file that cannot be read raises `(reason, path)`: [ticket 127](../../wayfinder/issues/127-is-a-standard-operation-ever-written-in-b-sharp.md). Before that, `using :file` |
 | say what a test expected, and crash when it got something else | Day 1, Day 2, Day 3, through `Check` | `Check.Equal` and `Check.Each`, which `raise` what was wanted and what was got: `(:expected, want, :got, got)`, or `(:expected_count, m, :got, n)` for two lists of different lengths | [Ticket 24](../../wayfinder/issues/24-testing-story.md) §7's example calls `Assert` and `Fail`. Neither exists: a call to either is refused as one to a function nothing declares, and no ticket says what they are (grepped 2026-12-03). [ENG-1130](https://linear.app/davewil/issue/ENG-1130) |
 | hand a day's tests to a runner | Day 1, Day 2, Day 3 | `aoc/bin/day.sh`: `bsc -o`, then `erl -eval` calling `eunit:test/1` | not a gap in the language. Ticket 24 says any BEAM runner runs a B# test, and EUnit does: [ticket 121](../../wayfinder/issues/121-who-finds-a-modules-tests.md), withdrawn, has the transcripts. `bsc` has no command for the step between. [ENG-1131](https://linear.app/davewil/issue/ENG-1131) |
-| number the items of a list | Day 3 | two helpers. `Numbered` zips the rows with `List.Seq(0, List.Length(rows) - 1)`, and `Cols` carries a count through its clause heads as it walks a row's bytes | decided, and not built: [ticket 126](../../wayfinder/issues/126-numbering-a-lists-items.md) says it is `Enum.WithIndex`, the item first and its place second, counting from 0. No ticket named one before it. Grepped the same three that day for `WithIndex`, `with_index`, `Indexed` and `Enumerate`, and [ticket 96](../../wayfinder/issues/96-standard-environment-breadth.md)'s roster and [ticket 118](../../wayfinder/issues/118-the-list-and-map-rows-that-need-a-decision.md) have no row for it. `List.Indexed` and `List.WithIndex`, two guesses at a name, are each refused with *`List` has no operation of that name*. [ENG-1133](https://linear.app/davewil/issue/ENG-1133) |
+| number the items of a list | Day 3, Day 4 | Day 3: two helpers. `Numbered` zips the rows with `List.Seq(0, List.Length(rows) - 1)`, and `Cols` carries a count through its clause heads as it walks a row's bytes. Day 4: `Readable` carries a count the same way as it walks a barcode's bytes | decided, and not built: [ticket 126](../../wayfinder/issues/126-numbering-a-lists-items.md) says it is `Enum.WithIndex`, the item first and its place second, counting from 0. No ticket named one before it. Grepped the same three that day for `WithIndex`, `with_index`, `Indexed` and `Enumerate`, and [ticket 96](../../wayfinder/issues/96-standard-environment-breadth.md)'s roster and [ticket 118](../../wayfinder/issues/118-the-list-and-map-rows-that-need-a-decision.md) have no row for it. `List.Indexed` and `List.WithIndex`, two guesses at a name, are each refused with *`List` has no operation of that name*. [ENG-1133](https://linear.app/davewil/issue/ENG-1133) |
 
 **Gaps the puzzles have closed.** A row moves here when the workaround has left the solution.
 
@@ -126,6 +127,20 @@ about this.
   the real input, compile included). A set would say what the map is for. [Ticket 125](../../wayfinder/issues/125-is-there-a-set.md)
   decided on 2026-12-03 that B# has one, and left undecided what it is at run time and what its
   operations are called. It is not built: [ENG-1132](https://linear.app/davewil/issue/ENG-1132).
+- **Day 4**: everything apart from the numbering. It is the first day to call `File.Read`
+  itself: part two wants the file as one barcode with its lines joined, and the clause heads that
+  read a barcode's bytes step over a newline, so nothing is joined. One of those heads binds a
+  byte to a name, `<<c:8, rest>>`, where Days 2 and 3 matched only letters written out. A count
+  of instructions is tried from 1 up by a function that calls itself, and whether it fits is
+  decided in a clause head that asks for two equal numbers, `Settle(asked, == asked, _, count)`.
+  A remainder, `at % count`, is written inside a comprehension and inside a map's key. Part one
+  was first written comparing every two readable positions in one comprehension with three
+  `when`s, and that gave the accepted answer; part two's barcode has 20000 positions, so both
+  parts count instead.
+- **Day 4 counts different things with a map of `true` too**, and it is not a row above for the
+  reason Day 3's is not. How many different `(instruction, colour)` pairs there are is
+  `Map.Size(Map.FromList([... , true) ...]))`. Sorting the pairs and walking them is the way
+  without a map; it was not written or run. It is a second use for the set that ticket 125 decided on.
 
 ## Before any puzzle: what the tooling needed
 
