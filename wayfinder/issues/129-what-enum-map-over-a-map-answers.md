@@ -1,9 +1,9 @@
 # 129 — Does `Enum.Map` over a map answer a list?
 
 Type: grilling
-Status: claimed 2026-12-05 — [ENG-1141](https://linear.app/davewil/issue/ENG-1141). Raised 2026-12-05,
+Status: resolved 2026-12-05 — [ENG-1141](https://linear.app/davewil/issue/ENG-1141). Raised 2026-12-05,
 when David asked for an `Enum` row over a map
-([ENG-453](https://linear.app/davewil/issue/ENG-453)); round 1 asked the same day
+([ENG-453](https://linear.app/davewil/issue/ENG-453)); one round, one question
 Blocked by: —
 
 ## Why this is raised
@@ -82,7 +82,27 @@ list is what the rest of `Enum` takes next: `Enum.Sum`, `Enum.SortBy` and `Enum.
 each have a list's row and nothing else. A map with the same keys is what `Map.Map` on ticket
 96's roster already names.
 
+**Answered (David, 2026-12-05): yes, a list.**
+
 ## Held
 
 `Enum.Sum` over a map, `Enum.SortBy` over a map and `Enum.WithIndex` over a map: none was
 asked, and none is needed under a yes.
+
+## Decisions entry
+
+<!-- This ticket's entry. Read whole, here; the map (ENG-165) carries one line. -->
+
+```decisions-entry
+- [Does `Enum.Map` over a map answer a list?](issues/129-what-enum-map-over-a-map-answers.md)
+  — **`Enum.Map` over a map answers a list of what its function gave, one item for each entry:
+  `Enum.Map(counts, (sku, n) => n * 2)` over a `map<string, int>` is a `list<int>`.** Elixir's
+  answer, as ticket [96](issues/96-standard-environment-breadth.md) Q5 said the roster follows.
+  The function takes the key and the value as two parameters (ticket 96 Q5), and the items
+  come in the order `Map.ToList` gives the entries. The row over a map is `generated`,
+  `list<R> Map<K, V, R>(map<K, V> m, fn(K, V) -> R f)`; the row over a list is `lists:map/2`.
+  The table's key gains the kind, the checker picks the row from the first argument's type,
+  and its pick reaches the emitter by the call's position. `Enum.Sum` has a list's row,
+  `lists:sum/1`. *Still held:* `Enum.Sum`, `Enum.SortBy` and `Enum.WithIndex` over a map, and
+  a map with the same keys, which is `Map.Map` on ticket 96's roster.
+```
