@@ -1,9 +1,9 @@
 # 128 — Is a `set<T>` the map OTP's `sets` builds?
 
 Type: grilling
-Status: claimed 2026-12-05 — [ENG-1140](https://linear.app/davewil/issue/ENG-1140). Raised 2026-12-05,
+Status: resolved 2026-12-05 — [ENG-1140](https://linear.app/davewil/issue/ENG-1140). Raised 2026-12-05,
 when David asked for `set<T>` to be built
-([ENG-1132](https://linear.app/davewil/issue/ENG-1132)); round 1 asked the same day
+([ENG-1132](https://linear.app/davewil/issue/ENG-1132)); two rounds of one question each
 Blocked by: —
 
 ## Why this is raised
@@ -133,8 +133,32 @@ text. Nothing else changes with the names.
 **Lean (Claude, 2026-12-05): yes.** A reader who knows `Map.FromList` and `Map.Has` has nothing
 new to learn.
 
+**Round 2 answered 2026-12-05 (David): Q2 yes.**
+
+- **Q2.** The two operations are `Set.FromList` and `Set.Has`.
+
 ## Still held
 
 From ticket 125, and not asked because no program needs them yet: the rest of the roster
 (union, intersection, difference, adding and removing one element), a literal, and whether a
 comprehension and `Enum` range over a set.
+
+## Decisions entry
+
+<!-- This ticket's entry. Read whole, here; the map (ENG-165) carries one line. -->
+
+```decisions-entry
+- [Is a `set<T>` the map OTP's `sets` builds?](issues/128-what-a-set-is.md)
+  — **`set<T>` is another way to write `map<T, list<none>>`, the map from each element to `[]`
+  that OTP's `sets` builds, and its two operations are `Set.FromList` and `Set.Has`.** So
+  `Map.Size(trees)` compiles over a set, as every `Map` row does; a set prints as that map,
+  crosses a boundary as it with nothing converted, and two are equal when the maps are. Only
+  `[]` is a `list<none>`, so the type holds nothing but a set. `Set.FromList` is
+  `sets:from_list/1` and `Set.Has` is `sets:is_element/2` with its arguments the other way
+  round; `Set` is reserved (ticket [96](issues/96-standard-environment-breadth.md) Q6). Raised
+  2026-12-05 when David asked for the build ticket [125](issues/125-is-there-a-set.md) held;
+  resolved the same day in two rounds of one question each. Still held, because no program
+  needs them: union, intersection, difference, adding and removing an element, a literal, and
+  whether a comprehension and `Enum` range over a set. Not built —
+  [ENG-1132](https://linear.app/davewil/issue/ENG-1132).
+```
