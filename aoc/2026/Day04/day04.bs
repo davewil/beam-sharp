@@ -46,14 +46,22 @@ private int Used(list<(int, int)> readable, int count)
 Used(readable, count) -> Map.Size(Map.FromList([(at % count, true) for (at, colour) in readable]))
 
 // The positions of a barcode that can be read, as `(position, colour)`,
-// counting from `at`. A colour is kept as its byte. A newline is no position:
-// it is stepped over and the count does not move.
+// counting from `at`. A colour is kept as a number, and only whether two are
+// the same is ever asked. A newline is no position: it is stepped over and
+// the count does not move.
 //
-// A binary's residual is always open, so the last clause is required.
+// A binary's residual is always open, so the last clause is required. It
+// raises, so a character that is none of these stops the run and is not
+// taken for a colour.
 private list<(int, int)> Readable(binary barcode, int at) {
     (<<"?", rest>>, at)  -> Readable(rest, at + 1),
     (<<"\n", rest>>, at) -> Readable(rest, at),
-    (<<c:8, rest>>, at)  -> [(at, c), ..Readable(rest, at + 1)],
+    (<<"r", rest>>, at)  -> [(at, 0), ..Readable(rest, at + 1)],
+    (<<"o", rest>>, at)  -> [(at, 1), ..Readable(rest, at + 1)],
+    (<<"y", rest>>, at)  -> [(at, 2), ..Readable(rest, at + 1)],
+    (<<"g", rest>>, at)  -> [(at, 3), ..Readable(rest, at + 1)],
+    (<<"b", rest>>, at)  -> [(at, 4), ..Readable(rest, at + 1)],
+    (<<"v", rest>>, at)  -> [(at, 5), ..Readable(rest, at + 1)],
     ("", _)              -> [],
     (_, _)               -> raise :not_a_barcode
 }
