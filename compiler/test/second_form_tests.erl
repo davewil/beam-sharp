@@ -246,6 +246,16 @@ a_marker_on_an_operation_with_one_form_names_it_test() ->
     lacks(Out, "no operation"),
     lacks(Out, "never imported").
 
+%% Where the qualifier has pairs, the refusal lists them, so the author sees
+%% what the marker can be put on.
+a_marker_on_one_form_lists_the_qualifiers_pairs_test() ->
+    Out = compile("public bool Go(map<string, int> m)\n"
+                  "Go(m) -> Map.?Has(m, \"a\")\n"),
+    bad_rc(Out),
+    has(Out, "`Map.Has` has no second form"),
+    has(Out, "The second forms under `Map`: `Map.?Get`."),
+    lacks(Out, "No operation under").
+
 %% An operation the qualifier lacks under either form is named without the
 %% marker: there is no `Frobnicate` to have a second form of.
 a_marker_on_an_unknown_operation_names_the_operation_test() ->

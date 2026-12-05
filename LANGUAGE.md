@@ -2460,7 +2460,7 @@ Read({ Status: s }) -> s
 ```
 
 Reading one value out by its key is `Map.Get`, which crashes on a key the map does not hold, or
-`Map.?Get`, which returns `:nothing` for one (§8's reserved qualifiers, F76). Walking all of them
+`Map.?Get`, which returns `:nothing` for one (§8's reserved qualifiers, F81). Walking all of them
 is built too: `Map.ToList`, `Map.Keys` and `Map.Values` keep the map's key and value types, and
 `Map.Put`, `Map.Remove` and `Map.FromList` build one (F75). Coming
 **in**, it is checked: a map from outside crosses as `map<term, term>` and `ValidateAs<map<K, V>>`
@@ -3995,7 +3995,7 @@ the parser accepts back exactly what the printer emits. **shipped**
 | `Enum.WithIndex` over a list: each item and then its place, counting from 0, over OTP's `lists:enumerate/2` | **built** — F80, not closed. What it does over a `map`, and a second argument saying where the count starts, have not been asked |
 | `File.Read`, a file's bytes, over OTP's `file:read_file/1`; a file that cannot be read crashes naming OTP's reason and the path | **built** — F79, not closed. `File.?Read`, which would answer without crashing, and `File.Write` have not been asked |
 | `Map.Get` and `Map.?Get` — the second form of a pair, called with a `?` after the qualifier's dot | **built** — F81, not closed. The `map<K, V>` type itself is **shipped** — F33 — and `ValidateAs` walks one — F43 |
-| the other operations that can find nothing (`Map.Find`, `List.First` / `Last` / `At`) | not started — each is a pair as `Map.Get` is, and the `?` that marks its second form is built |
+| the other operations that can find nothing (`Map.Find`, `List.First` / `Last` / `At`) | not started — each is a pair as `Map.Get` is, and the `?` that marks its second form is built. What `Map.Find` is beside `Map.?Get`, and where `List.At` counts from, are not decided |
 | `behaviour GenServer` — the attribute, callback names, and mandatory-callback presence | **shipped** — F10 |
 | behaviour contract checked as a **type** | not started — Dialyzer does it at the boundary today |
 

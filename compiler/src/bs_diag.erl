@@ -1472,7 +1472,7 @@ message(#{tag := no_second_form, file := P, line := L, column := C,
      [P, L, C, Fn, Q, Op, Q, Op,
       case Paired of
           [] -> io_lib:format("No operation under `~s` does.", [Q]);
-          _  -> ["Under `", atom_to_list(Q), "` those are ",
+          _  -> ["The second forms under `", atom_to_list(Q), "`: ",
                  lists:join(", ", [["`", atom_to_list(Q), ".?", atom_to_list(N), "`"]
                                    || N <- Paired]), "."]
       end,

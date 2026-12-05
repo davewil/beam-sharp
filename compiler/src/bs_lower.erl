@@ -36,7 +36,7 @@
 %% marked atom collides with nothing an author writes, and
 %% `{Qualifier, '?Get', Arity}` is the second form's own key on the standard
 %% table.
-%% Rationale: compiler/features/F76-the-second-form.md.
+%% Rationale: compiler/features/F81-the-second-form.md.
 marked(Name) -> list_to_atom([$? | atom_to_list(Name)]).
 
 %% `{second, Plain}` for a marked name, `plain` for any other.
