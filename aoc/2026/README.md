@@ -101,8 +101,9 @@ Day 1's part two added no row: it is the same ranking read from the other end, a
 
 Day 3's part two added none either. It is part one's rule with one condition loosened: any two
 trees are a side, where part one took two in one row. The pairs come from one list of positions,
-and the comprehension that takes them has two `when`s in a row. Since 2026-12-06 the pairs are not
-listed first: part two counts them in a `List.Fold`, as the Day 3 note below says.
+and were first taken by a comprehension with two `when`s in a row. Since 2026-12-06 they are not
+listed first: part two counts them in two `List.Fold`s and a clause head with a guard, as the
+Day 3 note below says.
 
 **What the puzzles did not need to leave the language for**, since a tally of gaps says nothing
 about this.
@@ -141,9 +142,9 @@ about this.
   once, numbered, and reads both the set of trees and the pairs from that. And part two listed
   every side before a filter looked its corners up, because a `when` cannot call a function, and
   that holds for `Set.Has` too (compiled and refused); it now counts the squares in a fold. Part
-  one went from 10.9–11.2 ms to 1.0–1.3 ms and part two from 46–53 ms to 22–25 ms on an Apple M4,
-  each call in a fresh process after two warm-up calls, the median of 17, compile excluded, old and
-  new run twice each.
+  one went from 10.9–11.2 ms to 1.0–1.3 ms and part two from 46–53 ms to 22–25 ms on an Apple M4
+  and OTP 28.5: in one VM, two warm-up calls, then the median of 17 calls each in a fresh process,
+  compile excluded, old and new run twice each.
 - **Day 3's map of `true` was not a row above**, because the solution could avoid it. The trees'
   positions were the keys of a `map<(int, int), bool>`, every value `true`, and the map was
   only asked `Map.Has`. The same positions as a list, asked with `List.Contains`, give both
@@ -153,7 +154,8 @@ about this.
   operations are called. Building one from a list and asking whether it holds a value were built on 2026-12-05
   ([F83](../../compiler/features/F83-a-set.md), [ticket 128](../../wayfinder/issues/128-what-a-set-is.md)),
   and Day 3 moved onto them on 2026-12-06: the trees are a `set<(int, int)>` asked with `Set.Has`
-  ([ENG-1132](https://linear.app/davewil/issue/ENG-1132)). The timings above are the map's and were not taken again.
+  ([ENG-1132](https://linear.app/davewil/issue/ENG-1132)). The 2.3 and 0.2 seconds are the map's,
+  compile included, and were not taken again with the set.
 - **Day 4**: everything apart from the numbering and what every day's tests go through. It is the first day to call `File.Read`
   itself: part two wants the file as one barcode with its lines joined, and the clause heads that
   read a barcode's bytes step over a newline, so nothing is joined. A colour

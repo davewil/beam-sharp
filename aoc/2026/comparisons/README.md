@@ -60,7 +60,7 @@ Non-blank, non-comment source lines (excluding docstrings and harness files):
 *(B# also shares 17 code lines in [`../Input/input.bs`](../Input/input.bs) across all six days,
 bringing its combined total to 282 lines — two more than Python and still shorter than Elixir,
 while statically typed and exhaustiveness-checked. It was 272, under both, until Day 3 grew by ten
-lines on 2026-12-06 to read each row once.)*
+lines on 2026-12-06: two so that each row is read once, and eight for part two's counting fold.)*
 
 ### Language & idiom highlights (Days 1–6)
 
@@ -71,9 +71,10 @@ lines on 2026-12-06 to read each row once.)*
   heads (`(<<"r", rest>>) -> ...`) with an explicit catch-all error clause. Go and TypeScript loop
   over byte/character indices.
 - **Day 3 (grid squares & rotated squares):** B#'s list comprehensions and `List.Fold`s with
-  `Enum.WithIndex` and tuple-keyed `set<(int, int)>` take 46 lines. Python needs 46 lines with tuple sets. Go uses a
-  value-type `point` struct key (`map[point]struct{}`). TypeScript has no value-equality tuple keys
-  in `Set`, so it packs `(r, c)` into a safe integer key to avoid per-lookup string allocations.
+  `Enum.WithIndex` and tuple-keyed `set<(int, int)>` take 46 lines. Python needs 46 lines with
+  tuple sets. Go uses a value-type `point` struct key (`map[point]struct{}`). TypeScript has no
+  value-equality tuple keys in `Set`, so it packs `(r, c)` into a safe integer key to avoid
+  per-lookup string allocations.
 - **Day 4 (barcode period search across 20,000 positions):** B# (29 lines) matches Python (28 lines)
   by skipping newlines directly in the binary clause block (`(<<"\n", rest>>) -> Marks(rest)`),
   using `Enum.WithIndex`, checking `Settle(asked, == asked, _, count)` via a pin-style equality
@@ -160,7 +161,7 @@ runtime, and beats or ties Elixir on **Day 2 P2**, **Day 4 P1**, and **Day 6 P1*
   `maps:from_keys(Xs, [])` and `Set.Size` to `erlang:map_size/1`, avoiding the `%MapSet{}` wrapper
   struct overhead Elixir pays inside `MapSet.new/2`. `Enum.WithIndex` also emits a single-pass
   recursive loop rather than `lists:zip` over `lists:seq`.
-- **Day 3 P1 (B# is 3.36× Elixir):** [`day03.bs`](../Day03/day03.bs) wrote
+- **Day 3 P1 (B# was 3.36× Elixir in these runs):** [`day03.bs`](../Day03/day03.bs) wrote
   `for int a in Cols(row) for int b in Cols(row) when b > a`, which re-parsed `Cols(row)` on every
   outer `a`, and it materialises the full edge list before `List.Filter`. Elixir precomputes
   `row_cols` once and counts via `Enum.reduce`. The re-parse was taken out on 2026-12-06, after these
@@ -266,10 +267,11 @@ language. Each table gives the median and the minimum of 15 timed calls.
 - **Day 3 was changed after these runs** (2026-12-06), and the tables above were not re-run. Each
   part now works out every row's columns once and reads both the set of trees and the pairs from
   them. Part two counts in a `List.Fold` instead of listing every pair first; part one still lists
-  its edges and filters them, which is small. Same answers. Part one went from 10.9–11.2 ms to
-  1.0–1.3 ms and part two from 46–53 ms to 22–25 ms, both timed on the M4 with a loop of their own, not `run.sh`: each call in a fresh process
-  after two warm-up calls, the median of 17, on OTP 28.5, old and new run twice each. Being taken another way,
-  these four numbers are for comparing old with new, not with the tables.
+  its edges and filters them. Same answers. Part one went from 10.9–11.2 ms to 1.0–1.3 ms and part
+  two from 46–53 ms to 22–25 ms, timed on the M4 with a loop of their own, not `run.sh`: in one VM
+  on OTP 28.5, two warm-up calls, then the median of 17 calls each in a fresh process, old and new
+  run twice each. Being taken another way, these four numbers are for comparing old with new, not
+  with the tables.
 - **Days 1 and 2 are under a millisecond in every language.** Day 1's 1.9× was not
   profiled. The B# version reads through [`Input.Ints`](../Input/input.bs), which validates the
   text and filters empty lines, and tallies with a `Map.Update` fold
