@@ -967,8 +967,8 @@ if [ "${1:-}" = "--self-test" ]; then
   ## judge_set. `Set` carries what is its own: master before F83, a `Set`
   ## written in B# and shipped, a `Has` that always answers, one that hands
   ## OTP its arguments in B#'s order, a set named as the map it is, and
-  ## F84's rows: a `Union` that keeps only its left set, a `Size` that counts
-  ## what was written rather than what is held, and a `ToList` that drops one.
+  ## F84's rows: a `Union` that keeps only its left set, a `Size` that is not
+  ## the count the set holds, and a `ToList` that drops an element.
   S_VALUE='([:true, :false], 3, ["a", "b", "c"])'
   S_CALLS="erlang:get_module_info/1 erlang:get_module_info/2 lists:sort/1 maps:from_keys/2 maps:keys/1 maps:merge/2"
   S_BARE="error: \`Set\` is a reserved qualifier, so no module may be called it"
@@ -1008,7 +1008,8 @@ if [ "${1:-}" = "--self-test" ]; then
     map<string, []>"
   ## `Union` answering its left set: `c` is lost and the count is two.
   sstub s_union_left    '([:true, :false], 2, ["a", "b"])' "$S_CALLS" "$S_BARE" "7" "$S_SHADOW" "$S_NAMED"
-  ## `Size` counting both lists as written, so the shared `b` counts twice.
+  ## `Size` answering a count other than what the set holds: here the two
+  ## lists' lengths added, so the shared `b` counts twice.
   sstub s_size_with_dups '([:true, :false], 4, ["a", "b", "c"])' "$S_CALLS" "$S_BARE" "7" "$S_SHADOW" "$S_NAMED"
   ## `ToList` losing an element the set holds.
   sstub s_to_list_short '([:true, :false], 3, ["a", "b"])' "$S_CALLS" "$S_BARE" "7" "$S_SHADOW" "$S_NAMED"

@@ -103,7 +103,7 @@ the collection is a map, and what `Enum.SortBy` over a map returns. The row this
   keep the order they came in.** This amends ticket
   [96](issues/96-standard-environment-breadth.md), whose Q1 and Q2 programs, roster and
   decisions entry wrote `List.SortBy` while its Q5 put one `Enum` over `list` and `map`. The
-  row lowers to OTP's stable sort (see the last sentence of this entry), and `List.Sort`
+  row lowers to OTP's stable sort (see the closing sentences of this entry), and `List.Sort`
   stays under `List`. Raised 2026-12-03 ahead of building the row; resolved the same day by
   David in one round of two questions. Not asked, because they exist only under this yes: what
   the key function receives when the collection is a map, and what `Enum.SortBy` over a map

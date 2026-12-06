@@ -239,9 +239,10 @@ Names and failure shapes are decided in the rounds after Q1.
 Q5 then put one `Enum` over `list` and `map`. [Ticket 124](124-where-sort-by-lives.md) asked which
 one holds, and David answered `Enum.SortBy`.
 
-What this ticket decided about the operation stands: it is `lists:sort/2` over a comparison of
-the two keys, one table row, and no B# beam ships. Only the qualifier changes. Read
-`List.SortBy` as `Enum.SortBy` wherever this ticket says what the operation is: Q1's program and
+What this ticket decided about the operation stands: it is OTP's sort over the keys, one table
+row, and no B# beam ships. Ticket 124 changes only the qualifier. The row was built as
+`lists:sort/2` over a comparison of the two keys and lowers now to `lists:keysort/2`, which ticket
+124's entry records. Read `List.SortBy` as `Enum.SortBy` wherever this ticket says what the operation is: Q1's program and
 Q2's, the sentences under each, the roster, and the entry's *"`List.SortBy` is `lists:sort/2`"*.
 Two places keep `List.SortBy` as written, because they are about that spelling: the refusal Q1
 quotes, which is what the compiler printed that day, and the words this amendment put in the
@@ -258,7 +259,8 @@ that the sort is stable, which this ticket did not say either way.
   lowering. **A standard operation is a compiler-known signature over the OTP function that already
   does it**: `List.SortBy` is `lists:sort/2` — **amended by ticket
   [124](issues/124-where-sort-by-lives.md)**, where the operation is spelled `Enum.SortBy` and
-  `List.SortBy` is refused — `String.Split` is `string:split/3`, `GenServer.Call`
+  `List.SortBy` is refused, and which records the row's later lowering to `lists:keysort/2` —
+  `String.Split` is `string:split/3`, `GenServer.Call`
   is `gen_server:call/2`, one table row each, and no B# beam ships. Standard-library breadth is in
   scope (David). Ticket 67 never weighed a call into OTP. The rule against one was F32's reading, and
   17 §2's precision does not reach a caller, since every function emits a declared `-spec`.
