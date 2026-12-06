@@ -34,60 +34,21 @@
  "capped": null,
  "infra_error": null,
  "final_correct": true,
- "calls": 25,
- "versions": 4,
+ "calls": 20,
+ "no_source_calls": 5,
+ "versions": 3,
  "compiled_first": false,
- "attempts_to_correct": 4,
- "versions_compile_error": 3,
+ "attempts_to_correct": 3,
+ "versions_compile_error": 2,
  "versions_type_warning": 0,
  "versions_runtime_error": 0,
  "versions_wrong_answer": 0,
- "calls_to_correct": 21,
- "compile_errors": 20,
+ "calls_to_correct": 16,
+ "compile_errors": 15,
  "type_warning_builds": 0,
  "runtime_errors": 0,
  "wrong_answer_runs": 0,
  "per_call": [
-  {
-   "i": 0,
-   "cmd": "check",
-   "phase": "compile_error",
-   "type_warnings": 0,
-   "snapshot_correct": false,
-   "version": "e3b0c44298fc"
-  },
-  {
-   "i": 1,
-   "cmd": "run",
-   "phase": "compile_error",
-   "type_warnings": 0,
-   "snapshot_correct": false,
-   "version": "e3b0c44298fc"
-  },
-  {
-   "i": 2,
-   "cmd": "run",
-   "phase": "compile_error",
-   "type_warnings": 0,
-   "snapshot_correct": false,
-   "version": "e3b0c44298fc"
-  },
-  {
-   "i": 3,
-   "cmd": "run",
-   "phase": "compile_error",
-   "type_warnings": 0,
-   "snapshot_correct": false,
-   "version": "e3b0c44298fc"
-  },
-  {
-   "i": 4,
-   "cmd": "run",
-   "phase": "compile_error",
-   "type_warnings": 0,
-   "snapshot_correct": false,
-   "version": "e3b0c44298fc"
-  },
   {
    "i": 5,
    "cmd": "check",

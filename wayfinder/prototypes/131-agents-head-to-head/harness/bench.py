@@ -680,7 +680,13 @@ def score(runid, spec, wd, logd, rounds, calls, capped, infra, usage, events, wa
           final_files, session):
     lang = lang_of(spec["arm"])
     day = spec["day"]
-    real = [c for c in calls if c.get("phase") != "usage"]
+    # A call made before any solution file exists tests nothing: Gleam builds an empty project
+    # and fails at run time, while Elixir and B# fail at compile time. Count it in no language.
+    def has_source(c):
+        d = f"{logd}/snap/{c['i']:03d}"
+        return os.path.isdir(d) and bool(os.listdir(d))
+    real = [c for c in calls if c.get("phase") != "usage" and has_source(c)]
+    no_source_calls = sum(1 for c in calls if c.get("phase") != "usage" and not has_source(c))
     first_correct = None
     per_call = []
     # A version is a run of consecutive calls on identical source: an agent that writes
@@ -730,6 +736,7 @@ def score(runid, spec, wd, logd, rounds, calls, capped, infra, usage, events, wa
         "capped": capped, "infra_error": infra,
         "final_correct": final_correct,
         "calls": len(real),
+        "no_source_calls": no_source_calls,
         "versions": len(versions),
         "compiled_first": ("compile_error" not in versions[0]["phases"]) if versions else None,
         "attempts_to_correct": first_correct_version,

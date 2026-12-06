@@ -44,7 +44,11 @@ the gitignored `aoc/2026/DayNN/` of a checkout that holds them.
      CLAUDE.md, memory, hook, plugin or MCP server, and the file tools are confined to the scratch
      directory
    - `--tools Read,Write,Edit,Glob,Grep,Bash` and `--permission-mode acceptEdits`
-   - Bash allowed only for `./run`, `./check` and `./doc`
+   - Bash allowed for `./run`, `./check` and `./doc`. Claude Code also lets read-only and edit
+     commands through inside the directory (`cat`, `ls`, `grep`, `sed`, a heredoc write). Any
+     other command needs approval, which headless mode refuses. Across all 72 transcripts, no
+     agent ran a compiler, runtime or interpreter except through `./check` and `./run`; 15
+     `python3` attempts were all refused.
 
    A pilot confirmed that a Read or `ls` outside the directory is refused. Each transcript is also
    audited for paths outside the directory (`outside_paths`).
@@ -69,14 +73,20 @@ the gitignored `aoc/2026/DayNN/` of a checkout that holds them.
 
 ## The scores (ticket 131's five items)
 
-1. **Compiled first time** (`compiled_first`): the first `./check` or `./run` did not stop at a
-   compile error.
+The unit is a **version**: a run of consecutive calls on identical source. An agent that writes
+`./check; ./run 1 x; ./run 2 x` makes one attempt, not three. A call made while no solution file
+exists is left out in every language (`no_source_calls`): Gleam builds an empty project and fails
+at run time, while Elixir and B# fail at compile time, so counting it would misfile it by language.
+
+1. **Compiled first time** (`compiled_first`): the first version did not stop at a compile error.
 2. **Attempts to correct** (`attempts_to_correct`): every snapshot is graded afterwards on the real
-   input. This is the 1-based count of `./check` + `./run` calls up to and including the first
-   snapshot that gives both right answers. `calls` is the total for the run.
-3. **Faults the compiler caught** (`compile_errors`, plus `type_warning_builds` for Elixir), set
-   against **faults found by running** (`runtime_errors` for crashes and timeouts, and
-   `wrong_answer_runs` for runs whose snapshot was wrong on the real input).
+   input. This is the 1-based count of versions up to and including the first that gives both
+   right answers. `calls_to_correct` and `calls` count raw calls.
+3. **Faults the compiler caught** (`versions_compile_error`, plus `versions_type_warning` for
+   Elixir), set against **faults found by running** (`versions_runtime_error` for crashes and
+   timeouts, and `versions_wrong_answer` for versions that ran but were wrong on the real input).
+   A wrong-answer version can be a probe rather than an attempt, so read the solution before
+   counting one as a fault.
    - Elixir's type checker reports warnings, not errors, and the program still runs. A call whose
      output carried one is counted as a type-checker catch.
 4. **Lines** (`lines_nonblank`) in the final solution.
@@ -98,5 +108,8 @@ python3 harness/chart.py
 ```
 
 The toolchains are pinned in `bench.py`: Erlang/OTP 28.5, Elixir 1.20.1, and Gleam 1.18.1 from
-mise's install directories. The B# compiler is the `bsc` escript, built from the master branch at
-the commit the run started from.
+mise's install directories. The first run (2026-12-06) used:
+
+- `bsc` built from master at the commit the run started from (sha256
+  `517eb595aecccd8baf5721c92231da4f3686ac436957e2cc9d2f2b5b57411325`)
+- Claude Code 2.1.333, with `claude-sonnet-5-5` for the agents, the reader and the judge

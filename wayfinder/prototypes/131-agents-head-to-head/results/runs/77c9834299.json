@@ -35,6 +35,7 @@
  "infra_error": null,
  "final_correct": true,
  "calls": 3,
+ "no_source_calls": 0,
  "versions": 1,
  "compiled_first": true,
  "attempts_to_correct": 1,
