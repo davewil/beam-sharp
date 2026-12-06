@@ -206,9 +206,10 @@ language. Each table gives the median and the minimum of 15 timed calls.
   Elixir 1.20.4 is built for OTP 29, so it was left off `PATH` to keep both BEAM languages on one
   OTP release.
 - **Go**: 1.24.5 (`darwin/arm64`).
-- **TypeScript**: run on Node v24.19.0, which strips the types itself. `tsc` is not installed on
-  this Mac, so `run.sh`'s strict type check was skipped by a stub `tsc` that exits 0. That check
-  does not touch any timing, and the laptop run above included it.
+- **TypeScript**: run on Node v24.19.0, which strips the types itself. `tsc` was not installed
+  on this Mac when these numbers were taken, so `run.sh`'s strict type check was skipped by a stub
+  `tsc` that exits 0. TypeScript 6.0.3, the laptop's version, was installed afterwards, and the
+  strict check passes on the same sources. The check does not touch any timing.
 - **Python**: CPython 3.14.7.
 
 ### Median time per part (ms)
