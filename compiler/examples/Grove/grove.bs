@@ -7,7 +7,13 @@ public bool Blocked(set<(int, int)> trees, (int, int) at)
 Blocked(trees, at) -> Set.Has(trees, at)
 
 public int Count(set<(int, int)> trees)
-Count(trees) -> Map.Size(trees)
+Count(trees) -> Set.Size(trees)
+
+public list<(int, int)> Listed(set<(int, int)> trees)
+Listed(trees) -> Set.ToList(trees)
+
+public set<(int, int)> Both(set<(int, int)> a, set<(int, int)> b)
+Both(a, b) -> Set.Union(a, b)
 
 public list<(int, int)> Clear(list<(int, int)> path, list<(int, int)> positions)
 Clear(path, positions) -> Unblocked(path, Trees(positions))

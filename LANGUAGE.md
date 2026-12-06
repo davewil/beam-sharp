@@ -2140,7 +2140,7 @@ operation; the rows built today are `Sum`, `Length`, `Reverse`, `Sort`, `Map`, `
 `FoldRight`, `Seq`, `Concat`, `Zip`, `Flatten`, `Insert`, `Contains`, `Delete` and `Duplicate` under
 `List`; `FromList`, `ToList`, `Put`, `Get`, `Remove`, `Update`, `Has`, `Keys`, `Values`, `Size`, `Merge`,
 `Take` and `Drop` under `Map`; `Split` and `Replace` under `String`; `Term.Compare`,
-`Float.FromInt`, `Int.FromString`, `Enum.SortBy`, `Enum.WithIndex`, `Enum.Map`, `Enum.Sum`, `File.Read`, `Set.FromList` and `Set.Has`. For `List` and `Map` the names, argument order and
+`Float.FromInt`, `Int.FromString`, `Enum.SortBy`, `Enum.WithIndex`, `Enum.Map`, `Enum.Sum`, `File.Read`, `Set.FromList`, `Set.Has`, `Set.Size`, `Set.ToList` and `Set.Union`. For `List` and `Map` the names, argument order and
 behaviour are Elixir's, the collection first so a pipe feeds it: `List.Zip` stops at the shorter
 list, `List.Flatten` flattens at every depth, `List.Insert` counts a negative index from the end,
 and `Map.Update` takes a default for a missing key. A row keeps its argument's types: `Map.Put`
@@ -2281,7 +2281,7 @@ file that cannot be read crashes, and the crash names the file: `Read` of `"/no/
 <!-- decided by ticket 120 (the row) and ticket 127 (what it raises, and that no `File` written
      in B# ships); built by F79 -->
 
-A set is written `set<T>`, and two operations are built under `Set`:
+A set is written `set<T>`, and five operations are built under `Set`:
 
 ```csharp
 module Grove
@@ -2293,15 +2293,22 @@ public bool Blocked(set<(int, int)> trees, (int, int) at)
 Blocked(trees, at) -> Set.Has(trees, at)
 
 public int Count(set<(int, int)> trees)
-Count(trees) -> Map.Size(trees)
+Count(trees) -> Set.Size(trees)
+
+public list<(int, int)> Listed(set<(int, int)> trees)
+Listed(trees) -> Set.ToList(trees)
+
+public set<(int, int)> Both(set<(int, int)> a, set<(int, int)> b)
+Both(a, b) -> Set.Union(a, b)
 ```
 
-`Set.FromList` builds a set of a list's elements, each once, and `Set.Has` asks whether a value
-is in one. `set<T>` is another way to write `map<T, list<none>>`, the map from each element to
-`[]` that OTP's `sets` builds, so every `Map` operation takes a set, as `Count` shows. A set
-handed to Erlang is OTP's own set, and one coming back is checked as any map is. No literal builds a set, and union,
+`Set.FromList` builds a set of a list's elements, each once; `Set.Has` asks whether a value
+is in one; `Set.Size` counts its elements; `Set.ToList` returns them as a list; and `Set.Union`
+combines two sets. `set<T>` is another way to write `map<T, list<none>>`, the map from each element to
+`[]` that OTP's `sets` builds, so every `Map` operation also takes a set. A set
+handed to Erlang is OTP's own set, and one coming back is checked as any map is. No literal builds a set, and
 intersection and difference are not built.
-<!-- decided by ticket 128; built by F83 -->
+<!-- decided by ticket 128 and ticket 130; built by F83 and F84 -->
 
 Looking for a value the collection cannot hold is refused, because the answer is known before the
 program runs:
@@ -4034,7 +4041,7 @@ the parser accepts back exactly what the printer emits. **shipped**
 | `Enum.SortBy` over a list, stable, over OTP's `lists:sort/2`; an argument that may be a list or a map is refused | **built** — F78, not closed. What `Enum.SortBy` over a `map` would mean is not decided. The rest of `Enum`'s roster (`Filter`, `Count` and the others) is not started |
 | `Enum.Map` over a list, over OTP's `lists:map/2`, and over a map, where its function takes the key and the value and the answer is a list; `Enum.Sum` over a list of `int` | **built** — F82, not closed. `Enum.Sum`, `Enum.SortBy` and `Enum.WithIndex` over a `map` have not been asked |
 | `Enum.WithIndex` over a list: each item and then its place, counting from 0, over OTP's `lists:zip/2` and `lists:seq/2` | **built** — F80, not closed. What it does over a `map`, and a second argument saying where the count starts, have not been asked |
-| `set<T>`, the map OTP's `sets` builds, with `Set.FromList` and `Set.Has` over `maps:from_keys/2` and `maps:is_key/2` | **built** — F83, not closed. The rest of a set's operations, a literal, and ranging over a set's elements have not been asked |
+| `set<T>`, the map OTP's `sets` builds, with `Set.FromList`, `Set.Has`, `Set.Size`, `Set.ToList` and `Set.Union` over `maps:from_keys/2`, `maps:is_key/2`, `erlang:map_size/1`, `maps:keys/1` and `maps:merge/2` | **built** — F83, F84, not closed. Intersection, difference, add/remove one element, a literal, and ranging over a set's elements have not been asked |
 | `File.Read`, a file's bytes, over OTP's `file:read_file/1`; a file that cannot be read crashes naming OTP's reason and the path | **built** — F79, not closed. `File.?Read`, which would answer without crashing, and `File.Write` have not been asked |
 | `Map.Get` and `Map.?Get` — the second form of a pair, called with a `?` after the qualifier's dot | **built** — F81, not closed. The `map<K, V>` type itself is **shipped** — F33 — and `ValidateAs` walks one — F43 |
 | the other operations that can find nothing (`Map.Find`, `List.First` / `Last` / `At`) | not started — each is a pair as `Map.Get` is, and the `?` that marks its second form is built. What `Map.Find` is beside `Map.?Get`, and where `List.At` counts from, are not decided |

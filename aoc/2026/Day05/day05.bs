@@ -33,10 +33,9 @@ private list<int> Within(list<Button> buttons, list<int> shown, int left)
 Within(_, shown, 0)          -> shown
 Within(buttons, shown, left) -> List.Concat(shown, Within(buttons, Distinct([Press(n, b) for n in shown for b in buttons]), left - 1))
 
-// Each number once. A set is a map underneath, and `Map.Keys` reads its
-// values back as a list.
+// Each number once.
 private list<int> Distinct(list<int> numbers)
-Distinct(numbers) -> Map.Keys(Set.FromList(numbers))
+Distinct(numbers) -> Set.ToList(Set.FromList(numbers))
 
 // What the screen shows after one press.
 private int Press(int shown, Button button) {
@@ -78,17 +77,15 @@ Swap([digits])   -> (:append, digits)
 Swap(_)          -> raise :not_a_button
 
 public int PartTwo(string path)
-PartTwo(path) -> List.Sum(Map.Keys(Every(Buttons(path), Set.FromList([0]), [0])))
+PartTwo(path) -> List.Sum(Set.ToList(Every(Buttons(path), Set.FromList([0]), [0])))
 
 // Every number the screen can show: those `seen` so far, and whatever
 // pressing the `fresh` ones adds.
 private set<int> Every(list<Button> buttons, set<int> seen, list<int> fresh)
-Every(_, seen, [])          -> seen
-Every(buttons, seen, fresh) -> Onward(buttons, seen, Unseen(seen, [Limited(n, Press(n, b)) for n in fresh for b in buttons]))
-
-// Two sets are joined with `Map.Merge`, a set being a map underneath.
-private set<int> Onward(list<Button> buttons, set<int> seen, list<int> fresh)
-Onward(buttons, seen, fresh) -> Every(buttons, Map.Merge(seen, Set.FromList(fresh)), fresh)
+Every(_, seen, []) -> seen
+Every(buttons, seen, fresh) ->
+    var next = Unseen(seen, [Limited(n, Press(n, b)) for n in fresh for b in buttons])
+    Every(buttons, Set.Union(seen, Set.FromList(next)), next)
 
 // The numbers a round reached that no round before it had, once each.
 private list<int> Unseen(set<int> seen, list<int> reached)

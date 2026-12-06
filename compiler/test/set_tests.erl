@@ -1,8 +1,8 @@
-%%% Scenarios: compiler/features/F83-a-set.md
+%%% Scenarios: compiler/features/F83-a-set.md, compiler/features/F84-set-size-union-and-to-list.md
 %%% A `set<T>` is the map OTP's `sets` builds, from each element to `[]`
-%%% (ticket 128). Read at the boundary: what the two operations return, what a
-%%% set is printed as in a value and in a diagnostic, what is refused, and
-%%% which OTP functions the compiled module calls.
+%%% (ticket 128, ticket 130). Read at the boundary: what the operations return,
+%%% what a set is printed as in a value and in a diagnostic, what is refused,
+%%% and which OTP functions the compiled module calls.
 -module(set_tests).
 
 -include_lib("eunit/include/eunit.hrl").
@@ -188,17 +188,86 @@ a_set_takes_one_type_argument_test() ->
     has(Out, "set takes 1 type argument, and got 2").
 
 %% F83.8 — `Set` is reserved: no module takes the name, and the operations
-%% ticket 128 holds are refused by name.
+%% ticket 128 / 130 still hold are refused by name.
 set_is_a_reserved_qualifier_test() ->
     {_, Main} = in_dir([{"Set.bs", "module Set\npublic int Go(int n)\nGo(n) -> n\n"}]),
     Bare = bs_test_support:run_cli(Main),
     bad_rc(Bare),
     has(Bare, "`Set` is a reserved qualifier"),
     Out = compile("public set<int> Go(set<int> s)\n"
-                  "Go(s) -> Set.Union(s, s)\n"),
+                  "Go(s) -> Set.Intersection(s, s)\n"),
     bad_rc(Out),
     has(Out, "`Set` has no operation of that name"),
     hasnt(Out, "never imported").
+
+%%% F84 — `Set.Size`, `Set.ToList`, and `Set.Union`
+
+%% F84.1 — `Set.Size` counts elements, deduplicated.
+size_counts_elements_test() ->
+    Body = "public int Go(list<string> names)\n"
+           "Go(names) -> Set.Size(Set.FromList(names))\n",
+    ?assertEqual("2", value(run(Body, "Go '[\"a\",\"b\",\"a\"]'"))),
+    ?assertEqual("0", value(run(Body, "Go '[]'"))).
+
+%% F84.2 — `Set.ToList` reads elements back as a list.
+to_list_reads_elements_test() ->
+    Body = "public list<string> Go(list<string> names)\n"
+           "Go(names) -> List.Sort(Set.ToList(Set.FromList(names)))\n",
+    ?assertEqual("[\"a\", \"b\"]", value(run(Body, "Go '[\"b\",\"a\",\"b\"]'"))),
+    ?assertEqual("[]", value(run(Body, "Go '[]'"))).
+
+%% F84.3 — `Set.Union` merges two sets, including in a pipe.
+union_combines_two_sets_test() ->
+    Body = "public list<string> Go(list<string> a, list<string> b)\n"
+           "Go(a, b) -> List.Sort(Set.ToList(Set.Union(Set.FromList(a), Set.FromList(b))))\n",
+    ?assertEqual("[\"a\", \"b\", \"c\"]",
+                 value(run(Body, "Go '[\"a\",\"b\"]' '[\"b\",\"c\"]'"))),
+    Piped = "public int Go(list<string> a, list<string> b)\n"
+            "Go(a, b) -> a |> Set.FromList() |> Set.Union(Set.FromList(b)) |> Set.Size()\n",
+    ?assertEqual("3", value(run(Piped, "Go '[\"a\",\"b\"]' '[\"b\",\"c\"]'"))).
+
+%% F84.4 — `Set.ToList` and `Set.Union` keep element types.
+size_to_list_union_keep_element_types_test() ->
+    ToList = compile("public list<int> Go(list<string> names)\n"
+                     "Go(names) -> Set.ToList(Set.FromList(names))\n"),
+    bad_rc(ToList),
+    has(ToList, "returns a value its signature does not declare"),
+    has(ToList, "[string, ..]"),
+    Union = compile("public set<string> Go(list<string> a, list<int> b)\n"
+                    "Go(a, b) -> Set.Union(Set.FromList(a), Set.FromList(b))\n"),
+    bad_rc(Union),
+    has(Union, "returns a value its signature does not declare"),
+    has(Union, "set<int | string>").
+
+%% F84.5 — `Set.Size`, `Set.ToList`, and `Set.Union` refuse a general map.
+new_set_rows_refuse_a_map_test() ->
+    Size = compile("public int Go(map<string, int> m)\n"
+                   "Go(m) -> Set.Size(m)\n"),
+    bad_rc(Size),
+    has(Size, "hands Set.Size an argument it does not accept"),
+    ToList = compile("public list<string> Go(map<string, int> m)\n"
+                     "Go(m) -> Set.ToList(m)\n"),
+    bad_rc(ToList),
+    has(ToList, "hands Set.ToList an argument it does not accept"),
+    Union = compile("public set<string> Go(map<string, int> a, set<string> b)\n"
+                    "Go(a, b) -> Set.Union(a, b)\n"),
+    bad_rc(Union),
+    has(Union, "hands Set.Union an argument it does not accept").
+
+%% F84.6 — all five `Set` rows lower to `maps`/`erlang`, never `sets`.
+all_set_rows_call_maps_and_never_sets_test() ->
+    {Root, Out} = compile_(
+        "public (bool, int, list<int>) Go(list<int> a, list<int> b)\n"
+        "Go(a, b) ->\n"
+        "    var s = Set.Union(Set.FromList(a), Set.FromList(b))\n"
+        "    (Set.Has(s, 1), Set.Size(s), Set.ToList(s))\n"),
+    ok_rc(Out),
+    {ok, {_, [{imports, Is}]}} = beam_lib:chunks(Root ++ "/out/P.beam", [imports]),
+    ?assert(lists:member({maps, from_keys, 2}, Is)),
+    ?assert(lists:member({maps, merge, 2}, Is)),
+    ?assert(lists:member({maps, keys, 1}, Is)),
+    ?assertEqual([], [F || {sets, F, _} <- Is]),
+    ?assertNot(filelib:is_file(Root ++ "/out/Set.beam")).
 
 %%% What the module calls
 

@@ -39,11 +39,11 @@ Settle(_, _, readable, count)     -> Shortest(readable, count + 1)
 // How many different `(instruction, colour)` pairs the readable positions ask
 // for at this count.
 private int Asked(list<(int, int)> readable, int count)
-Asked(readable, count) -> Map.Size(Set.FromList([(at % count, colour) for (at, colour) in readable]))
+Asked(readable, count) -> Set.Size(Set.FromList([(at % count, colour) for (at, colour) in readable]))
 
 // How many instructions the readable positions use at this count.
 private int Used(list<(int, int)> readable, int count)
-Used(readable, count) -> Map.Size(Set.FromList([at % count for (at, _) in readable]))
+Used(readable, count) -> Set.Size(Set.FromList([at % count for (at, _) in readable]))
 
 // The positions of a barcode that can be read, as `(position, colour)`,
 // counting from 0.

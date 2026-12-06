@@ -58,10 +58,9 @@ private list<(int, int)> Wires(list<string> sides)
 Wires([light, others]) -> [(Int.FromString(light), Int.FromString(other)) for other in String.Split(others, ",")]
 Wires(_)               -> raise :not_a_manual_line
 
-// Each end once. A set is a map underneath, and `Map.Keys` reads its values
-// back as a list.
+// Each end once.
 private list<(int, int)> Distinct(list<(int, int)> ends)
-Distinct(ends) -> Map.Keys(Set.FromList(ends))
+Distinct(ends) -> Set.ToList(Set.FromList(ends))
 
 // The pinned lights, their places and the light asked after are the puzzle's,
 // and are not in this repository: they go in pins.txt beside the input, one
@@ -77,7 +76,9 @@ Written(_)      -> raise :not_a_place
 // Where the light a file of pins asks after is, as `[x, y]`, when each pinned
 // light is at its place.
 public list<int> Where(string manual, string pinned)
-Where(manual, pinned) -> Listed(Placed(manual, Pins(Sides(pinned)), Asked(Sides(pinned))))
+Where(manual, pinned) ->
+    var sides = Sides(pinned)
+    Listed(Placed(manual, Pins(sides), Asked(sides)))
 
 private list<int> Listed((int, int) place)
 Listed((x, y)) -> [x, y]
@@ -103,10 +104,9 @@ One(_)       -> raise :not_one_light_asked_after
 
 // Where `light` is when each pinned light is at the place given with it.
 private (int, int) Placed(string path, list<(int, (int, int))> pins, int light)
-Placed(path, pins, light) -> Settle(Laid(Wired(path)), pins, light)
-
-private (int, int) Settle(map<int, (int, int)> laid, list<(int, (int, int))> pins, int light)
-Settle(laid, pins, light) -> Only([Move(way, Map.Get(laid, light)) for way in Ways(laid, pins)])
+Placed(path, pins, light) ->
+    var laid = Laid(Wired(path))
+    Only([Move(way, Map.Get(laid, light)) for way in Ways(laid, pins)])
 
 private (int, int) Only(list<(int, int)> places)
 Only([place]) -> place
@@ -129,11 +129,10 @@ private list<(int, int, int, int)> Turns()
 Turns() -> [(1, 0, 0, 1), (1, 0, 0, -1), (-1, 0, 0, 1), (-1, 0, 0, -1), (0, 1, 1, 0), (0, 1, -1, 0), (0, -1, 1, 0), (0, -1, -1, 0)]
 
 private Way Shifted((int, int, int, int) turn, map<int, (int, int)> laid, list<(int, (int, int))> pins)
-Shifted((a, b, c, d), laid, [(light, place), .._]) -> Shift((a, b, c, d), Move((a, b, c, d, 0, 0), Map.Get(laid, light)), place)
-Shifted(_, _, [])                                  -> raise :no_pins
-
-private Way Shift((int, int, int, int) turn, (int, int) from, (int, int) to)
-Shift((a, b, c, d), (x, y), (wantX, wantY)) -> (a, b, c, d, wantX - x, wantY - y)
+Shifted((a, b, c, d), laid, [(light, (wantX, wantY)), .._]) ->
+    var (x, y) = Move((a, b, c, d, 0, 0), Map.Get(laid, light))
+    (a, b, c, d, wantX - x, wantY - y)
+Shifted(_, _, []) -> raise :no_pins
 
 // A `when` takes no function call, so the pins that are off go through a
 // filter, and the way fits when none is left.
@@ -155,20 +154,22 @@ Laid(wired) -> From(wired, Corners(wired))
 // columns count from. Of the other three, the two beside it are nearer than
 // the one across, so the nearest is one of those.
 private map<int, (int, int)> From(map<int, list<int>> wired, list<int> corners)
-From(wired, [first, ..others]) -> Beside(wired, Far(wired, first), others)
-From(_, [])                    -> raise :no_corners
-
-private map<int, (int, int)> Beside(map<int, list<int>> wired, map<int, int> far, list<int> others)
-Beside(wired, far, others) -> Along(wired, far, Enum.SortBy(others, corner => Map.Get(far, corner)))
-
-private map<int, (int, int)> Along(map<int, list<int>> wired, map<int, int> far, list<int> nearest)
-Along(wired, far, [next, .._]) -> Cross(far, Far(wired, next), Map.Get(far, next))
-Along(_, _, [])                -> raise :one_corner
+From(wired, [first, ..others]) ->
+    var far = Far(wired, first)
+    Along(wired, far, Enum.SortBy(others, corner => Map.Get(far, corner)))
+From(_, []) -> raise :no_corners
 
 // `far` is each light's row and column added up. `other` is its row added to
 // how far its column is from the last, and `side` is the last column.
-private map<int, (int, int)> Cross(map<int, int> far, map<int, int> other, int side)
-Cross(far, other, side) -> Map.FromList([(light, ((sum + Map.Get(other, light) - side) / 2, (sum - Map.Get(other, light) + side) / 2)) for (light, sum) in Map.ToList(far)])
+private map<int, (int, int)> Along(map<int, list<int>> wired, map<int, int> far, list<int> nearest)
+Along(wired, far, [next, .._]) ->
+    var other = Far(wired, next)
+    var side = Map.Get(far, next)
+    Map.FromList([Coords(light, sum, Map.Get(other, light), side) for (light, sum) in Map.ToList(far)])
+Along(_, _, []) -> raise :one_corner
+
+private (int, (int, int)) Coords(int light, int sum, int other, int side)
+Coords(light, sum, other, side) -> (light, ((sum + other - side) / 2, (sum - other + side) / 2))
 
 private list<int> Corners(map<int, list<int>> wired)
 Corners(wired) -> [light for (light, [_, _]) in Map.ToList(wired)]
@@ -179,12 +180,12 @@ private map<int, int> Far(map<int, list<int>> wired, int start)
 Far(wired, start) -> Spread(wired, Map.FromList([(start, 0)]), [start], 1)
 
 private map<int, int> Spread(map<int, list<int>> wired, map<int, int> far, list<int> edge, int wires)
-Spread(_, far, [], _)            -> far
-Spread(wired, far, edge, wires) -> Reach(wired, far, New(far, [other for light in edge for other in Map.Get(wired, light)]), wires)
-
-private map<int, int> Reach(map<int, list<int>> wired, map<int, int> far, list<int> reached, int wires)
-Reach(wired, far, reached, wires) -> Spread(wired, Map.Merge(far, Map.FromList([(light, wires) for light in reached])), reached, wires + 1)
+Spread(_, far, [], _) -> far
+Spread(wired, far, edge, wires) ->
+    var reached = New(far, [other for light in edge for other in Map.Get(wired, light)])
+    var next = Map.Merge(far, Map.FromList([(light, wires) for light in reached]))
+    Spread(wired, next, reached, wires + 1)
 
 // The lights reached that were not reached before, once each.
 private list<int> New(map<int, int> far, list<int> reached)
-New(far, reached) -> Map.Keys(Set.FromList(reached)) |> List.Filter(light => Map.Has(far, light) == false)
+New(far, reached) -> Set.ToList(Set.FromList(reached)) |> List.Filter(light => Map.Has(far, light) == false)

@@ -1768,12 +1768,15 @@ declared_rows() ->
      {{'Map', 'Merge', 2},      {maps, merge},      [1, 2], "map<K, V> Merge<K, V>(map<K, V> a, map<K, V> b)"},
      {{'Map', 'Take', 2},       {maps, with},       [2, 1], "map<K, V> Take<K, V>(map<K, V> m, list<term> keys)"},
      {{'Map', 'Drop', 2},       {maps, without},    [2, 1], "map<K, V> Drop<K, V>(map<K, V> m, list<term> keys)"},
-     %% Ticket 128: a set is the map OTP's `sets` builds. Neither row calls
-     %% `sets`, whose own type for that map is opaque: Dialyzer refuses an
+     %% Ticket 128, ticket 130: a set is the map OTP's `sets` builds. No row
+     %% calls `sets`, whose own type for that map is opaque: Dialyzer refuses an
      %% emitted `-spec` that says map on either side of a `sets` call. Each
-     %% is the `maps` function that does the same over the same value.
+     %% is the `maps`/`erlang` function that does the same over the same value.
      {{'Set', 'FromList', 1},   generated,          [1],    "set<T> FromList<T>(list<T> xs)"},
      {{'Set', 'Has', 2},        {maps, is_key},     [2, 1], "bool Has(set<term> s, term x)"},
+     {{'Set', 'Size', 1},       {erlang, map_size}, [1],    "int Size(set<term> s)"},
+     {{'Set', 'ToList', 1},     {maps, keys},       [1],    "list<T> ToList<T>(set<T> s)"},
+     {{'Set', 'Union', 2},      {maps, merge},      [1, 2], "set<T> Union<T>(set<T> a, set<T> b)"},
      %% OTP's `string` keeps valid UTF-8, so the text, the separator and each
      %% piece are `string`, never `binary` (ENG-455). `all` is ticket 96 Q1's
      %% own spelling.

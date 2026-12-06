@@ -396,13 +396,16 @@ Go(n) -> File.Read(n)
   ## 127 Q2's answer. The path is fixed, so no temporary directory is in the line.
   "$BSC" --src-root "$1/File/src" "$1/File/src/U" Go '"/no/such/file.txt"' > "$1/File/crash.out" 2>&1 || true
 
-  ## One element that is in the set and one that is not, so a `Has` that
-  ## always answers, or takes its arguments as OTP orders them, shows.
+  ## Exercise `Set.FromList`, `Set.Union`, `Set.Has`, `Set.Size`, and `Set.ToList`
+  ## together: one element in and one out so a bad `Has` or unswapped arg order
+  ## shows, union overlap so duplicates collapse, and sorted `ToList` for order.
   probe_qualifier "$1" Set \
     'module U
 
-public list<bool> Go(list<string> names)
-Go(names) -> [Set.Has(Set.FromList(names), n) for n in ["b", "z"]]
+public (list<bool>, int, list<string>) Go(list<string> names)
+Go(names) ->
+    var s = Set.Union(Set.FromList(names), Set.FromList(["b", "c"]))
+    ([Set.Has(s, n) for n in ["b", "z"]], Set.Size(s), List.Sort(Set.ToList(s)))
 ' '["a","b"]' \
     'module Shop.Text.Set
 
@@ -483,7 +486,7 @@ judge_file() {
 ## diagnostic names the type as its author wrote it.
 judge_set() {
   local named
-  judge_qualifier "$1" Set '[:true, :false]' 7 maps:from_keys/2
+  judge_qualifier "$1" Set '([:true, :false], 3, ["a", "b", "c"])' 7 maps:from_keys/2 maps:merge/2 maps:keys/1
   case " $(cat "$1/Set/calls.out") " in
     *" sets:"*) echo "Set calls: the beam calls into sets, whose opaque type Dialyzer holds against a spec that says map" ;;
   esac
@@ -964,8 +967,8 @@ if [ "${1:-}" = "--self-test" ]; then
   ## judge_set. `Set` carries what is its own: master before F83, a `Set`
   ## written in B# and shipped, a `Has` that always answers, one that hands
   ## OTP its arguments in B#'s order, and a set named as the map it is.
-  S_VALUE='[:true, :false]'
-  S_CALLS="erlang:get_module_info/1 erlang:get_module_info/2 maps:from_keys/2"
+  S_VALUE='([:true, :false], 3, ["a", "b", "c"])'
+  S_CALLS="erlang:get_module_info/1 erlang:get_module_info/2 lists:sort/1 maps:from_keys/2 maps:keys/1 maps:merge/2"
   S_BARE="error: \`Set\` is a reserved qualifier, so no module may be called it"
   S_SHADOW="error: Go calls Set.Has, and \`Set\` means two things here
   \`Set\` is a reserved qualifier — the compiler's own operations —
@@ -993,7 +996,7 @@ if [ "${1:-}" = "--self-test" ]; then
   sstub s_shipped       "$S_VALUE"  "Set:FromList/1 Set:Has/2 erlang:get_module_info/1 erlang:get_module_info/2" \
                                                 "$S_BARE"  "7"     "$S_SHADOW"  "$S_NAMED"
   ## `Has` answering for anything.
-  sstub s_has_always    '[:true, :true]' "$S_CALLS" "$S_BARE" "7"  "$S_SHADOW"  "$S_NAMED"
+  sstub s_has_always    '([:true, :true], 3, ["a", "b", "c"])' "$S_CALLS" "$S_BARE" "7"  "$S_SHADOW"  "$S_NAMED"
   ## OTP handed the set first: `maps:is_key/2` takes the key first.
   sstub s_unswapped     'crashed: error:{badmap,<<"b">>}' "$S_CALLS" "$S_BARE" "7" "$S_SHADOW" "$S_NAMED"
   ## The type named as the map it is, which no author wrote.
@@ -1025,4 +1028,4 @@ probe "$W"
 probe_added "$W"
 out="$(judge "$W"; judge_added "$W")"
 if [ -n "$out" ]; then echo "$out"; exit 1; fi
-echo "  ok         List/Term/Map/Float/String/Int/Enum/File/Set are reserved qualifiers, lowered to OTP at the site or through a function written into the module, and refused when shadowed; Map's rows lower to maps, String's to string, Map.Get crashes on a missing key and Map.?Get answers, Int.FromString raises (:badarg, text) and Int.?FromString answers (:error, text), Enum.SortBy is stable and refuses a list-or-map argument, Enum.WithIndex gives the item then its place from 0, Enum.Map over a map answers a list, File.Read raises (reason, path), and Set.FromList and Set.Has build and ask the map OTP's sets builds, through maps, over a type named set<T>"
+echo "  ok         List/Term/Map/Float/String/Int/Enum/File/Set are reserved qualifiers, lowered to OTP at the site or through a function written into the module, and refused when shadowed; Map's rows lower to maps, String's to string, Map.Get crashes on a missing key and Map.?Get answers, Int.FromString raises (:badarg, text) and Int.?FromString answers (:error, text), Enum.SortBy is stable and refuses a list-or-map argument, Enum.WithIndex gives the item then its place from 0, Enum.Map over a map answers a list, File.Read raises (reason, path), and Set.FromList, Set.Has, Set.Size, Set.ToList and Set.Union operate on the map OTP's sets builds, through maps, over a type named set<T>"

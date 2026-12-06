@@ -160,7 +160,7 @@ about this.
 - **Day 4 counted different things with a map of `true` too**, and it was not a row above for the
   reason Day 3's was not. How many different `(instruction, colour)` pairs there are was
   `Map.Size(Map.FromList([... , true) ...]))`. Sorting the pairs and walking them is the way
-  without a map; it was not written or run. It was a second use for the set that ticket 125 decided on, and since 2026-12-06 it is one: `Map.Size(Set.FromList([...]))`.
+  without a map; it was not written or run. It was a second use for the set that ticket 125 decided on; on 2026-12-06 it moved onto `Set.FromList` and then `Set.Size(Set.FromList([...]))` once F84 ([ticket 130](../../wayfinder/issues/130-set-size-union-and-to-list.md)) added `Set.Size`.
 - **Day 5**: everything apart from what every day's tests go through. A button is a union of
   tagged tuples and two atoms, `type Button = (:append, string) | (:times, int) | ... | :oct |
   :bksp`, and what a press does is one clause to a kind of button, with the screen showing 0 a
@@ -182,14 +182,14 @@ about this.
   so whether the pinned lights fit is a `List.Filter`. The pinned lights and their places are
   the puzzle's and are read from a file that is not committed, `pins.txt` beside the input, and
   `example2.txt` for the test.
-- **Days 5 and 6 cut a list down to each of its values once with a set**:
-  `Map.Keys(Set.FromList(xs))`. A set is a map underneath
-  ([ticket 128](../../wayfinder/issues/128-what-a-set-is.md)), and the `Map` operations take one:
-  `Map.Keys` reads its values back, `Map.Size` counts them, and `Map.Merge` joins two, which is how
-  Day 5 keeps the numbers seen so far. Each was compiled and run on 2026-12-06. Both days were
-  first written with a map of `true` for this, on the belief that a set could only be built and
-  asked; the cold review of the two days found that false. Days 3 and 4 moved the same way
-  that day. `Set` has no operation of its own for any of the three.
+- **Days 4, 5 and 6 moved onto `Set.Size`, `Set.ToList` and `Set.Union`** on 2026-12-06 once
+  [F84](../../compiler/features/F84-set-size-union-and-to-list.md) ([ticket 130](../../wayfinder/issues/130-set-size-union-and-to-list.md),
+  [ENG-1145](https://linear.app/davewil/issue/ENG-1145)) built them over `erlang:map_size/1`,
+  `maps:keys/1` and `maps:merge/2`. Earlier the same day they had reached through `Map.Size`,
+  `Map.Keys` and `Map.Merge` because a set is a map underneath
+  ([ticket 128](../../wayfinder/issues/128-what-a-set-is.md)). Days 5 and 6 also dropped their
+  helper-function trampolines (`Onward`, `Settle`, `Shift`, `Beside`, `Cross`, `Reach`) in favour
+  of `var` local bindings.
 
 ## Before any puzzle: what the tooling needed
 

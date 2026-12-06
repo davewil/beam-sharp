@@ -114,7 +114,7 @@ the set first; and the type named as the map it is.
 | F83.11 | `Set.FromList([])` returned where `int` is declared; a function over `set<string> \| int` with a clause for `0` alone | named `set<none>`; the clause to add is proposed as `m: set<string>` |
 | F83.6 | `Set.FromList(names)` returned as `set<int>`; `Set.Has(s, 1)` over a `set<string>`; a `map<string, int>` handed to `Set.Has`; an `int` handed to `Set.FromList` | refused, naming `set<string>`; refused: *"has Set.Has look for 1 in a collection whose keys are string"*; each refused as an argument the row does not accept |
 | F83.7 | `set<int, int>` | refused: *"set takes 1 type argument, and got 2"* |
-| F83.8 | `module Set`; `Set.Union(s, s)` | refused as a reserved qualifier; *"`Set` has no operation of that name"*, with no import advice |
+| F83.8 | `module Set`; `Set.Intersection(s, s)` *(was `Set.Union` before F84)* | refused as a reserved qualifier; *"`Set` has no operation of that name"*, with no import advice |
 | F83.9 | a program calling both rows | its import chunk holds `maps:from_keys/2` (`maps:is_key/2` is an instruction and imports nothing), nothing from `sets` and no capitalised module; no `Set.beam` is written |
 | F83.12 | a set built by `Set.FromList` handed to `sets:is_element/2`, `sets:size/1` and `sets:is_set/1` | each answers as for a set of its own |
 | F83.10 | `examples/Grove`, whose functions return and take a set, under `spec-check.sh` | Dialyzer accepts every emitted `-spec` |
