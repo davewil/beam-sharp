@@ -51,15 +51,16 @@ Non-blank, non-comment source lines (excluding docstrings and harness files):
 |---|---:|---:|---:|---:|---:|
 | Day 01 | 15 | 15 | 22 | 24 | 53 |
 | Day 02 | 26 | 23 | 28 | 49 | 71 |
-| Day 03 | 42 | 46 | 58 | 95 | 108 |
+| Day 03 | 46 | 46 | 58 | 95 | 108 |
 | Day 04 | 29 | 28 | 34 | 58 | 77 |
 | Day 05 | 49 | 70 | 61 | 93 | 159 |
 | Day 06 | 100 | 98 | 97 | 135 | 221 |
-| **Total** | **261** | **280** | **300** | **454** | **689** |
+| **Total** | **265** | **280** | **300** | **454** | **689** |
 
 *(B# also shares 17 code lines in [`../Input/input.bs`](../Input/input.bs) across all six days,
-bringing its combined total to 278 lines — still shorter than Python and Elixir while statically
-typed and exhaustiveness-checked.)*
+bringing its combined total to 282 lines — two more than Python and still shorter than Elixir,
+while statically typed and exhaustiveness-checked. It was 272, under both, until Day 3 grew by ten
+lines on 2026-12-06 to read each row once.)*
 
 ### Language & idiom highlights (Days 1–6)
 
@@ -69,8 +70,8 @@ typed and exhaustiveness-checked.)*
 - **Day 2 (colour stream & wrap distance):** B# and Elixir parse bytes directly via binary clause
   heads (`(<<"r", rest>>) -> ...`) with an explicit catch-all error clause. Go and TypeScript loop
   over byte/character indices.
-- **Day 3 (grid squares & rotated squares):** B#'s list comprehensions with `Enum.WithIndex` and
-  tuple-keyed `set<(int, int)>` take 42 lines. Python needs 46 lines with tuple sets. Go uses a
+- **Day 3 (grid squares & rotated squares):** B#'s list comprehensions and `List.Fold`s with
+  `Enum.WithIndex` and tuple-keyed `set<(int, int)>` take 46 lines. Python needs 46 lines with tuple sets. Go uses a
   value-type `point` struct key (`map[point]struct{}`). TypeScript has no value-equality tuple keys
   in `Set`, so it packs `(r, c)` into a safe integer key to avoid per-lookup string allocations.
 - **Day 4 (barcode period search across 20,000 positions):** B# (29 lines) matches Python (28 lines)
@@ -161,9 +162,9 @@ runtime, and beats or ties Elixir on **Day 2 P2**, **Day 4 P1**, and **Day 6 P1*
   recursive loop rather than `lists:zip` over `lists:seq`.
 - **Day 3 P1 (B# is 3.36× Elixir):** [`day03.bs`](../Day03/day03.bs) wrote
   `for int a in Cols(row) for int b in Cols(row) when b > a`, which re-parsed `Cols(row)` on every
-  outer `a` and materialised the full edge list before `List.Filter`. Elixir precomputes `row_cols`
-  once and counts via `Enum.reduce`. Day 3 was changed on 2026-12-06, after these runs; see the
-  Apple Silicon section.
+  outer `a`, and it materialises the full edge list before `List.Filter`. Elixir precomputes
+  `row_cols` once and counts via `Enum.reduce`. The re-parse was taken out on 2026-12-06, after these
+  runs; the edge list is still built. See the Apple Silicon section.
 - **Day 1 (B# is ~1.9–2.1× Elixir):** [`Input.Ints`](../Input/input.bs) validates UTF-8 via
   `ValidateAs<string>`, splits keeping empty pieces then filters them, and folds with a `Map.Update`
   closure per line; Elixir uses `String.split("\n", trim: true)` and `Enum.frequencies/1`.
@@ -262,12 +263,13 @@ language. Each table gives the median and the minimum of 15 timed calls.
   whole list of candidate pairs and then filtered it, because a `when` may not call a function. The
   Elixir port counts inside one `Enum.reduce` and never builds that list. An Erlang comprehension
   written the B# way would do the same work, so neither gap was in what `bsc` emits.
-- **Day 3 was changed after these runs** (2026-12-06): each row's columns are now read once, and
-  part two counts in a `List.Fold` instead of listing every pair. The table above was not re-run.
-  Timed on the same M4 with its own loop (a fresh process per call, median of 17), B# Day 3 went
-  from 10.7 to 1.7 ms in part one and from 48 to 22 ms in part two, with the same answers; Elixir
-  above is 0.83 and 18.25 ms. Those two numbers are not from `run.sh`, so they are not in the
-  tables.
+- **Day 3 was changed after these runs** (2026-12-06), and the tables above were not re-run. Each
+  part now works out every row's columns once and reads both the set of trees and the pairs from
+  them. Part two counts in a `List.Fold` instead of listing every pair first; part one still lists
+  its edges and filters them, which is small. Same answers. Part one went from 10.9–11.2 ms to
+  1.0–1.3 ms and part two from 46–53 ms to 22–25 ms, both timed on the M4 with a loop of their own, not `run.sh`: each call in a fresh process
+  after two warm-up calls, the median of 17, on OTP 28.5, old and new run twice each. Being taken another way,
+  these four numbers are for comparing old with new, not with the tables.
 - **Days 1 and 2 are under a millisecond in every language.** Day 1's 1.9× was not
   profiled. The B# version reads through [`Input.Ints`](../Input/input.bs), which validates the
   text and filters empty lines, and tallies with a `Map.Update` fold
