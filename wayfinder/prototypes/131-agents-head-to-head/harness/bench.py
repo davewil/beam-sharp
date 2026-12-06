@@ -620,7 +620,8 @@ def cmd_run_one(args):
             break
         prompt = feedback_text(grades)
     final_files = solution_files(lang, wd)
-    os.makedirs(f"{RESULTS}/solutions/{runid}", exist_ok=True)
+    shutil.rmtree(f"{RESULTS}/solutions/{runid}", ignore_errors=True)
+    os.makedirs(f"{RESULTS}/solutions/{runid}")
     for p in final_files:
         shutil.copy(p, f"{RESULTS}/solutions/{runid}/")
     calls = read_calls(logd)
@@ -807,7 +808,21 @@ def cmd_rescore(args):
         print(runid, res["arm"], res["day"], res["versions"], res["attempts_to_correct"])
 
 
-REFUSAL = re.compile(r"\.bs:(\d+):\d+: error: (.*?)(?:\\n|\n|$)")
+REFUSAL = re.compile(r"\.bs:(\d+):\d+: error: ([^\n]*)")
+
+
+def tool_result_texts(path):
+    """The text of every tool result in one session transcript."""
+    for e in session_events(path):
+        content = e.get("message", {}).get("content") if isinstance(e.get("message"), dict) else None
+        if e.get("type") != "user" or not isinstance(content, list):
+            continue
+        for c in content:
+            if not (isinstance(c, dict) and c.get("type") == "tool_result"):
+                continue
+            t = c.get("content")
+            yield t if isinstance(t, str) else " ".join(
+                x.get("text", "") for x in t or [] if isinstance(x, dict))
 
 
 def refusal_class(msg):
@@ -832,16 +847,16 @@ def cmd_refusals(args):
         for n in sorted(os.listdir(logd)):
             if not n.startswith("session"):
                 continue
-            with open(f"{logd}/{n}") as f:
-                for line in f:
-                    for m in REFUSAL.finditer(line):
-                        key = (m.group(1), m.group(2)[:60])
+            for text in tool_result_texts(f"{logd}/{n}"):
+                    for m in REFUSAL.finditer(text):
+                        msg = m.group(2).strip()
+                        key = (m.group(1), msg[:60])
                         if key in seen:
                             continue
                         seen.add(key)
                         out.append({"runid": runid, "arm": spec["arm"], "day": spec["day"],
-                                    "line": int(m.group(1)), "message": m.group(2)[:200],
-                                    "class": refusal_class(m.group(2))})
+                                    "line": int(m.group(1)), "message": msg[:200],
+                                    "class": refusal_class(msg)})
     with open(f"{RESULTS}/bsharp-refusals.json", "w") as f:
         json.dump(out, f, indent=1)
     counts = {}
@@ -1017,7 +1032,7 @@ def cmd_table(args):
             "median_lines": median([r["lines_nonblank"] for r in solved]),
             "read_yes": sum(1 for x in rd if x.get("verdict") == "yes"),
             "read_accurate": sum(1 for x in rd if x.get("accuracy") == "correct"),
-            "median_wall_s": median([r["wall_s"] for r in rs]),
+            "median_wall_s": round(median([r["wall_s"] for r in rs]), 1),
             "cost_usd": round(sum((u.get("total_cost_usd") or 0) for r in rs for u in r["usage"]), 2),
             "outside_path_attempts": sum(len(r["outside_paths"]) for r in rs),
         }

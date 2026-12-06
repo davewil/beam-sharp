@@ -44,23 +44,7 @@
   "arm": "bs-primed",
   "day": 3,
   "line": 50,
-  "message": "syntax error before: ",
-  "class": "syntax"
- },
- {
-  "runid": "3f4ab1d10d",
-  "arm": "bs-primed",
-  "day": 3,
-  "line": 50,
-  "message": "syntax error before:\",\"is_error\":true,\"tool_use_id\":\"toolu_012GoXNEAeFmDCpSxkqA33SK\"}]},\"parent_tool_use_id\":null,\"session_id\":\"fbae9087-a047-484c-a7db-c627b67437a7\",\"uuid\":\"7780a064-1d09-4310-863b-51",
-  "class": "syntax"
- },
- {
-  "runid": "3f4ab1d10d",
-  "arm": "bs-primed",
-  "day": 3,
-  "line": 50,
-  "message": "syntax error before:\",\"tool_result_meta\":[{\"id\":\"toolu_012GoXNEAeFmDCpSxkqA33SK\",\"permission_decision\":{\"decision\":\"accept\",\"source\":\"config\",\"reason_type\":\"subcommandResults\"}}]}",
+  "message": "syntax error before:",
   "class": "syntax"
  },
  {
@@ -76,15 +60,7 @@
   "arm": "bs-cold",
   "day": 6,
   "line": 99,
-  "message": "syntax error before: 'Local'\",\"is_error\":true,\"tool_use_id\":\"toolu_01YVcV919ey4sod5LwPizczB\"}]},\"parent_tool_use_id\":null,\"session_id\":\"43e23fbb-c93c-47da-944c-91a0a252ee56\",\"uuid\":\"79ccd39d-78c7-443a",
-  "class": "syntax"
- },
- {
-  "runid": "42f706957d",
-  "arm": "bs-cold",
-  "day": 6,
-  "line": 99,
-  "message": "syntax error before: 'Local'\",\"tool_result_meta\":[{\"id\":\"toolu_01YVcV919ey4sod5LwPizczB\",\"permission_decision\":{\"decision\":\"accept\",\"source\":\"config\",\"reason_type\":\"rule\"}}]}",
+  "message": "syntax error before: 'Local'",
   "class": "syntax"
  },
  {
@@ -124,15 +100,7 @@
   "arm": "bs-cold",
   "day": 6,
   "line": 6,
-  "message": "syntax error before: '->'\",\"is_error\":true,\"tool_use_id\":\"toolu_01J5N2P4iGoo8Ch4PwnDXSU5\"}]},\"parent_tool_use_id\":null,\"session_id\":\"4f0e2ad6-b8bd-4786-8d58-d2b66eb0c899\",\"uuid\":\"e6f5cc09-174a-4394-87",
-  "class": "syntax"
- },
- {
-  "runid": "53b48d6268",
-  "arm": "bs-cold",
-  "day": 6,
-  "line": 6,
-  "message": "syntax error before: '->'\",\"tool_result_meta\":[{\"id\":\"toolu_01J5N2P4iGoo8Ch4PwnDXSU5\",\"permission_decision\":{\"decision\":\"accept\",\"source\":\"config\",\"reason_type\":\"subcommandResults\"}}]}",
+  "message": "syntax error before: '->'",
   "class": "syntax"
  },
  {
@@ -140,15 +108,7 @@
   "arm": "bs-cold",
   "day": 6,
   "line": 57,
-  "message": "syntax error before: pins1\",\"is_error\":true,\"tool_use_id\":\"toolu_01PWbxi7AgnNTSeipg95rAoh\"}]},\"parent_tool_use_id\":null,\"session_id\":\"4f0e2ad6-b8bd-4786-8d58-d2b66eb0c899\",\"uuid\":\"b8188f2d-657f-4e6c-a",
-  "class": "syntax"
- },
- {
-  "runid": "53b48d6268",
-  "arm": "bs-cold",
-  "day": 6,
-  "line": 57,
-  "message": "syntax error before: pins1\",\"tool_result_meta\":[{\"id\":\"toolu_01PWbxi7AgnNTSeipg95rAoh\",\"permission_decision\":{\"decision\":\"accept\",\"source\":\"config\",\"reason_type\":\"subcommandResults\"}}]}",
+  "message": "syntax error before: pins1",
   "class": "syntax"
  },
  {
@@ -216,43 +176,11 @@
   "class": "syntax"
  },
  {
-  "runid": "76b950c76b",
-  "arm": "bs-primed",
-  "day": 5,
-  "line": 5,
-  "message": "syntax error before: '->'\",\"is_error\":true,\"tool_use_id\":\"toolu_01HmZCnZNg3cR5Ts4CYSVGvK\"}]},\"parent_tool_use_id\":null,\"session_id\":\"743d2b9b-04c6-40de-81d1-61caf2ce0f78\",\"uuid\":\"19dc3028-f8ab-4d39-82",
-  "class": "syntax"
- },
- {
-  "runid": "76b950c76b",
-  "arm": "bs-primed",
-  "day": 5,
-  "line": 5,
-  "message": "syntax error before: '->'\",\"tool_result_meta\":[{\"id\":\"toolu_01HmZCnZNg3cR5Ts4CYSVGvK\",\"permission_decision\":{\"decision\":\"accept\",\"source\":\"config\",\"reason_type\":\"subcommandResults\"}}]}",
-  "class": "syntax"
- },
- {
   "runid": "8649407180",
   "arm": "bs-cold",
   "day": 4,
   "line": 22,
   "message": "syntax error before: '>'",
-  "class": "syntax"
- },
- {
-  "runid": "8649407180",
-  "arm": "bs-cold",
-  "day": 4,
-  "line": 22,
-  "message": "syntax error before: '>'\",\"is_error\":true,\"tool_use_id\":\"toolu_01NCg7zo5vRgrWNWmxqynHGf\"}]},\"parent_tool_use_id\":null,\"session_id\":\"7786b441-9d2e-4f6b-9148-793354fc6aca\",\"uuid\":\"036a5456-5d3c-460f-89f",
-  "class": "syntax"
- },
- {
-  "runid": "8649407180",
-  "arm": "bs-cold",
-  "day": 4,
-  "line": 22,
-  "message": "syntax error before: '>'\",\"tool_result_meta\":[{\"id\":\"toolu_01NCg7zo5vRgrWNWmxqynHGf\",\"permission_decision\":{\"decision\":\"accept\",\"source\":\"config\",\"reason_type\":\"subcommandResults\"}}]}",
   "class": "syntax"
  },
  {
@@ -276,7 +204,7 @@
   "arm": "bs-primed",
   "day": 6,
   "line": 102,
-  "message": "syntax error before: '=>'\",\"is_error\":false}]},\"parent_tool_use_id\":null,\"session_id\":\"d022f5f5-6ef7-4998-800c-391429d39359\",\"uuid\":\"cb35d1cc-5db2-425d-bf5c-ecdc112db9bc\",\"timestamp\":\"2026-12-06T23:30",
+  "message": "syntax error before: '=>'",
   "class": "syntax"
  },
  {
@@ -316,15 +244,7 @@
   "arm": "bs-cold",
   "day": 3,
   "line": 38,
-  "message": "syntax error before: '->'\",\"is_error\":true,\"tool_use_id\":\"toolu_01WCsrQxF8nW9mDJN6Ja5brJ\"}]},\"parent_tool_use_id\":null,\"session_id\":\"3a0cbe9b-54a6-4e74-9267-b4b188e7daf3\",\"uuid\":\"29278c10-8dd2-4a78-b4",
-  "class": "syntax"
- },
- {
-  "runid": "c24d7bc5c9",
-  "arm": "bs-cold",
-  "day": 3,
-  "line": 38,
-  "message": "syntax error before: '->'\",\"tool_result_meta\":[{\"id\":\"toolu_01WCsrQxF8nW9mDJN6Ja5brJ\",\"permission_decision\":{\"decision\":\"accept\",\"source\":\"config\",\"reason_type\":\"subcommandResults\"}}]}",
+  "message": "syntax error before: '->'",
   "class": "syntax"
  },
  {
@@ -340,7 +260,7 @@
   "arm": "bs-cold",
   "day": 6,
   "line": 123,
-  "message": "syntax error before: p1\",\"is_error\":false}]},\"parent_tool_use_id\":null,\"session_id\":\"571e16b1-cc7c-4d23-a3ac-6956e870473e\",\"uuid\":\"62f86efa-c93d-4423-8b50-0df2689c715e\",\"timestamp\":\"2026-12-06T23:26:2",
+  "message": "syntax error before: p1",
   "class": "syntax"
  },
  {
@@ -348,7 +268,7 @@
   "arm": "bs-cold",
   "day": 6,
   "line": 127,
-  "message": "syntax error before: 'Place'\",\"is_error\":false}]},\"parent_tool_use_id\":null,\"session_id\":\"571e16b1-cc7c-4d23-a3ac-6956e870473e\",\"uuid\":\"3fda2781-30b9-4c58-9ff7-a8ceb46bf051\",\"timestamp\":\"2026-12-06T23",
+  "message": "syntax error before: 'Place'",
   "class": "syntax"
  },
  {
@@ -356,7 +276,7 @@
   "arm": "bs-cold",
   "day": 6,
   "line": 143,
-  "message": "syntax error before: 'At'\",\"is_error\":false}]},\"parent_tool_use_id\":null,\"session_id\":\"571e16b1-cc7c-4d23-a3ac-6956e870473e\",\"uuid\":\"136ca281-280f-4f86-9a22-e3403baa5afc\",\"timestamp\":\"2026-12-06T23:26",
+  "message": "syntax error before: 'At'",
   "class": "syntax"
  },
  {
@@ -404,15 +324,7 @@
   "arm": "bs-primed",
   "day": 6,
   "line": 52,
-  "message": "syntax error before: switch\",\"is_error\":true,\"tool_use_id\":\"toolu_011JgLtaxxobsBqkZWYAxmpv\"}]},\"parent_tool_use_id\":null,\"session_id\":\"22326235-89f8-4084-9544-ca4dbaae2625\",\"uuid\":\"a36c9109-f26d-45e5-",
-  "class": "syntax"
- },
- {
-  "runid": "c5398266b1",
-  "arm": "bs-primed",
-  "day": 6,
-  "line": 52,
-  "message": "syntax error before: switch\",\"tool_result_meta\":[{\"id\":\"toolu_011JgLtaxxobsBqkZWYAxmpv\",\"permission_decision\":{\"decision\":\"accept\",\"source\":\"config\",\"reason_type\":\"subcommandResults\"}}]}",
+  "message": "syntax error before: switch",
   "class": "syntax"
  },
  {

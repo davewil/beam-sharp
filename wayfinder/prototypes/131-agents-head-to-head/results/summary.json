@@ -14,7 +14,7 @@
   "median_lines": 36.5,
   "read_yes": 14,
   "read_accurate": 18,
-  "median_wall_s": 18.049999999999997,
+  "median_wall_s": 18.0,
   "cost_usd": 0.72,
   "outside_path_attempts": 6,
   "per_day": {
@@ -239,7 +239,7 @@
   "median_lines": 52.0,
   "read_yes": 16,
   "read_accurate": 18,
-  "median_wall_s": 48.95,
+  "median_wall_s": 49.0,
   "cost_usd": 4.17,
   "outside_path_attempts": 6,
   "per_day": {

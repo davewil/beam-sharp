@@ -20,7 +20,7 @@ def panels(s):
          lambda a: s[a]["mean_attempts_to_correct"], "{:.1f}"),
         ("Compiled at the first attempt", "runs that compiled at their first version",
          lambda a: s[a]["compiled_first"], "{:d}"),
-        ("Faults the compiler caught", "versions refused at compile time, all 18 runs",
+        ("Faults the compiler caught", "versions refused at compile time, all runs",
          lambda a: s[a]["versions_compile_error"] + s[a]["versions_type_warning"], "{:d}"),
         ("Faults found only by running", "versions that compiled and then crashed",
          lambda a: s[a]["versions_runtime_error"], "{:d}"),
@@ -63,8 +63,8 @@ def main():
     for n, (title, sub, fn, fmt) in enumerate(ps):
         x0 = 20 + (n % cols) * pw
         y0 = 70 + (n // cols) * ph
-        vals = [fn(a) or 0 for a, _, _ in ARMS]
-        top = max(vals) or 1
+        vals = [fn(a) for a, _, _ in ARMS]
+        top = max([v for v in vals if v is not None] or [0]) or 1
         out.append(f'<text class="t" x="{x0}" y="{y0 + 14}" font-size="13" font-weight="600">'
                    f'{esc(title)}</text>')
         out.append(f'<text class="s" x="{x0}" y="{y0 + 30}" font-size="11">{esc(sub)}</text>')
@@ -76,6 +76,9 @@ def main():
             w = bw * v / top
             out.append(f'<text class="t" x="{bx - 8}" y="{y + 14}" font-size="12" '
                        f'text-anchor="end">{esc(label)}</text>')
+            if v is None:
+                out.append(f'<text class="s" x="{bx + 6}" y="{y + 14}" font-size="12">no solved run</text>')
+                continue
             if v == 0:
                 w = 0
             else:

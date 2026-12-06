@@ -34,7 +34,7 @@
 <path d="M452,194 h92.88888888888889 a4,4 0 0 1 4,4 v10 a4,4 0 0 1 -4,4 h-92.88888888888889 z" fill="#f2a600"><title>B# primed: 8</title></path>
 <text class="t" x="554.8888888888889" y="206" font-size="12">8</text>
 <text class="t" x="20" y="254" font-size="13" font-weight="600">Faults the compiler caught</text>
-<text class="s" x="20" y="270" font-size="11">versions refused at compile time, all 18 runs</text>
+<text class="s" x="20" y="270" font-size="11">versions refused at compile time, all runs</text>
 <line class="g" x1="92" y1="280" x2="92" y2="384" stroke-width="1"/>
 <text class="t" x="84" y="298" font-size="12" text-anchor="end">Elixir</text>
 <text class="t" x="98" y="298" font-size="12">0</text>
@@ -79,14 +79,14 @@
 <text class="s" x="380" y="440" font-size="11">median seconds</text>
 <line class="g" x1="452" y1="450" x2="452" y2="554" stroke-width="1"/>
 <text class="t" x="444" y="468" font-size="12" text-anchor="end">Elixir</text>
-<path d="M452,456 h76.3861082737487 a4,4 0 0 1 4,4 v10 a4,4 0 0 1 -4,4 h-76.3861082737487 z" fill="#257de0"><title>Elixir: 18s</title></path>
-<text class="t" x="538.3861082737487" y="468" font-size="12">18s</text>
+<path d="M452,456 h76.08163265306122 a4,4 0 0 1 4,4 v10 a4,4 0 0 1 -4,4 h-76.08163265306122 z" fill="#257de0"><title>Elixir: 18s</title></path>
+<text class="t" x="538.0816326530612" y="468" font-size="12">18s</text>
 <text class="t" x="444" y="494" font-size="12" text-anchor="end">Gleam</text>
-<path d="M452,482 h106.44739530132789 a4,4 0 0 1 4,4 v10 a4,4 0 0 1 -4,4 h-106.44739530132789 z" fill="#f47230"><title>Gleam: 25s</title></path>
-<text class="t" x="568.4473953013279" y="494" font-size="12">25s</text>
+<path d="M452,482 h106.33469387755103 a4,4 0 0 1 4,4 v10 a4,4 0 0 1 -4,4 h-106.33469387755103 z" fill="#f47230"><title>Gleam: 25s</title></path>
+<text class="t" x="568.334693877551" y="494" font-size="12">25s</text>
 <text class="t" x="444" y="520" font-size="12" text-anchor="end">B# cold</text>
-<path d="M452,508 h199.9713993871297 a4,4 0 0 1 4,4 v10 a4,4 0 0 1 -4,4 h-199.9713993871297 z" fill="#00b894"><title>B# cold: 46s</title></path>
-<text class="t" x="661.9713993871297" y="520" font-size="12">46s</text>
+<path d="M452,508 h199.76326530612243 a4,4 0 0 1 4,4 v10 a4,4 0 0 1 -4,4 h-199.76326530612243 z" fill="#00b894"><title>B# cold: 46s</title></path>
+<text class="t" x="661.7632653061224" y="520" font-size="12">46s</text>
 <text class="t" x="444" y="546" font-size="12" text-anchor="end">B# primed</text>
 <path d="M452,534 h214.0 a4,4 0 0 1 4,4 v10 a4,4 0 0 1 -4,4 h-214.0 z" fill="#f2a600"><title>B# primed: 49s</title></path>
 <text class="t" x="676.0" y="546" font-size="12">49s</text>
