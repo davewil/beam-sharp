@@ -1,8 +1,8 @@
 # 132 — May a guard use a standard operation the BEAM allows in a guard?
 
 Type: grilling
-Status: open — [ENG-1152](https://linear.app/davewil/issue/ENG-1152). Raised 2026-12-06 by David from
-the agent head-to-head ([ticket 131](131-agents-writing-bsharp-head-to-head.md))
+Status: resolved 2026-12-06 — [ENG-1152](https://linear.app/davewil/issue/ENG-1152). Raised and
+decided 2026-12-06 by David from the agent head-to-head ([ticket 131](131-agents-writing-bsharp-head-to-head.md))
 Blocked by: —
 
 ## Why this is raised
@@ -86,12 +86,31 @@ switches on the answer, which is what the message tells them to do.
   and a comprehension `when`, beside the refusal of a user call that stays. `LANGUAGE.md` §2's
   guard vocabulary names the five.
 
-## Held until Q1 is answered
+## Decision
+
+**Q1 answered 2026-12-06 (David): yes.** `Below` compiles as written. A guard, a switch-arm guard
+and a comprehension's `when` may use `Set.Has`, `Map.Has`, `Set.Size`, `Map.Size` and
+`List.Length`. The build is the compiler change listed under Q1. A call to any other function in
+a guard, the programmer's own included, is refused as before.
+
+## Still held
 
 **`Map.Get` in a guard.** It lowers to `maps:get/2`, whose guard counterpart is `erlang:map_get/2`.
 A missing key crashes in a body but only fails the clause in a guard, so the same spelling would
-behave two ways. That question follows Q1 only if Q1 is yes.
+behave two ways. It stays refused in a guard until a program needs it there.
 
 ## Decisions entry
 
-Not yet resolved.
+<!-- This ticket's entry. Read whole, here; the map (ENG-165) carries one line. -->
+
+```decisions-entry
+- [A standard operation in a guard](issues/132-a-standard-operation-in-a-guard.md)
+  — **A guard, a switch-arm guard and a comprehension's `when` may use `Set.Has`, `Map.Has`,
+  `Set.Size`, `Map.Size` and `List.Length`**, the five standard operations that compile to a BEAM
+  guard function and cannot fail on a value of their type. In a guard, `Has` emits
+  `erlang:is_map_key/2` in place of `maps:is_key/2`. A guard call credits nothing toward
+  exhaustiveness, so the fallback clause stays required. Any other call in a guard is refused as
+  before (F41). Raised and decided 2026-12-06 by David from the agent head-to-head, where 4 of 18
+  primed runs hit this refusal ([ENG-1152](https://linear.app/davewil/issue/ENG-1152)). Still held:
+  `Map.Get`, which crashes in a body but only fails a guard.
+```
