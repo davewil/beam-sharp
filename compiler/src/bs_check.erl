@@ -3444,12 +3444,12 @@ lambda_unexpected_at(Args, {error, L, _Fn, lambda_without_expectation}) ->
 lambda_unexpected_at(_Args, _E) ->
     false.
 
-%% Where the lambdas are that an expression passes its expectation on to: the
-%% forms `expected/4` hands an expected type down through, and no others.
+%% Where the lambdas are that an argument passes its expectation on to: the
+%% forms `expected/4` hands an expected type down through. A block is not
+%% among them, since no argument can be one.
 fed_lambdas({e_lambda, L, _, _})      -> [L];
-fed_lambdas({e_switch, _, _, Arms})   -> lists:append([fed_lambdas(element(tuple_size(A), A))
-                                                       || A <- Arms]);
-fed_lambdas({e_block, _, _, Final})   -> fed_lambdas(Final);
+fed_lambdas({e_switch, _, _, Arms})   -> lists:append([fed_lambdas(Body)
+                                                       || {arm, _, _, _, Body} <- Arms]);
 fed_lambdas({e_map, _, Fields})       -> lists:append([fed_lambdas(V) || {_, V} <- Fields]);
 fed_lambdas({e_tuple, _, Es})         -> lists:append([fed_lambdas(E) || E <- Es]);
 fed_lambdas({e_list, _, Items, Rest}) -> lists:append([fed_lambdas(E) || E <- Items])

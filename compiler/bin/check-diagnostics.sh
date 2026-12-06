@@ -219,22 +219,23 @@ if [ "${1:-}" = "--self-test" ]; then
     expect "the JSON channel does not round-trip the term" "$CTL/textual" \
         "an encoder that sends the declared arities as text"
 
-    # CONTROL 7b — the two rows added on 2026-12-06 forgotten, and the two
-    # older ones kept. `Arity` and `Bare` still round-trip, so this is red
-    # only because `Sized` and `Marked` are among the fixtures.
-    fresh "$CTL/standard"
-    sed -i.bak 's/^\(integer_list(unknown_reserved_operation, declared)  *\)-> true;$/\1-> false;/; s/^\(integer_list(no_second_form, takes)  *\)-> true;$/\1-> false;/' \
-        "$CTL/standard/bs_diag.erl"
-    rm -f "$CTL/standard/bs_diag.erl.bak"
-    if [ "$(grep -c '^integer_list(.*-> false;' "$CTL/standard/bs_diag.erl")" -ne 2 ]; then
-        echo "SELF-TEST FAILED: control 7b could not build its defect — the two rows"
-        echo "                  for a standard operation's arities are no longer spelled"
-        echo "                  \`integer_list(unknown_reserved_operation, declared) -> true;\`"
-        echo "                  and \`integer_list(no_second_form, takes) -> true;\`"
-        st_fail=1
-    fi
-    expect "the JSON channel does not round-trip the term" "$CTL/standard" \
-        "an encoder that sends a standard operation's arities as text"
+    # CONTROLS 7b and 7c — one of the two rows added on 2026-12-06 forgotten,
+    # and every other row kept. Three fixtures still round-trip each time, so
+    # 7b is red only because `Sized` is among them and 7c only because
+    # `Marked` is.
+    for one in "sized unknown_reserved_operation declared" "marked no_second_form takes"; do
+        set -- $one
+        fresh "$CTL/$1"
+        sed -i.bak "s/^\\(integer_list($2, $3)  *\\)-> true;\$/\\1-> false;/" "$CTL/$1/bs_diag.erl"
+        rm -f "$CTL/$1/bs_diag.erl.bak"
+        if [ "$(grep -c '^integer_list(.*-> false;' "$CTL/$1/bs_diag.erl")" -ne 1 ]; then
+            echo "SELF-TEST FAILED: the control for $2 could not build its defect — the row"
+            echo "                  is no longer spelled \`integer_list($2, $3) -> true;\`"
+            st_fail=1
+        fi
+        expect "the JSON channel does not round-trip the term" "$CTL/$1" \
+            "an encoder that sends the arities under $2 as text"
+    done
 
     # CONTROL 8 — a string left as integers: the conversion that is the whole
     # of this feature's compiler delta, removed. `json:encode` on the raw

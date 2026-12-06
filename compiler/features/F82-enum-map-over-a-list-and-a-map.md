@@ -82,7 +82,8 @@ Over `{ "nut" = 2, "bolt" = 5, "washer" = 40 }`, `Stock` prints `47` and `Low` w
   rows that were generated already: `bs@Enum@SortBy@2@list` and `bs@Enum@WithIndex@1@list`.
 - **A first argument already refused picks no row by its type, so the row is picked by what
   fits.** The first row the rest of the call is well typed under; failing that, the first whose
-  lambda has that row's number of parameters, so the lambda's body is read and what it gets
+  lambda has that row's number of parameters (a lambda written as the argument, or in a
+  `switch` arm, tuple, list or brace there, which is where the row's function type reaches), so the lambda's body is read and what it gets
   wrong is reported. Before 2026-12-06 the list's row was taken whatever the lambda's shape,
   and a two-parameter lambda was told it had no arrow to take its type from.
 - **An argument that may be a list or a map is refused once, naming both**, by F78's check.
@@ -113,4 +114,4 @@ row answering a map, which the outer call cannot take.
 | F82.8 | `Enum.Map(Nope(m), (k, v) => v)`, where nothing declares `Nope` | one error, naming `Nope/1`; the lambda is not blamed as well |
 | F82.9 | `Enum.Map(Nope(m), (k, v) => Other(v))`; the same with `v => Other(v)` | two errors each, naming `Nope/1` and `Other/1`; neither says the lambda has *"no arrow to take its type from"* |
 | F82.11 | `Enum.Map(Nope(m), b switch { true => (k, v) => Other(v), false => (k, v) => v })` | two errors, `Nope/1` and `Other/1`: lambdas in the arms of a `switch` are the call's own, and choose the map's row |
-| F82.10 | `Enum.Map(Nope(m), (k, v) => List.Map(v, (a, b) => a))`; `Enum.Map(Nope(x => x), (k, v) => Other(v))` | the first blames the inner lambda, which no row would fit, and not the outer; the second reports `Other/1`. A lambda that is not this call's own argument does not choose its row |
+| F82.10 | `Enum.Map(Nope(m), (k, v) => List.Map(v, (a, b) => a))`; `Enum.Map(Nope(x => x), (k, v) => Other(v))` | the first blames the inner lambda, which no row would fit, and not the outer; the second reports `Other/1`. A lambda in another call's arguments does not choose this call's row |

@@ -102,8 +102,7 @@ largest counts.
   it when it is built.
 - **A call nothing answers is the one complaint.** A lambda an argument would have handed its
   type to had nothing to be typed by, and that is not reported beside the refusal: the argument
-  itself, or one in a `switch` arm, a block's last expression, a tuple, a list or a brace
-  there. A lambda in another call's arguments is reported as it is anywhere.
+  itself, or one in a `switch` arm, a tuple, a list or a brace there. A lambda in another call's arguments is reported as it is anywhere.
 - **An operation with one form says so by its own name.** `List.?Sum(xs)` is refused as
   `no_second_form`, *"`List.Sum` has no second form"*, listing the pairs the qualifier does
   have. An operation the qualifier lacks under either form is the existing
@@ -209,6 +208,6 @@ three ending in the atom `nothing`. The import chunk still shows that no `Map` m
 | F81.19 | `Int.?FromString(n)` of an `int` | refused, naming `Int.?FromString` |
 | F81.20 | `List.?Sum(xs)` | the refusal ends *"Write `List.Sum(...)`, which takes 1 argument."* |
 | F81.21 | `Map.?Update(m, "a", n => n + 1)` | one error: *"`Map.?Update` is not built yet"* and *"`Map.Update(...)` takes 4 arguments"*; not *"has no second form"*, and the lambda is not blamed |
-| F81.23 | `Map.?Update(m, "a")`, the marked call at another arity | *"`Map.?Update` is not built yet"* too: the pair is named by its operation, not by the arity written |
-| F81.24 | `List.Frobnicate(xs, b switch { true => x => x + 1, false => x => x })`; `List.Frobnicate(xs, [x => x + 1])`; `List.?Sum(Wrap(xs, x => x + 1))` where `Wrap` takes an `int` there | one error each for the first two; the third reports the lambda too, since it is `Wrap`'s argument |
+| F81.23 | `Map.?Update(m, "a")`, the marked call at another arity | *"`Map.?Update` is not built yet"* too, as is the call with four arguments: the pair is named by its operation, not by the arity written |
+| F81.24 | `List.Frobnicate(xs, b switch { true => x => x + 1, false => x => x })`; the same with `[x => x + 1]`, `[x => x, ..[y => y]]`, `(x => x + 1, 2)` and `{ F = x => x + 1 }`; `List.?Sum(Wrap(xs, x => x + 1))` where `Wrap` takes an `int` there | one error each for the first five; the last reports the lambda too, since it is `Wrap`'s argument |
 | F81.22 | `List.Frobnicate(xs, x => x + 1)` | one error, *"no operation of that name"*; the lambda is not blamed |

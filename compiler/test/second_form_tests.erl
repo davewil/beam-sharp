@@ -299,7 +299,10 @@ an_unanswered_call_blames_only_another_calls_lambda_test() ->
          has(Out, "no operation of that name"),
          ?assertEqual(1, errors(Out))
      end || Arg <- ["b switch { true => x => x + 1, false => x => x }",
-                    "[x => x + 1]"]],
+                    "[x => x + 1]",
+                    "[x => x, ..[y => y]]",
+                    "(x => x + 1, 2)",
+                    "{ F = x => x + 1 }"]],
     Other = compile("public int Go(list<int> xs)\n"
                     "Go(xs) -> List.?Sum(Wrap(xs, x => x + 1))\n"
                     "list<int> Wrap(list<int> xs, int n)\n"
@@ -311,11 +314,13 @@ an_unanswered_call_blames_only_another_calls_lambda_test() ->
 %% F81.23 — the pair is named by its operation, whatever arity the marked
 %% call was written at.
 a_pair_not_built_is_told_so_at_any_arity_test() ->
-    Out = compile("public map<string, int> Go(map<string, int> m)\n"
-                  "Go(m) -> Map.?Update(m, \"a\")\n"),
-    bad_rc(Out),
-    has(Out, "`Map.?Update` is not built yet"),
-    lacks(Out, "has no second form").
+    [begin
+         Out = compile("public map<string, int> Go(map<string, int> m)\n"
+                       "Go(m) -> Map.?Update(m, \"a\"" ++ More ++ ")\n"),
+         bad_rc(Out),
+         has(Out, "`Map.?Update` is not built yet"),
+         lacks(Out, "has no second form")
+     end || More <- ["", ", 1, n => n + 1"]].
 
 %% F81.22 — a call the qualifier does not answer is the one complaint: a
 %% lambda among its arguments is not blamed for having nothing to be typed by.

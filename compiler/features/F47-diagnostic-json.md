@@ -3,7 +3,7 @@
 **Status**      **done 2026-09-15** · [ENG-298](https://linear.app/davewil/issue/ENG-298) —
                 14 tests in `diagnostic_json_tests`, a `json` entry in the batch manifest test
                 and one pin in `api_tests`; 945 in the suite, up from 931.
-                `check-diagnostics.sh` gained check 5 and controls 6, 7 and 8; check 5 and
+                `check-diagnostics.sh` gained check 5 and controls 6, 7 and 8 (7b and 7c on 2026-12-06); check 5 and
                 control 6 seen red on the tree before the encoder existed, control 7 and F47.12
                 red against the first cut's encoder
 **Implements**  [ticket 23](../../wayfinder/issues/23-what-the-language-owes-an-agent.md) §5, the
@@ -125,9 +125,10 @@ mismatch and not an agreement — with one honest exception: the fact that `decl
 integers under the arity tags is a fact about the schema, which no normaliser can derive, so the
 gate states it by hand. Control 6 drops `tag` before encoding; control 7 makes the encoder forget
 the roster, which is the first cut's defect exactly, and is red only because the `wire` fixtures
-reach the tags; control 7b forgets only the two rows for a standard operation's arities, and is
-red only because `Sized` and `Marked` are among those fixtures; control 8 removes the charlist conversion, so the encoder emits what the
-platform emitted before this feature. All four require the red to name the round trip.
+reach the tags; controls 7b and 7c each forget one of the two rows for a standard operation's arities, and
+are red only because `Sized`, for the first, and `Marked`, for the second, are among those
+fixtures; control 8 removes the charlist conversion, so the encoder emits what the
+platform emitted before this feature. All five require the red to name the round trip.
 
 ## What the build found
 
