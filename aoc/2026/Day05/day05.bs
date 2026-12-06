@@ -1,0 +1,100 @@
+// Advent of Code 2026, Day 5.
+//
+// The input is one row of buttons. A screen shows a number, 0 to begin with,
+// and each button changes it.
+//   part one: every number the screen can show after at most three presses,
+//             each counted once, added up
+//   part two: the same after any number of presses, on a screen of four
+//             digits, where a press that would show more does nothing
+//
+// THE APPROACH: press every button on every number the last round reached,
+// three rounds over. The numbers a round reaches are kept once each before
+// the next round presses them.
+//
+// Part two goes on until a round reaches nothing new. Only the numbers the
+// last round reached for the first time are pressed. No button here takes the
+// screen below 0 and the limit keeps it to four digits, so there are ten
+// thousand numbers to show, each is pressed from once, and the rounds end.
+
+// What a button does. `:append` and `:swap` keep their digits as text, since
+// both work on the number as it is written.
+type Button = (:append, string) | (:times, int) | (:over, int) | (:swap, string, string) | :oct | :bksp
+
+public int PartOne(string path)
+PartOne(path) -> List.Sum(Reachable(Buttons(path), 3))
+
+// Every number the screen can show after at most `presses` presses, once each.
+private list<int> Reachable(list<Button> buttons, int presses)
+Reachable(buttons, presses) -> Distinct(Within(buttons, [0], presses))
+
+// The numbers in `shown`, and every number that up to `left` more presses
+// reach from them.
+private list<int> Within(list<Button> buttons, list<int> shown, int left)
+Within(_, shown, 0)          -> shown
+Within(buttons, shown, left) -> List.Concat(shown, Within(buttons, Distinct([Press(n, b) for n in shown for b in buttons]), left - 1))
+
+// Each number once. A set is a map underneath, and `Map.Keys` reads its
+// values back as a list.
+private list<int> Distinct(list<int> numbers)
+Distinct(numbers) -> Map.Keys(Set.FromList(numbers))
+
+// What the screen shows after one press.
+private int Press(int shown, Button button) {
+    (0, (:append, digits))     -> Int.FromString(digits),
+    (shown, (:append, digits)) -> Int.FromString($"{shown}{digits}"),
+    (shown, (:times, by))      -> shown * by,
+    (shown, (:over, by))       -> shown / by,
+    (shown, (:swap, old, new)) -> Int.FromString(String.Replace($"{shown}", old, new)),
+    (shown, :oct)              -> Octal(shown),
+    (shown, :bksp)             -> shown / 10
+}
+
+// The number whose decimal digits are `n`'s octal digits.
+private int Octal(int n)
+Octal(n) when n < 8  -> n
+Octal(n) when n >= 8 -> Octal(n / 8) * 10 + n % 8
+
+// The buttons of the file, in its order. Each is written in square brackets
+// with a space before the next.
+private list<Button> Buttons(string path)
+Buttons(path) -> [Button(Bare(written)) for line in Input.Lines(path) for written in String.Split(line, " ")]
+
+private string Bare(string written)
+Bare(written) -> String.Replace(String.Replace(written, "[", ""), "]", "")
+
+private Button Button(string name) {
+    ("oct")       -> :oct,
+    ("bksp")      -> :bksp,
+    (<<"*", by>>) -> (:times, Int.FromString(by)),
+    (<<"/", by>>) -> (:over, Int.FromString(by)),
+    (name)        -> Swap(String.Split(name, "->"))
+}
+
+// A name with an arrow in it swaps one run of digits for another. A name with
+// none is the digits to append.
+private Button Swap(list<string> sides)
+Swap([old, new]) -> (:swap, old, new)
+Swap([digits])   -> (:append, digits)
+Swap(_)          -> raise :not_a_button
+
+public int PartTwo(string path)
+PartTwo(path) -> List.Sum(Map.Keys(Every(Buttons(path), Set.FromList([0]), [0])))
+
+// Every number the screen can show: those `seen` so far, and whatever
+// pressing the `fresh` ones adds.
+private set<int> Every(list<Button> buttons, set<int> seen, list<int> fresh)
+Every(_, seen, [])          -> seen
+Every(buttons, seen, fresh) -> Onward(buttons, seen, Unseen(seen, [Limited(n, Press(n, b)) for n in fresh for b in buttons]))
+
+// Two sets are joined with `Map.Merge`, a set being a map underneath.
+private set<int> Onward(list<Button> buttons, set<int> seen, list<int> fresh)
+Onward(buttons, seen, fresh) -> Every(buttons, Map.Merge(seen, Set.FromList(fresh)), fresh)
+
+// The numbers a round reached that no round before it had, once each.
+private list<int> Unseen(set<int> seen, list<int> reached)
+Unseen(seen, reached) -> Distinct(reached) |> List.Filter(n => Set.Has(seen, n) == false)
+
+// A press that would show more than four digits leaves the screen as it was.
+private int Limited(int shown, int pressed)
+Limited(shown, pressed) when pressed > 9999  -> shown
+Limited(_, pressed) when pressed <= 9999     -> pressed

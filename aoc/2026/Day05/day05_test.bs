@@ -1,0 +1,14 @@
+// The puzzle text gives one row of six buttons and what every number they
+// can reach adds up to. The buttons are puzzle text, so they are not in this
+// repository: put the row in example.txt beside this file.
+//
+// A test names the file it reads, and `aoc/bin/day.sh` runs it in this
+// directory.
+
+public :ok PartOne_test()
+PartOne_test() -> Check.Equal(PartOne("example.txt"), 4268)
+
+// Part two gives what the same row of buttons adds up to with any number of
+// presses, on a screen of four digits.
+public :ok PartTwo_test()
+PartTwo_test() -> Check.Equal(PartTwo("example.txt"), 35332647)
