@@ -2201,24 +2201,28 @@ reserved_form(Key = {'Int', '?FromString', 1}) ->
            "    end.\n",
     erl_text_form(Key, Text);
 %% The item first and its place second, counting from 0 (ticket 126).
-%% `lists:enumerate/2` gives the pairs the other way round, so it would need
-%% this function too; `lists:zip/2` and `lists:seq/2` say it directly.
+%% Single-pass recursive loop avoids `lists:seq`'s throwaway integer list
+%% and three traversals of `Xs`.
 reserved_form(Key = {'Enum', 'WithIndex', 1, list}) ->
-    Text = "with_index(Xs) ->\n"
-           "    lists:zip(Xs, lists:seq(0, length(Xs) - 1)).\n",
-    erl_text_form(Key, Text);
-%% `lists:sort/2` keeps equal elements in the order they came when its
-%% function answers true for them, so the keys are compared with `=<`: under
-%% `<` it would put the later of two equal keys first (ticket 124).
+    Loop = list_to_atom(atom_to_list(reserved_name(Key)) ++ "@loop"),
+    LoopStr = lists:flatten(io_lib:format("~p", [Loop])),
+    Entry = "with_index(Xs) -> " ++ LoopStr ++ "(Xs, 0).\n",
+    Worker = LoopStr ++ "([], _) -> [];\n"
+             ++ LoopStr ++ "([X | Rest], I) -> [{X, I} | "
+             ++ LoopStr ++ "(Rest, I + 1)].\n",
+    erl_text_form(Key, Entry) ++ erl_raw_form(Worker);
 %% Ticket 129: one item for each entry, in `maps:to_list/1`'s order, which is
 %% the order `Map.ToList` answers in.
 reserved_form(Key = {'Enum', 'Map', 2, map}) ->
     Text = "map(M, F) ->\n"
            "    [F(K, V) || {K, V} <- maps:to_list(M)].\n",
     erl_text_form(Key, Text);
+%% Schwartzian transform over `lists:keysort/2`: evaluates `Key` O(N) times
+%% instead of O(N log N) while keeping equal-key elements in their original
+%% order (`lists:keysort/2` is guaranteed stable in OTP; ticket 124).
 reserved_form(Key = {'Enum', 'SortBy', 2, list}) ->
     Text = "sort_by(Xs, Key) ->\n"
-           "    lists:sort(fun(A, B) -> Key(A) =< Key(B) end, Xs).\n",
+           "    [X || {_, X} <- lists:keysort(1, [{Key(X), X} || X <- Xs])].\n",
     erl_text_form(Key, Text);
 %% The map `sets:from_list(Xs, [{version, 2}])` builds, built without `sets`:
 %% that function's return is the opaque `sets:set()`, and Dialyzer refuses
@@ -2252,6 +2256,11 @@ erl_text_form(Key, Text) ->
     {ok, {function, _, _, Arity, Clauses}} = erl_parse:parse_form(Toks),
     [erl_parse:map_anno(fun(_) -> ?A end,
                         {function, ?A, reserved_name(Key), Arity, Clauses})].
+
+erl_raw_form(Text) ->
+    {ok, Toks, _} = erl_scan:string(Text),
+    {ok, Form} = erl_parse:parse_form(Toks),
+    [erl_parse:map_anno(fun(_) -> ?A end, Form)].
 
 %% `ParseAtom` matches the atom's name without source quoting.
 atom_name_pattern(L, A) ->

@@ -449,14 +449,14 @@ judge_int() {
     echo "Int second: Int.?FromString of \"1x\" gave '$second', wanted '(:error, \"1x\")' — ticket 97 Q2 answers the text it could not read"
 }
 
-## `Enum.SortBy` is `lists:sort/2` over a comparison of the keys with `=<`,
-## which keeps equal keys in the order they came (ticket 124).
+## `Enum.SortBy` is a Schwartzian transform over `lists:keysort/2`, which
+## evaluates `Key` once per element and keeps equal keys in order (ticket 124).
 ## `Enum.WithIndex` gives the item and then its place, from 0 (ticket 126).
 ## `Enum.Map` has a row over a list and one over a map, which answers a list
 ## of what its function gave for each entry (ticket 129).
 judge_enum() {
   local kinds index both
-  judge_qualifier "$1" Enum '[2, 6, 4, 5, 3, 1]' 7 lists:sort/2
+  judge_qualifier "$1" Enum '[2, 6, 4, 5, 3, 1]' 7 lists:keysort/2
   kinds="$(cat "$1/Enum/kinds.out")"
   case "$kinds" in
     *"may be a list or a map"*) ;;
@@ -846,7 +846,7 @@ if [ "${1:-}" = "--self-test" ]; then
   ## a sort that is not stable, a sort that ignores the key, and an argument
   ## of two kinds refused only as a list would refuse it.
   E_VALUE='[2, 6, 4, 5, 3, 1]'
-  E_CALLS="erlang:get_module_info/1 erlang:get_module_info/2 lists:sort/2"
+  E_CALLS="erlang:get_module_info/1 erlang:get_module_info/2 lists:keysort/2"
   E_BARE="error: \`Enum\` is a reserved qualifier, so no module may be called it"
   E_SHADOW="error: Go calls Enum.SortBy, and \`Enum\` means two things here
   \`Enum\` is a reserved qualifier — the compiler's own operations —

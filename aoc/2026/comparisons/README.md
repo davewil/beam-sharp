@@ -103,77 +103,76 @@ runs** (+ 2 warmup runs) per part:
 
 | Task | B# | Elixir | Go | TypeScript | Python | B# / Elixir | B# / Fastest |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Day 01 P1 | 3.99 | 2.02 | **0.37** | 1.30 | 2.20 | 1.98× | 10.72× |
-| Day 01 P2 | 4.01 | 1.78 | **0.29** | 1.06 | 1.04 | 2.25× | 13.82× |
-| Day 02 P1 | 0.23 | 0.17 | **0.05** | 0.32 | 0.35 | 1.36× | 4.44× |
-| Day 02 P2 | 1.31 | 0.80 | **0.19** | 0.56 | 0.57 | 1.63× | 6.91× |
-| Day 03 P1 | 2.06 | 0.68 | **0.16** | 0.33 | 0.58 | 3.01× | 12.65× |
-| Day 03 P2 | 6.84 | 4.66 | **1.66** | 4.90 | 7.77 | 1.47× | 4.12× |
-| Day 04 P1 | 27.80 | 29.28 | 14.64 | **13.37** | 28.23 | **0.95×** | 2.08× |
-| Day 04 P2 | 130.77 | 136.36 | 24.92 | **22.34** | 60.95 | **0.96×** | 5.85× |
-| Day 05 P1 | 0.24 | 0.17 | **0.07** | 0.12 | 0.14 | 1.37× | 3.44× |
-| Day 05 P2 | 39.26 | 34.00 | **5.24** | 7.79 | 29.28 | 1.15× | 7.49× |
-| Day 06 P1 | 28.11 | 27.50 | **6.75** | 11.95 | 31.60 | 1.02× | 4.17× |
-| Day 06 P2 | 27.11 | 22.96 | **4.43** | 6.04 | 11.42 | 1.18× | 6.12× |
-| **TOTAL** | **271.70** | **260.39** | **58.77** | **70.07** | **174.13** | **1.04×** | **4.62×** |
+| Day 01 P1 | 3.99 | 2.01 | **0.35** | 1.36 | 1.12 | 1.98× | 11.53× |
+| Day 01 P2 | 4.08 | 1.94 | **0.30** | 0.89 | 1.03 | 2.10× | 13.79× |
+| Day 02 P1 | 0.27 | 0.18 | **0.05** | 0.23 | 0.31 | 1.52× | 5.91× |
+| Day 02 P2 | 0.74 | 0.87 | **0.12** | 0.47 | 0.55 | **0.84×** | 5.91× |
+| Day 03 P1 | 2.32 | 0.64 | **0.17** | 0.28 | 0.67 | 3.61× | 14.06× |
+| Day 03 P2 | 6.43 | 5.12 | **1.69** | 3.22 | 8.55 | 1.26× | 3.80× |
+| Day 04 P1 | 28.26 | 30.36 | 17.40 | **16.01** | 30.11 | **0.93×** | 1.76× |
+| Day 04 P2 | 141.79 | 134.46 | 32.42 | **22.90** | 62.07 | 1.05× | 6.19× |
+| Day 05 P1 | 0.32 | 0.16 | **0.06** | 0.12 | 0.19 | 2.04× | 5.33× |
+| Day 05 P2 | 41.81 | 34.18 | **5.37** | 7.77 | 29.55 | 1.22× | 7.79× |
+| Day 06 P1 | 27.62 | 27.66 | **9.44** | 11.40 | 33.60 | **1.00×** | 2.93× |
+| Day 06 P2 | 27.02 | 23.99 | **4.34** | 8.67 | 12.40 | 1.13× | 6.23× |
+| **TOTAL** | **284.67** | **261.57** | **71.70** | **73.32** | **180.14** | **1.09×** | **3.97×** |
 
 ### Minimum execution time (ms)
 
 | Task | B# | Elixir | Go | TypeScript | Python | B# / Elixir | B# / Fastest |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Day 01 P1 | 3.75 | 1.77 | **0.26** | 0.91 | 1.01 | 2.11× | 14.24× |
-| Day 01 P2 | 3.80 | 1.61 | **0.24** | 0.82 | 0.95 | 2.35× | 15.66× |
-| Day 02 P1 | 0.17 | 0.14 | **0.04** | 0.11 | 0.30 | 1.17× | 4.22× |
-| Day 02 P2 | 1.22 | 0.69 | **0.14** | 0.44 | 0.52 | 1.76× | 8.69× |
-| Day 03 P1 | 1.83 | 0.54 | **0.14** | 0.30 | 0.53 | 3.39× | 12.97× |
-| Day 03 P2 | 6.41 | 4.44 | **1.39** | 2.58 | 6.88 | 1.45× | 4.60× |
-| Day 04 P1 | 25.45 | 26.99 | 12.82 | **12.70** | 26.49 | **0.94×** | 2.00× |
-| Day 04 P2 | 124.66 | 127.17 | 21.28 | **20.77** | 55.54 | **0.98×** | 6.00× |
-| Day 05 P1 | 0.20 | 0.14 | **0.06** | 0.07 | 0.11 | 1.46× | 3.33× |
-| Day 05 P2 | 37.89 | 32.26 | **4.50** | 5.89 | 26.20 | 1.17× | 8.42× |
-| Day 06 P1 | 27.29 | 25.23 | **5.89** | 9.71 | 29.16 | 1.08× | 4.63× |
-| Day 06 P2 | 25.84 | 21.07 | **3.76** | 4.96 | 10.12 | 1.23× | 6.87× |
-| **TOTAL** | **258.50** | **242.06** | **50.53** | **59.26** | **157.80** | **1.07×** | **5.12×** |
+| Day 01 P1 | 3.59 | 1.94 | **0.27** | 0.72 | 0.92 | 1.85× | 13.33× |
+| Day 01 P2 | 3.85 | 1.82 | **0.23** | 0.70 | 0.94 | 2.11× | 16.61× |
+| Day 02 P1 | 0.22 | 0.17 | **0.04** | 0.11 | 0.27 | 1.35× | 5.76× |
+| Day 02 P2 | 0.66 | 0.79 | **0.12** | 0.44 | 0.52 | **0.84×** | 5.65× |
+| Day 03 P1 | 2.02 | 0.60 | **0.14** | 0.21 | 0.53 | 3.36× | 14.85× |
+| Day 03 P2 | 5.93 | 4.72 | **1.45** | 2.37 | 7.44 | 1.26× | 4.08× |
+| Day 04 P1 | 26.34 | 28.52 | 14.74 | **13.75** | 28.51 | **0.92×** | 1.91× |
+| Day 04 P2 | 129.24 | 124.54 | 24.92 | **21.34** | 58.04 | 1.04× | 6.06× |
+| Day 05 P1 | 0.27 | 0.14 | **0.05** | 0.08 | 0.13 | 1.92× | 5.14× |
+| Day 05 P2 | 38.20 | 31.56 | **4.60** | 5.83 | 27.73 | 1.21× | 8.31× |
+| Day 06 P1 | 26.26 | 26.37 | **7.89** | 9.81 | 30.77 | **1.00×** | 3.33× |
+| Day 06 P2 | 24.91 | 23.34 | **3.82** | 5.62 | 10.50 | 1.07× | 6.53× |
+| **TOTAL** | **261.51** | **244.51** | **58.26** | **60.99** | **166.30** | **1.07×** | **4.49×** |
 
 ---
 
 ## What the numbers actually show
 
-### 1. B# vs Elixir on the same BEAM VM: **1.04× total median (virtual parity)**
+### 1. B# vs Elixir on the same BEAM VM: **1.07× total min / 1.09× total median (BEAM parity)**
 
-Across all 12 workloads combined, B# finishes in **271.70 ms** vs Elixir's **260.39 ms** — within
-4% of idiomatic Elixir on the exact same OTP 29 runtime. Every individual outlier has a concrete
-explanation in the emitted code:
+Across all 12 workloads combined, B# tracks idiomatic Elixir within 7–9% on the exact same OTP 29
+runtime, and beats or ties Elixir on **Day 2 P2**, **Day 4 P1**, and **Day 6 P1**:
 
-- **Day 4 (B# beats Elixir: 0.95× / 0.96×):** B#'s `Set.FromList` lowers directly to
-  `maps:from_keys(Xs, [])` ([`bs_emit.erl`](../../../compiler/src/bs_emit.erl#L2226-L2228)) and
-  `Map.Size` to `map_size/1`, avoiding the `%MapSet{}` wrapper struct overhead Elixir pays inside
-  `MapSet.new/2`.
-- **Day 2 P2 (B# is 1.63× Elixir):** B#'s `Enum.SortBy` lowers to
-  `lists:sort(fun(A, B) -> Key(A) =< Key(B) end, Xs)`
-  ([`bs_emit.erl`](../../../compiler/src/bs_emit.erl#L2219-L2221)), invoking the key lambda
-  $O(N \log N)$ times during sorting. Elixir's `Enum.sort_by/2` uses a Schwartzian transform
-  (decorate–sort–undecorate), calling the key function $O(N)$ times.
-- **Day 3 P1 (B# is 3.01× Elixir):** [`day03.bs`](../Day03/day03.bs#L42) writes
+- **Day 2 P2 (B# beats Elixir: 0.84×):** B#'s `Enum.SortBy` lowers to a Schwartzian transform over
+  `lists:keysort/2` ([`bs_emit.erl`](../../../compiler/src/bs_emit.erl#L2223-L2226)), calling the
+  key lambda $O(N)$ times. Before that optimisation (when `Enum.SortBy` used `lists:sort/2` calling
+  the key $O(N \log N)$ times), B# was 1.63× slower than Elixir here (`1.22 ms` → `0.66 ms` min, a
+  1.85× speedup).
+- **Day 4 P1 (B# beats Elixir: 0.92×):** B#'s `Set.FromList` lowers directly to
+  `maps:from_keys(Xs, [])` and `Set.Size` to `erlang:map_size/1`, avoiding the `%MapSet{}` wrapper
+  struct overhead Elixir pays inside `MapSet.new/2`. `Enum.WithIndex` also emits a single-pass
+  recursive loop rather than `lists:zip` over `lists:seq`.
+- **Day 3 P1 (B# is 3.36× Elixir):** [`day03.bs`](../Day03/day03.bs#L42) writes
   `for int a in Cols(row) for int b in Cols(row) when b > a`, which re-parses `Cols(row)` on every
   outer `a` and materialises the full edge list before `List.Filter`. Elixir precomputes `row_cols`
   once and counts via `Enum.reduce`.
-- **Day 1 (B# is ~2.0–2.25× Elixir):** [`Input.Ints`](../Input/input.bs) validates UTF-8 via
+- **Day 1 (B# is ~1.9–2.1× Elixir):** [`Input.Ints`](../Input/input.bs) validates UTF-8 via
   `ValidateAs<string>`, splits keeping empty pieces then filters them, and folds with a `Map.Update`
   closure per line; Elixir uses `String.split("\n", trim: true)` and `Enum.frequencies/1`.
-- **Days 5 & 6 (1.02×–1.18× Elixir):** On graph peeling, BFS, and button-press search — the
-  heaviest Days 5–6 workloads — B# tracks Elixir closely.
+- **Days 5 & 6 (1.00×–1.22× Elixir):** On graph peeling, BFS, and button-press search — the
+  heaviest Days 5–6 workloads — B# matches Elixir (`1.00×` on Day 6 P1, `1.07×` min on Day 6 P2).
 
 ### 2. BEAM vs native / JIT / interpreted runtimes
 
-- **Go (`58.77 ms` total median)** is fastest overall — ~4.6× faster than B#/Elixir — thanks to
+- **Go (`58.26 ms` total min)** is fastest overall — ~4.5× faster than B#/Elixir — thanks to
   ahead-of-time native codegen, unboxed structs/slices, and in-place mutation.
-- **TypeScript on Node v26 / V8 (`70.07 ms`)** tracks within 1.19× of Go, and slightly edges Go on
-  Day 4 (`13.37 ms` / `22.34 ms` vs `14.64 ms` / `24.92 ms`). Because JS/TS lacks value-equality
-  tuples in `Set`, packing `(slot, colour)` into a single integer key (`slot * 8 + colour`) makes
-  V8's `Set<number>` faster than Go's 2-word `map[slotColour]struct{}`.
-- **Python 3.14 (`174.13 ms`)** sits between V8 and BEAM overall (~1.5× faster than B#/Elixir in
-  total, mostly on Day 4 P2 where CPython's mutable `set` avoids persistent map copies). B# beats
+- **TypeScript on Node v26 / V8 (`60.99 ms` min)** tracks within 1.05× of Go, and edges Go on Day 4
+  (`13.75 ms` / `21.34 ms` vs `14.74 ms` / `24.92 ms`). Because JS/TS lacks value-equality tuples
+  in `Set`, packing `(slot, colour)` into a single integer key (`slot * 8 + colour`) makes V8's
+  `Set<number>` faster than Go's 2-word `map[slotColour]struct{}`.
+- **Python 3.14 (`166.30 ms` min)** sits between V8 and BEAM overall (~1.5× faster than B#/Elixir
+  in total, mostly on Day 4 P2 where CPython's mutable `set` avoids persistent map copies). B# beats
   Python on **Day 2 P1**, **Day 3 P2**, **Day 4 P1**, and **Day 6 P1**.
 
 ---

@@ -56,7 +56,7 @@ seven points and `Rovers` came first, so it stays first. The program is `example
 
 ```erlang
 'bs@Enum@SortBy@2@list'(Xs, Key) ->
-    lists:sort(fun(A, B) -> Key(A) =< Key(B) end, Xs).
+    [X || {_, X} <- lists:keysort(1, [{Key(X), X} || X <- Xs])].
 ```
 
 No `Enum.beam` ships and no `using` line is written.
@@ -67,9 +67,9 @@ No `Enum.beam` ships and no `using` line is written.
   `generated`, with the signature `list<T> SortBy<T, K>(list<T> xs, fn(T) -> K key)`.
 - **The elements come back ordered by their keys, smallest first**, as the BEAM orders any two
   terms. The answer is a list of the same elements, so its type is the argument's.
-- **The sort is stable** (ticket 124). `lists:sort/2` keeps two elements in the order they came
-  when its function answers `true` for them, so the keys are compared with `=<`. Compared with
-  `<` it puts the later of two equal keys first.
+- **The sort is stable** (ticket 124). Emitted as a Schwartzian transform over `lists:keysort/2`,
+  which evaluates `Key` once per element ($O(N)$ instead of $O(N \log N)$) and keeps equal-key
+  elements in the order they came in.
 - **The key function is handed one element**, so `o => o.Total` needs no annotation, and a
   named function serves as well as a lambda. One whose parameter is another type is refused as
   arguments that disagree about `T`.
@@ -134,7 +134,7 @@ and what the sort returns.
 `check-reserved-qualifiers.sh` judges `Enum` with `judge_qualifier`, the function it judges
 `String` and `Int` with, over the same five outputs. The probe is
 `Enum.SortBy(xs, x => x % 2)` of `[5,3,2,6,1,4]`, three even and three odd, so the keys tie and
-the value is `[2, 6, 4, 5, 3, 1]` only from a stable sort. The beam must import `lists:sort/2`.
+the value is `[2, 6, 4, 5, 3, 1]` only from a stable sort. The beam must import `lists:keysort/2`.
 
 `judge_enum` reads a sixth output: a module whose argument is `list<int> | map<string, int>`,
 which must be refused in words that hold *"may be a list or a map"*.
@@ -186,7 +186,7 @@ arguments' moved no other call in the corpus.
 | F78.4 | `xs \|> Enum.SortBy(x => x * x)` | as the direct call |
 | F78.5 | an argument typed `list<int> \| map<string, int>` | refused once: *"may be a list or a map"* |
 | F78.6 | an argument typed `map<string, int>`; `int`; `term`; `list<Order> \| Order`; a call to a function nobody declared | each refused as argument 1 the row does not accept, with nothing said of two kinds; the last refused once, as the undeclared call |
-| F78.7 | a program calling the row | its import chunk holds `lists:sort/2` and no capitalised module; no `Enum.beam` is written |
+| F78.7 | a program calling the row | its import chunk holds `lists:keysort/2` and no capitalised module; no `Enum.beam` is written |
 | F78.8 | `module Enum`; `module Shop.Collections.Enum` with its own `SortBy` | refused: *"`Enum` is a reserved qualifier"*; compiles and runs |
 | F78.9 | `Enum.SortBy(xs, 1)` under `using Shop.Collections`; `Shop.Collections.Enum.SortBy(xs, 1)` in full | refused: *"`Enum` means two things here"*, printing `Shop.Collections.Enum.SortBy(`; runs the user's function |
 | F78.10 | `Enum.Frobnicate(xs)`; `Enum.SortBy(xs)` | *"`Enum` has no operation of that name"*, with no import advice; *"`Enum.SortBy` takes 2 arguments"* |

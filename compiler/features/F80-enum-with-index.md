@@ -43,7 +43,12 @@ Each call compiles to a call to `'bs@Enum@WithIndex@1@list'`, a function written
 
 ```erlang
 'bs@Enum@WithIndex@1@list'(Xs) ->
-    lists:zip(Xs, lists:seq(0, length(Xs) - 1)).
+    'bs@Enum@WithIndex@1@list@loop'(Xs, 0).
+
+'bs@Enum@WithIndex@1@list@loop'([], _) ->
+    [];
+'bs@Enum@WithIndex@1@list@loop'([X | Rest], I) ->
+    [{X, I} | 'bs@Enum@WithIndex@1@list@loop'(Rest, I + 1)].
 ```
 
 ## The rule
@@ -52,9 +57,9 @@ Each call compiles to a call to `'bs@Enum@WithIndex@1@list'`, a function written
   `generated`, with the signature `list<(T, int)> WithIndex<T>(list<T> xs)`, which is ticket
   126's.
 - **The item comes first and its place second, and the first place is 0.** No OTP function
-  answers in that order, so the row is `generated`, as `List.Insert` is: the list zipped with
-  the places from 0, over `lists:zip/2` and `lists:seq/2`. `lists:enumerate/2` gives the
-  pairs the other way round, so it would need the same generated function and saves nothing.
+  answers in that order, so the row is `generated`, as `List.Insert` is: a single-pass recursive
+  loop that numbers elements from 0 without allocating an intermediate `lists:seq` list. `lists:enumerate/2` gives the
+  pairs the other way round, so it would need a generated wrapper too.
 - **The answer is a list of pairs**, so a comprehension takes each apart with `(x, i)` and needs
   no annotation, and `Enum.SortBy` takes the answer as any list.
 - **Only a list has a row.** A `map`, an `int` and a `term` are each refused as an argument the
@@ -79,4 +84,4 @@ the count from 1.
 | F80.3 | `xs \|> Enum.WithIndex()` of `[3, 1]`; `Enum.SortBy(Enum.WithIndex(xs), First)` of `[3, 1, 2]` | `[(3, 0), (1, 1)]`; `[(1, 1), (2, 2), (3, 0)]` |
 | F80.4 | an argument typed `map<string, int>`; `int`; `term`; `list<int> \| map<string, int>`; `Enum.WithIndex(xs, 1)` | the first three refused as an argument the row does not accept, with nothing said of two kinds; refused once: *"may be a list or a map"*; refused: *"`Enum.WithIndex` takes 1 argument"* |
 | F80.5 | `List.WithIndex(xs)` | *"has no operation of that name"*, with no import advice |
-| F80.6 | a program calling the row | its import chunk holds `lists:zip/2` and `lists:seq/2`, nothing named `lists:enumerate`, and no capitalised module; no `Enum.beam` is written |
+| F80.6 | a program calling the row | its import chunk holds no `lists:seq`, nothing named `lists:enumerate`, and no capitalised module; no `Enum.beam` is written |

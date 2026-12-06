@@ -79,7 +79,7 @@ sort_by_of_nothing_or_one_is_itself_test() ->
 
 %% F78.2 — elements with the same key keep the order they came in (ticket
 %% 124 Q2). `a` and `c` are both 5 and `a` came first. Compared with `<`
-%% where the row compares with `=<`, `lists:sort/2` answers b, c, a.
+%% where the row uses OTP's stable `lists:keysort/2`, it answers b, c, a.
 sort_by_keeps_equal_keys_in_the_order_they_came_test() ->
     ?assertEqual("[\"b\", \"a\", \"c\"]", value(run(cheapest(), "Cheapest 1"))).
 
@@ -202,12 +202,13 @@ sort_by_adds_nothing_to_an_argument_already_refused_test() ->
 
 %%% The artefact
 
-%% F78.7 — the row is OTP's `lists:sort/2`, and no `Enum` ships.
+%% F78.7 — the row is OTP's `lists:keysort/2` (Schwartzian transform, O(N) key
+%% evaluations, guaranteed stable), and no `Enum` ships.
 the_row_calls_otps_lists_sort_test() ->
     {Root, Out} = compile_set_([caller(by_square())]),
     ok_rc(Out),
     Is = imports(Root, "P"),
-    ?assert(lists:member({lists, sort, 2}, Is)),
+    ?assert(lists:member({lists, keysort, 2}, Is)),
     ?assertEqual([], [M || {M, _, _} <- Is, hd(atom_to_list(M)) < $a]),
     ?assertNot(filelib:is_regular(Root ++ "/out/Enum.beam")).
 
