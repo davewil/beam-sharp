@@ -161,7 +161,7 @@ Row((r, c)) -> r
 always `[]`. The question held above is still open, and until it is asked this is what an
 author gets. Deciding that `Enum` ranges over a set's elements means a row keyed by a third
 kind, `set`, in `bs_check:declared_rows/0`, with the signature
-`list<U> Map<T, U>(set<T> xs, (T) -> U f)`, picked ahead of the map's row when the argument is
+`list<U> Map<T, U>(set<T> xs, fn(T) -> U f)`, picked ahead of the map's row when the argument is
 a `map<T, list<none>>`; the two-parameter lambda above would then be refused. Deciding that it
 does not means refusing a set at every `Enum` row, in words that name `Map.Keys`.
 

@@ -31,8 +31,9 @@ verified  2026-12-06 (`Map.Get` is built) — "Decided but not built" lost its r
           and no capability row, so the appendix's count stands. Part 4 was red against the old
           stamp before the republish. The page was changed by replacing that one table row with
           nothing, a call that publishes only if the row is found on the live page (version 34)
-          exactly as written, so the stale row was there and is gone in version 35. The rest of
-          the page was not read back.
+          exactly as written, so the stale row was there. Asked again of version 35, the same call was refused
+          because the row is no longer on the page. The rest of the page was not read back,
+          and nothing else in it was sent.
 
 verified  2026-10-11 (chapter 15 teaches `FromJson`) — the chapter gained a closing section, *One
           step earlier: the text itself*, quoting `examples/Stream/stream.bs`'s four event types
