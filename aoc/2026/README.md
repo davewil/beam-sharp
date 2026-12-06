@@ -65,18 +65,18 @@ built in is Linear's, and is not kept here.
 
 | Gap | Puzzles that hit it | Workaround in the solution | Where it stands |
 |---|---|---|---|
-| sort by something other than the value itself | Day 1, Day 2 | Day 1: each `(id, count)` swapped to `(count, id)`, then `List.Sort` and `List.Reverse`. Day 2: each colour turned into its sort key, sorted, and turned back | built over a list — [F78](../../compiler/features/F78-enum-sort-by.md), `Enum.SortBy`, and the days have not moved to it. Equal keys keep their order: [ticket 124](../../wayfinder/issues/124-where-sort-by-lives.md), which amends [ticket 96](../../wayfinder/issues/96-standard-environment-breadth.md)'s `List.SortBy`. [ENG-453](https://linear.app/davewil/issue/ENG-453) |
-| a line of text to an `int` | Day 1, through `Input` | none since 2026-12-03: `Input.Ints` calls `Int.FromString` | built — [F77](../../compiler/features/F77-int-from-string.md), the plain form, [ENG-462](https://linear.app/davewil/issue/ENG-462). On text that is not a number it raises `(:badarg, text)`: [ticket 123](../../wayfinder/issues/123-what-a-failed-conversion-raises.md). Before that, `:erlang.binary_to_integer` |
-| read a file | Day 1, Day 2 and Day 3, through `Input` | none since 2026-12-03: `Input` calls `File.Read` | built — [F79](../../compiler/features/F79-file-read.md), [ENG-1128](https://linear.app/davewil/issue/ENG-1128). A file that cannot be read raises `(reason, path)`: [ticket 127](../../wayfinder/issues/127-is-a-standard-operation-ever-written-in-b-sharp.md). Before that, `using :file` |
 | say what a test expected, and crash when it got something else | Day 1 to Day 6, through `Check` | `Check.Equal` and `Check.Each`, which `raise` what was wanted and what was got: `(:expected, want, :got, got)`, or `(:expected_count, m, :got, n)` for two lists of different lengths | [Ticket 24](../../wayfinder/issues/24-testing-story.md) §7's example calls `Assert` and `Fail`. Neither exists: a call to either is refused as one to a function nothing declares, and no ticket says what they are (grepped 2026-12-03). [ENG-1130](https://linear.app/davewil/issue/ENG-1130) |
 | hand a day's tests to a runner | Day 1 to Day 6 | `aoc/bin/day.sh`: `bsc -o`, then `erl -eval` calling `eunit:test/1` | not a gap in the language. Ticket 24 says any BEAM runner runs a B# test, and EUnit does: [ticket 121](../../wayfinder/issues/121-who-finds-a-modules-tests.md), withdrawn, has the transcripts. `bsc` has no command for the step between. [ENG-1131](https://linear.app/davewil/issue/ENG-1131) |
-| number the items of a list | Day 3, Day 4 | Day 3: two helpers. `Numbered` zips the rows with `List.Seq(0, List.Length(rows) - 1)`, and `Cols` carries a count through its clause heads as it walks a row's bytes. Day 4: `Readable` carries a count the same way as it walks a barcode's bytes | built over a list on 2026-12-05 — [F80](../../compiler/features/F80-enum-with-index.md), `Enum.WithIndex`, and Days 3 and 4 have not moved to it. [Ticket 126](../../wayfinder/issues/126-numbering-a-lists-items.md) decided it is `Enum.WithIndex`, the item first and its place second, counting from 0. No ticket named one before it: `wayfinder/issues/`, `research/` and `prototypes/` were grepped on 2026-12-03 for `WithIndex`, `with_index`, `Indexed` and `Enumerate`, and [ticket 96](../../wayfinder/issues/96-standard-environment-breadth.md)'s roster and [ticket 118](../../wayfinder/issues/118-the-list-and-map-rows-that-need-a-decision.md) have no row for it. `List.Indexed` and `List.WithIndex`, two guesses at a name, are each refused with *`List` has no operation of that name*. [ENG-1133](https://linear.app/davewil/issue/ENG-1133) |
 
 **Gaps the puzzles have closed.** A row moves here when the workaround has left the solution.
 
 | Gap | Puzzles that hit it | What closed it |
 |---|---|---|
 | split text at a separator | Day 1 and Day 2, through `Input` | `String.Split`, built 2026-12-03 ([F76](../../compiler/features/F76-string-rows.md)). `Input` splits with it and its `using :binary` block is gone. Neither day's own file changed |
+| a line of text to an `int` | Day 1, through `Input` | `Int.FromString`, built 2026-12-03 ([F77](../../compiler/features/F77-int-from-string.md), [ENG-462](https://linear.app/davewil/issue/ENG-462)). `Input.Ints` calls it where it called `:erlang.binary_to_integer`. On text that is not a number it raises `(:badarg, text)`: [ticket 123](../../wayfinder/issues/123-what-a-failed-conversion-raises.md) |
+| read a file | every day, through `Input` | `File.Read`, built 2026-12-03 ([F79](../../compiler/features/F79-file-read.md), [ENG-1128](https://linear.app/davewil/issue/ENG-1128)). `Input` calls it and its `using :file` block is gone. A file that cannot be read raises `(reason, path)`: [ticket 127](../../wayfinder/issues/127-is-a-standard-operation-ever-written-in-b-sharp.md) |
+| sort by something other than the value itself | Day 1, Day 2 | `Enum.SortBy` over a list, built 2026-12-03 ([F78](../../compiler/features/F78-enum-sort-by.md), [ticket 124](../../wayfinder/issues/124-where-sort-by-lives.md), [ENG-453](https://linear.app/davewil/issue/ENG-453)); the days moved onto it on 2026-12-06. Day 1 swapped each `(id, count)` to `(count, id)` and sorted the pairs; it now sorts by the key `(count, id)`, the ID kept in the key so that two IDs seen equally often still come in the order of the IDs. Day 2 turned each colour into its key, sorted, and turned it back; it now sorts by that key |
+| number the items of a list | Day 3, Day 4 | `Enum.WithIndex`, built 2026-12-05 ([F80](../../compiler/features/F80-enum-with-index.md), [ticket 126](../../wayfinder/issues/126-numbering-a-lists-items.md), [ENG-1133](https://linear.app/davewil/issue/ENG-1133)); the days moved onto it on 2026-12-06. Day 3 zipped its rows with `List.Seq`, and both days carried a count through the clause heads that walk a line's bytes. Those heads now give a list with one mark to a position, and the list is numbered |
 
 Checked on 2026-12-03 with the compiler built at `e2da295`. `String.Split` compiles and runs.
 `Enum.SortBy`, `List.SortBy` and `Int.FromString` were each compiled and refused. Reading a file
@@ -84,7 +84,12 @@ had no ticket until 120 was raised from this table. Running tests had ticket 24.
 with that missed, asked two questions that each rested on a false claim, and is withdrawn.
 `Int.FromString` (F77) and `Enum.SortBy` over a list (F78) were built later the same day, and
 `Input.Ints` moved onto the first. `File.Read` (F79) followed, and `Input` and `PuzzleText` read
-through it. The days still sort the way the table says.
+through it. Numbering, the set and reading one key of a map were built on 2026-12-05, and on
+2026-12-06 Days 1 to 4 moved onto sorting by a key, numbering and the set. Every day gave the
+answers the site accepted, before and after.
+
+**The notes below describe each day as it was first written**, since that is when it met what was
+missing. Where a day has changed since, the note says so.
 
 **A dictionary is not in this table.** Day 1's tally is `Map.Update(tally, id, 1, n => n + 1)`
 over a `map<int, int>`, read back with `Map.ToList`, and both are built
@@ -123,15 +128,16 @@ about this.
   is refused with a message that says it is not built yet, so the names there are bare. The two
   other ways to look for squares, from each tree at every size and from every position at every
   size, were each run once on a made-up grid, and neither needed anything more.
-- **Day 3's map of `true` is not a row above**, because the solution could avoid it. The trees'
-  positions are the keys of a `map<(int, int), bool>`, every value is `true`, and the map is
+- **Day 3's map of `true` was not a row above**, because the solution could avoid it. The trees'
+  positions were the keys of a `map<(int, int), bool>`, every value `true`, and the map was
   only asked `Map.Has`. The same positions as a list, asked with `List.Contains`, give both
   answers, and part two then takes 2.3 seconds where the map takes 0.2 (measured 2026-12-03 on
   the real input, compile included). A set would say what the map is for. [Ticket 125](../../wayfinder/issues/125-is-there-a-set.md)
   decided on 2026-12-03 that B# has one, and left undecided what it is at run time and what its
   operations are called. Building one from a list and asking whether it holds a value were built on 2026-12-05
   ([F83](../../compiler/features/F83-a-set.md), [ticket 128](../../wayfinder/issues/128-what-a-set-is.md)),
-  and Day 3 has not moved to them: [ENG-1132](https://linear.app/davewil/issue/ENG-1132).
+  and Day 3 moved onto them on 2026-12-06: the trees are a `set<(int, int)>` asked with `Set.Has`
+  ([ENG-1132](https://linear.app/davewil/issue/ENG-1132)). The timings above are the map's and were not taken again.
 - **Day 4**: everything apart from the numbering and what every day's tests go through. It is the first day to call `File.Read`
   itself: part two wants the file as one barcode with its lines joined, and the clause heads that
   read a barcode's bytes step over a newline, so nothing is joined. A colour
@@ -143,10 +149,10 @@ about this.
   was first written comparing every two readable positions in one comprehension with three
   `when`s, and that gave the accepted answer; part two's barcode has 20000 positions, so both
   parts count instead.
-- **Day 4 counts different things with a map of `true` too**, and it is not a row above for the
+- **Day 4 counted different things with a map of `true` too**, and it was not a row above for the
   reason Day 3's is not. How many different `(instruction, colour)` pairs there are is
   `Map.Size(Map.FromList([... , true) ...]))`. Sorting the pairs and walking them is the way
-  without a map; it was not written or run. It is a second use for the set that ticket 125 decided on.
+  without a map; it was not written or run. It was a second use for the set that ticket 125 decided on, and since 2026-12-06 it is one: `Map.Size(Set.FromList([...]))`.
 - **Day 5**: everything apart from what every day's tests go through. A button is a union of
   tagged tuples and two atoms, `type Button = (:append, string) | (:times, int) | ... | :oct |
   :bksp`, and what a press does is one clause to a kind of button, with the screen showing 0 a
@@ -174,8 +180,8 @@ about this.
   `Map.Keys` reads its values back, `Map.Size` counts them, and `Map.Merge` joins two, which is how
   Day 5 keeps the numbers seen so far. Each was compiled and run on 2026-12-06. Both days were
   first written with a map of `true` for this, on the belief that a set could only be built and
-  asked; the cold review of the two days found that false. Days 3 and 4 still keep theirs in a map
-  of `true` and could move the same way. `Set` has no operation of its own for any of the three.
+  asked; the cold review of the two days found that false. Days 3 and 4 moved the same way
+  that day. `Set` has no operation of its own for any of the three.
 
 ## Before any puzzle: what the tooling needed
 
