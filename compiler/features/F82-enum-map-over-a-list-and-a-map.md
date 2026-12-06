@@ -1,8 +1,8 @@
 # F82 — `Enum.Map` over a list and over a map, and `Enum.Sum`
 
-**Status**      **built 2026-12-05**, not closed — 25 tests in `enum_map_tests`. Of the
+**Status**      **built 2026-12-05**, not closed — 26 tests in `enum_map_tests`. Of the
                 first 23, 22 were red on `52b6e81` before the row and one is a control, green
-                before and after: the list-only rows. The 24th and 25th, F82.9 and F82.10, were
+                before and after: the list-only rows. The last three, F82.9 to F82.11, were
                 added on 2026-12-06 and were red before their fix.
                 `check-reserved-qualifiers.sh` reads one output more for `Enum`, what one
                 `Enum.Map` over a map and then over the list it answered prints, with three
@@ -112,4 +112,5 @@ row answering a map, which the outer call cannot take.
 | F82.7 | a program calling both kinds and `Enum.Sum` | its import chunk holds `lists:map/2`, `lists:sum/1` and `maps:to_list/1` and no capitalised module; no `Enum.beam` is written |
 | F82.8 | `Enum.Map(Nope(m), (k, v) => v)`, where nothing declares `Nope` | one error, naming `Nope/1`; the lambda is not blamed as well |
 | F82.9 | `Enum.Map(Nope(m), (k, v) => Other(v))`; the same with `v => Other(v)` | two errors each, naming `Nope/1` and `Other/1`; neither says the lambda has *"no arrow to take its type from"* |
+| F82.11 | `Enum.Map(Nope(m), b switch { true => (k, v) => Other(v), false => (k, v) => v })` | two errors, `Nope/1` and `Other/1`: lambdas in the arms of a `switch` are the call's own, and choose the map's row |
 | F82.10 | `Enum.Map(Nope(m), (k, v) => List.Map(v, (a, b) => a))`; `Enum.Map(Nope(x => x), (k, v) => Other(v))` | the first blames the inner lambda, which no row would fit, and not the outer; the second reports `Other/1`. A lambda that is not this call's own argument does not choose its row |

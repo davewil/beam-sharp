@@ -1,6 +1,6 @@
 # F81 — the second form: `Map.?Get` and `Int.?FromString` answer where the plain call crashes
 
-**Status**      **built 2026-12-05**, not closed — 36 tests in `second_form_tests`, the last four added on 2026-12-06 and red
+**Status**      **built 2026-12-05**, not closed — 37 tests in `second_form_tests`, the last five added on 2026-12-06 and red
                 before their fix. The first
                 25 were written on 2026-12-02 against the trunk of that day and parked
                 unlanded; replayed onto `1dd8496`, 23 were red and two controls green. Of the
@@ -97,10 +97,13 @@ largest counts.
   operation whose plain name already answers at another arity: ticket 118 Q4 made `Map.Update` with
   three arguments a pair and built the four-argument row that takes a default. It is refused
   under the same tag with `unbuilt` true, *"`Map.?Update` is not built yet"*, and is told what
-  `Map.Update(...)` takes today. The list is `bs_check:pairs_not_built/0`, and a pair leaves
+  `Map.Update(...)` takes today. It says so at whatever arity the marked call was written,
+  the fourth included: the message describes the pair that is decided and promises no other. The list is `bs_check:pairs_not_built/0`, and a pair leaves
   it when it is built.
-- **A call nothing answers is the one complaint.** A lambda among its arguments had nothing to
-  be typed by, and that is not reported beside the refusal.
+- **A call nothing answers is the one complaint.** A lambda an argument would have handed its
+  type to had nothing to be typed by, and that is not reported beside the refusal: the argument
+  itself, or one in a `switch` arm, a block's last expression, a tuple, a list or a brace
+  there. A lambda in another call's arguments is reported as it is anywhere.
 - **An operation with one form says so by its own name.** `List.?Sum(xs)` is refused as
   `no_second_form`, *"`List.Sum` has no second form"*, listing the pairs the qualifier does
   have. An operation the qualifier lacks under either form is the existing
@@ -180,8 +183,6 @@ three ending in the atom `nothing`. The import chunk still shows that no `Map` m
     `List.Insert`'s index, which counts from zero, and `lists:nth/2` counts from one.
 - **The other conversions.** `Float.?FromString` and `String.?FromBinary` are pairs under
   ticket 97 and have no rows, plain or marked.
-- **The tour.** TOUR.md's *Decided but not built* table still lists `Map.Get`. That row was
-  stale from F75 and is staler now; correcting it owes the tour's republish.
 
 ## Scenarios
 
@@ -209,4 +210,5 @@ three ending in the atom `nothing`. The import chunk still shows that no `Map` m
 | F81.20 | `List.?Sum(xs)` | the refusal ends *"Write `List.Sum(...)`, which takes 1 argument."* |
 | F81.21 | `Map.?Update(m, "a", n => n + 1)` | one error: *"`Map.?Update` is not built yet"* and *"`Map.Update(...)` takes 4 arguments"*; not *"has no second form"*, and the lambda is not blamed |
 | F81.23 | `Map.?Update(m, "a")`, the marked call at another arity | *"`Map.?Update` is not built yet"* too: the pair is named by its operation, not by the arity written |
+| F81.24 | `List.Frobnicate(xs, b switch { true => x => x + 1, false => x => x })`; `List.Frobnicate(xs, [x => x + 1])`; `List.?Sum(Wrap(xs, x => x + 1))` where `Wrap` takes an `int` there | one error each for the first two; the third reports the lambda too, since it is `Wrap`'s argument |
 | F81.22 | `List.Frobnicate(xs, x => x + 1)` | one error, *"no operation of that name"*; the lambda is not blamed |

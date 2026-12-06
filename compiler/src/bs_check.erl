@@ -3433,16 +3433,28 @@ kinded_op(L, Q, Name, Shown, Kinds, [Coll | Rest], S, C) ->
 
 is_error(D) -> element(1, D) =:= error.
 
-%% Whether a lambda written as one of these arguments was told that nothing
-%% expects it. A lambda nested deeper is some other call's, and its complaint
-%% says nothing of this one.
+%% Whether a lambda these arguments would hand their expectation to was told
+%% that nothing expects it. A lambda in another call's arguments is that
+%% call's, and its complaint says nothing of this one.
 unexpected_lambda(Args, D) ->
     lists:any(fun(E) -> lambda_unexpected_at(Args, E) end, D).
 
 lambda_unexpected_at(Args, {error, L, _Fn, lambda_without_expectation}) ->
-    lists:member(L, [La || {e_lambda, La, _, _} <- Args]);
+    lists:member(L, lists:append([fed_lambdas(A) || A <- Args]));
 lambda_unexpected_at(_Args, _E) ->
     false.
+
+%% Where the lambdas are that an expression passes its expectation on to: the
+%% forms `expected/4` hands an expected type down through, and no others.
+fed_lambdas({e_lambda, L, _, _})      -> [L];
+fed_lambdas({e_switch, _, _, Arms})   -> lists:append([fed_lambdas(element(tuple_size(A), A))
+                                                       || A <- Arms]);
+fed_lambdas({e_block, _, _, Final})   -> fed_lambdas(Final);
+fed_lambdas({e_map, _, Fields})       -> lists:append([fed_lambdas(V) || {_, V} <- Fields]);
+fed_lambdas({e_tuple, _, Es})         -> lists:append([fed_lambdas(E) || E <- Es]);
+fed_lambdas({e_list, _, Items, Rest}) -> lists:append([fed_lambdas(E) || E <- Items])
+                                             ++ case Rest of nil -> []; _ -> fed_lambdas(Rest) end;
+fed_lambdas(_)                        -> [].
 
 %% Whether a value of this type may be a list, and whether it may be a map.
 may_be(Ty) ->

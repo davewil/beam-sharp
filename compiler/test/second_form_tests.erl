@@ -289,6 +289,25 @@ a_marker_on_a_pair_not_built_says_so_test() ->
     lacks(Out, "no arrow to take its type from"),
     ?assertEqual(1, errors(Out)).
 
+%% F81.24 — which lambdas an unanswered call keeps quiet about: those an
+%% argument would have handed its type to, and not one in another call.
+an_unanswered_call_blames_only_another_calls_lambda_test() ->
+    [begin
+         Out = compile("public list<int> Go(list<int> xs, bool b)\n"
+                       "Go(xs, b) -> List.Frobnicate(xs, " ++ Arg ++ ")\n"),
+         bad_rc(Out),
+         has(Out, "no operation of that name"),
+         ?assertEqual(1, errors(Out))
+     end || Arg <- ["b switch { true => x => x + 1, false => x => x }",
+                    "[x => x + 1]"]],
+    Other = compile("public int Go(list<int> xs)\n"
+                    "Go(xs) -> List.?Sum(Wrap(xs, x => x + 1))\n"
+                    "list<int> Wrap(list<int> xs, int n)\n"
+                    "Wrap(xs, n) -> xs\n"),
+    bad_rc(Other),
+    has(Other, "`List.Sum` has no second form"),
+    has(Other, "no arrow to take its type from").
+
 %% F81.23 — the pair is named by its operation, whatever arity the marked
 %% call was written at.
 a_pair_not_built_is_told_so_at_any_arity_test() ->

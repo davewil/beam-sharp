@@ -66,7 +66,7 @@ selected (F17), and a batch entry may carry the flag like any other.
 **The list rule, and the one fact the term does not carry.** An Erlang string is a list of
 integers, so a list of integers in the term is text or an array by the schema alone, and the term
 does not say which; `~0p` faces the same question and answers it by printability, which is the
-wrong answer for `[2, 3]`. Two payloads carry a list of integers that is not text: `declared`
+wrong answer for `[2, 3]`. Four payloads carry a list of integers that is not text: `declared`
 under `name_arity_unfixed` and under `arity_not_declared`, the arities a name is declared at;
 under `unknown_reserved_operation`, the arities a standard operation takes; and `takes` under
 `no_second_form`, the same (added 2026-12-06, when the first of them was found crashing the
@@ -125,8 +125,9 @@ mismatch and not an agreement — with one honest exception: the fact that `decl
 integers under the arity tags is a fact about the schema, which no normaliser can derive, so the
 gate states it by hand. Control 6 drops `tag` before encoding; control 7 makes the encoder forget
 the roster, which is the first cut's defect exactly, and is red only because the `wire` fixtures
-reach the two tags; control 8 removes the charlist conversion, so the encoder emits what the
-platform emitted before this feature. All three require the red to name the round trip.
+reach the tags; control 7b forgets only the two rows for a standard operation's arities, and is
+red only because `Sized` and `Marked` are among those fixtures; control 8 removes the charlist conversion, so the encoder emits what the
+platform emitted before this feature. All four require the red to name the round trip.
 
 ## What the build found
 

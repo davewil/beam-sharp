@@ -219,6 +219,23 @@ if [ "${1:-}" = "--self-test" ]; then
     expect "the JSON channel does not round-trip the term" "$CTL/textual" \
         "an encoder that sends the declared arities as text"
 
+    # CONTROL 7b — the two rows added on 2026-12-06 forgotten, and the two
+    # older ones kept. `Arity` and `Bare` still round-trip, so this is red
+    # only because `Sized` and `Marked` are among the fixtures.
+    fresh "$CTL/standard"
+    sed -i.bak 's/^\(integer_list(unknown_reserved_operation, declared)  *\)-> true;$/\1-> false;/; s/^\(integer_list(no_second_form, takes)  *\)-> true;$/\1-> false;/' \
+        "$CTL/standard/bs_diag.erl"
+    rm -f "$CTL/standard/bs_diag.erl.bak"
+    if [ "$(grep -c '^integer_list(.*-> false;' "$CTL/standard/bs_diag.erl")" -ne 2 ]; then
+        echo "SELF-TEST FAILED: control 7b could not build its defect — the two rows"
+        echo "                  for a standard operation's arities are no longer spelled"
+        echo "                  \`integer_list(unknown_reserved_operation, declared) -> true;\`"
+        echo "                  and \`integer_list(no_second_form, takes) -> true;\`"
+        st_fail=1
+    fi
+    expect "the JSON channel does not round-trip the term" "$CTL/standard" \
+        "an encoder that sends a standard operation's arities as text"
+
     # CONTROL 8 — a string left as integers: the conversion that is the whole
     # of this feature's compiler delta, removed. `json:encode` on the raw
     # term succeeds and emits an integer array for every charlist, which is
