@@ -50,6 +50,10 @@ manifest.run.json
 # name — and an untracked one makes every `/frontier` run report a dirty tree.
 .agents/
 
+# Python bytecode cache (e.g. from AoC comparison scripts)
+__pycache__/
+*.pyc
+
 # Advent of Code asks that a posted repository carry neither the puzzle text
 # nor your inputs, and this repository is public. `aoc/bin/fetch.sh` writes the
 # first two of these for a day; the third is the worked example, copied out of
