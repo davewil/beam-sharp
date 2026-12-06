@@ -8,12 +8,15 @@ agents' `./run`, `./check` and `./doc` commands are thin wrappers that call
 
 Subcommands:
   setup                   copy toolchain, docs, puzzle briefs and secret inputs into ROOT
-  tool WORKDIR CMD ...    (called by the agents' wrappers) build / run / doc
+  tool WORKDIR CMD ...    (called by the agents' wrappers) check / run / doc
   run-one RUNID           drive one agent session to the end and score it
   run-all [--jobs N]      every pending run in the plan
   read RUNID              the cold readability read of one finished run
   read-all [--jobs N]
   table                   aggregate results into results/summary.json and print the table
+  rescore                 recompute every score from the logs, keeping rounds and readings
+  refusals                write results/bsharp-refusals.json from the transcripts
+  selftest                show the Elixir type-warning count firing, and silent on the fix
 
 Puzzle text and real inputs never enter the repository: `setup` reads them from the
 gitignored aoc/2026/DayNN/ of the main checkout given by --aoc.
@@ -393,6 +396,8 @@ def cmd_tool(args):
         with open(log) as f:
             n = sum(1 for _ in f)
     if n >= ATTEMPT_CAP:
+        with open(f"{logd}/capped", "w") as f:
+            f.write("attempts\n")
         print(f"The limit of {ATTEMPT_CAP} check and run commands has been reached. Stop now.")
         return 3
     snap = f"{logd}/snap/{n:03d}"
@@ -573,7 +578,7 @@ def cmd_run_one(args):
     lang = lang_of(arm)
     os.makedirs(RESULTS, exist_ok=True)
     out_path = f"{RESULTS}/runs/{runid}.json"
-    if os.path.exists(out_path) and not args.force:
+    if os.path.exists(out_path) and not args.force and not infra_recorded(out_path):
         print(f"{runid}: already scored")
         return 0
     wd, logd = prepare(runid, spec)
@@ -605,7 +610,7 @@ def cmd_run_one(args):
         if not capped:
             infra = infra_failure(ev)
         calls = read_calls(logd)
-        if len(calls) >= ATTEMPT_CAP and not capped:
+        if os.path.exists(f"{logd}/capped") and not capped:
             capped = "attempts"
         files = solution_files(lang, wd)
         grades = grade_files(lang, day, files) if files else [
@@ -633,6 +638,12 @@ def cmd_run_one(args):
     return 0
 
 
+def infra_recorded(path):
+    """A run that ended on an API or harness error is rerun, never scored as a failure."""
+    with open(path) as f:
+        return bool(json.load(f).get("infra_error"))
+
+
 def agent_env():
     e = dict(os.environ)
     e["LC_ALL"] = "en_US.UTF-8"
@@ -640,6 +651,13 @@ def agent_env():
         if k.startswith("CLAUDE_CODE_") or k in ("CLAUDECODE",):
             e.pop(k)
     return e
+
+
+def read_jsonl(path):
+    if not os.path.exists(path):
+        return []
+    with open(path) as f:
+        return [json.loads(l) for l in f if l.strip()]
 
 
 def read_calls(logd):
@@ -723,7 +741,11 @@ def score(runid, spec, wd, logd, rounds, calls, capped, infra, usage, events, wa
     v_wrong = sum(1 for v in versions if v["ran"] and not v["correct"]
                   and not any(ph in ("runtime_error", "timeout") for ph in v["phases"]))
     final = rounds[-1]["grades"] if rounds else []
-    final_correct = bool(final) and all(g["correct"] for g in final) and not capped and not infra
+    suspect = sorted({h for c in real for h in suspect_lines(
+        [f"{logd}/snap/{c['i']:03d}/{n}" for n in sorted(os.listdir(f"{logd}/snap/{c['i']:03d}"))])}
+        | set(suspect_lines(final_files)))
+    final_correct = (bool(final) and all(g["correct"] for g in final) and not capped
+                     and not infra and not suspect)
     total, nonblank = count_lines(final_files)
     outside = audit(events, wd)
     return {
@@ -753,10 +775,9 @@ def score(runid, spec, wd, logd, rounds, calls, capped, infra, usage, events, wa
         "per_call": per_call,
         "lines_total": total, "lines_nonblank": nonblank,
         "outside_paths": outside,
-        "suspect_solution_lines": sorted({h for c in real for h in suspect_lines(
-            [f"{logd}/snap/{c['i']:03d}/{n}" for n in sorted(os.listdir(f"{logd}/snap/{c['i']:03d}"))]
-            if os.path.isdir(f"{logd}/snap/{c['i']:03d}") else [])} | set(suspect_lines(final_files))),
-        "doc_lookups": sum(1 for _ in open(f"{logd}/doc.jsonl")) if os.path.exists(f"{logd}/doc.jsonl") else 0,
+        "suspect_solution_lines": suspect,
+        "void": bool(suspect),
+        "doc_lookups": len(read_jsonl(f"{logd}/doc.jsonl")),
         "usage": usage,
     }
 
@@ -786,8 +807,70 @@ def cmd_rescore(args):
         print(runid, res["arm"], res["day"], res["versions"], res["attempts_to_correct"])
 
 
+REFUSAL = re.compile(r"\.bs:(\d+):\d+: error: (.*?)(?:\\n|\n|$)")
+
+
+def refusal_class(msg):
+    if "not exhaustive" in msg or "discards cases" in msg:
+        return "exhaustiveness"
+    if "in a guard" in msg:
+        return "guard calls a function"
+    if "syntax error" in msg:
+        return "syntax"
+    return "other type or form refusal"
+
+
+def cmd_refusals(args):
+    """Every distinct B# compile refusal an agent saw, read from the session transcripts, so the
+    ticket's refusal table can be checked from the repository."""
+    out = []
+    for runid, spec in sorted(plan().items()):
+        if lang_of(spec["arm"]) != "bs":
+            continue
+        logd = f"{ROOT}/logs/{runid}"
+        seen = set()
+        for n in sorted(os.listdir(logd)):
+            if not n.startswith("session"):
+                continue
+            with open(f"{logd}/{n}") as f:
+                for line in f:
+                    for m in REFUSAL.finditer(line):
+                        key = (m.group(1), m.group(2)[:60])
+                        if key in seen:
+                            continue
+                        seen.add(key)
+                        out.append({"runid": runid, "arm": spec["arm"], "day": spec["day"],
+                                    "line": int(m.group(1)), "message": m.group(2)[:200],
+                                    "class": refusal_class(m.group(2))})
+    with open(f"{RESULTS}/bsharp-refusals.json", "w") as f:
+        json.dump(out, f, indent=1)
+    counts = {}
+    for r in out:
+        counts.setdefault(r["arm"], {}).setdefault(r["class"], 0)
+        counts[r["arm"]][r["class"]] += 1
+    print(json.dumps(counts, indent=1))
+
+
+def cmd_selftest(args):
+    """The Elixir type-warning count must fire on a type fault and stay silent on its fix."""
+    wd = f"{ROOT}/selftest"
+    os.makedirs(wd, exist_ok=True)
+    cases = [("def bad(x) when is_integer(x), do: String.upcase(x)", 1),
+             ("def good(x) when is_binary(x), do: String.upcase(x)", 0)]
+    ok_all = True
+    for body, want in cases:
+        with open(f"{wd}/solution.exs", "w") as f:
+            f.write(f"defmodule Solution do\n  {body}\nend\n")
+        ok, _, tw = build("elixir", wd)
+        good = ok and (tw >= 1) == (want >= 1)
+        ok_all &= good
+        print(f"{'ok ' if good else 'FAIL'} type warnings={tw} expected {'some' if want else 'none'}: {body}")
+    return 0 if ok_all else 1
+
+
 def cmd_run_all(args):
-    ids = [i for i in plan() if not os.path.exists(f"{RESULTS}/runs/{i}.json")]
+    ids = [i for i in plan() if not os.path.exists(f"{RESULTS}/runs/{i}.json")
+           or infra_recorded(f"{RESULTS}/runs/{i}.json")]
     if args.only:
         sel = set(args.only.split(","))
         ids = [i for i in ids if plan()[i]["arm"] in sel or f"d{plan()[i]['day']}" in sel or i in sel]
@@ -897,12 +980,20 @@ def cmd_read_all(args):
 
 # --------------------------------------------------------------------------- table
 
+def median(xs):
+    xs = sorted(xs)
+    if not xs:
+        return None
+    m = len(xs) // 2
+    return xs[m] if len(xs) % 2 else (xs[m - 1] + xs[m]) / 2
+
+
 def cmd_table(args):
     runs = []
     for n in sorted(os.listdir(f"{RESULTS}/runs")):
         with open(f"{RESULTS}/runs/{n}") as f:
             runs.append(json.load(f))
-    scored = [r for r in runs if not r.get("infra_error")]
+    scored = [r for r in runs if not r.get("infra_error") and not r.get("void")]
     summary = {}
     for arm in ARMS:
         rs = [r for r in scored if r["arm"] == arm]
@@ -916,17 +1007,17 @@ def cmd_table(args):
             "solved": len(solved),
             "solved_first_submission": sum(1 for r in solved if r["feedback_rounds_used"] == 0),
             "compiled_first": sum(1 for r in rs if r["compiled_first"]),
-            "median_attempts_to_correct": att[len(att) // 2] if att else None,
+            "median_attempts_to_correct": median(att),
             "mean_attempts_to_correct": round(sum(att) / len(att), 1) if att else None,
             "versions_compile_error": sum(r["versions_compile_error"] for r in rs),
             "versions_type_warning": sum(r["versions_type_warning"] for r in rs),
             "versions_runtime_error": sum(r["versions_runtime_error"] for r in rs),
             "versions_wrong_answer": sum(r["versions_wrong_answer"] for r in rs),
             "feedback_rounds": sum(r["feedback_rounds_used"] for r in rs),
-            "median_lines": sorted(r["lines_nonblank"] for r in solved)[len(solved) // 2] if solved else None,
+            "median_lines": median([r["lines_nonblank"] for r in solved]),
             "read_yes": sum(1 for x in rd if x.get("verdict") == "yes"),
             "read_accurate": sum(1 for x in rd if x.get("accuracy") == "correct"),
-            "median_wall_s": sorted(r["wall_s"] for r in rs)[len(rs) // 2],
+            "median_wall_s": median([r["wall_s"] for r in rs]),
             "cost_usd": round(sum((u.get("total_cost_usd") or 0) for r in rs for u in r["usage"]), 2),
             "outside_path_attempts": sum(len(r["outside_paths"]) for r in rs),
         }
@@ -937,6 +1028,7 @@ def cmd_table(args):
                           "attempts": [r["attempts_to_correct"] for r in dr]}
         summary[arm]["per_day"] = per_day
     summary["_infra_errors"] = [r["runid"] for r in runs if r.get("infra_error")]
+    summary["_void"] = [r["runid"] for r in runs if r.get("void")]
     with open(f"{RESULTS}/summary.json", "w") as f:
         json.dump(summary, f, indent=1)
     print(json.dumps(summary, indent=1))
@@ -967,10 +1059,12 @@ def main():
     ra.add_argument("--jobs", type=int, default=4)
     sp.add_parser("table")
     sp.add_parser("rescore")
+    sp.add_parser("refusals")
+    sp.add_parser("selftest")
     args = ap.parse_args()
     fn = {"setup": cmd_setup, "tool": cmd_tool, "run-one": cmd_run_one, "run-all": cmd_run_all,
           "read": cmd_read, "read-all": cmd_read_all, "table": cmd_table,
-          "rescore": cmd_rescore}[args.sub]
+          "rescore": cmd_rescore, "refusals": cmd_refusals, "selftest": cmd_selftest}[args.sub]
     sys.exit(fn(args) or 0)
 
 

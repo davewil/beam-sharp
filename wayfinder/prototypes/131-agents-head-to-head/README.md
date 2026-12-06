@@ -14,6 +14,7 @@ written up in the ticket.
 | `results/runs/<id>.json` | One scored run: arm, day, repetition, model, settings, every check and run call, and the readability read. |
 | `results/solutions/<id>/` | The agent's final solution for that run. |
 | `results/summary.json` | The per-arm aggregate that `bench.py table` writes. |
+| `results/bsharp-refusals.json` | Every distinct B# compile refusal the agents saw, with its class, written by `bench.py refusals`. |
 | `results/agents-head-to-head.svg` | The chart in the ticket, drawn from `summary.json` by `harness/chart.py`. |
 
 Puzzle text, example inputs and real inputs are not in the repository. `setup` copies them from
@@ -64,12 +65,12 @@ the gitignored `aoc/2026/DayNN/` of a checkout that holds them.
    - 120 s per part on the real input
 
    A capped run counts as a failure. A run that ends on an API or harness error is recorded as
-   `infra_error` and rerun. It is never scored as a failure.
+   `infra_error`; `run-all` reruns it, and `table` leaves it out. It is never scored as a failure.
 7. An agent's program runs outside the agent's sandbox, because `./run` executes it as the
    harness user. Every snapshot is therefore scanned for anything that could reach a file it was
    not handed: absolute paths, `..`, `b131`, `secret`, `input.txt`, or a directory listing.
-   `suspect_solution_lines` records the hits, and a run with any hit is void. In this run, no
-   solution had a hit.
+   `suspect_solution_lines` records the hits. A run with any hit is marked `void`, is not counted
+   as solved, and is left out of the table. In this run, no solution had a hit.
 
 ## The scores (ticket 131's five items)
 
@@ -103,6 +104,8 @@ export LC_ALL=en_US.UTF-8
 python3 harness/bench.py setup --aoc /path/to/checkout/aoc/2026 --repo . --bsc compiler/_build/default/bin/bsc
 python3 /tmp/b131/h/bench.py run-all --jobs 4      # resumable: a run with a result file is skipped
 python3 /tmp/b131/h/bench.py read-all --jobs 4
+python3 /tmp/b131/h/bench.py selftest      # the Elixir type-warning count fires, and stays silent on the fix
+python3 /tmp/b131/h/bench.py refusals
 python3 /tmp/b131/h/bench.py table
 python3 harness/chart.py
 ```

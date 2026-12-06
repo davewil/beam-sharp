@@ -18,7 +18,7 @@ def panels(s):
     return [
         ("Attempts to a correct answer", "mean source versions per run (lower is better)",
          lambda a: s[a]["mean_attempts_to_correct"], "{:.1f}"),
-        ("Compiled at the first attempt", "runs out of 18",
+        ("Compiled at the first attempt", "runs that compiled at their first version",
          lambda a: s[a]["compiled_first"], "{:d}"),
         ("Faults the compiler caught", "versions refused at compile time, all 18 runs",
          lambda a: s[a]["versions_compile_error"] + s[a]["versions_type_warning"], "{:d}"),
@@ -29,6 +29,15 @@ def panels(s):
         ("Wall time per run", "median seconds",
          lambda a: s[a]["median_wall_s"], "{:.0f}s"),
     ]
+
+
+def subtitle(s):
+    runs = sum(s[a]["runs"] for a, _, _ in ARMS)
+    solved = sum(s[a]["solved"] for a, _, _ in ARMS)
+    per_arm = sorted({s[a]["runs"] for a, _, _ in ARMS})
+    arms = "/".join(str(n) for n in per_arm)
+    return (f"claude-sonnet-5-5, {arms} runs per arm; {solved} of {runs} runs reached both "
+            "correct answers")
 
 
 def esc(t):
@@ -50,12 +59,11 @@ def main():
            f'<rect class="bg" width="{W}" height="{H}" fill="#ffffff"/>',
            '<text class="t" x="20" y="30" font-size="17" font-weight="600">Agents writing AoC 2026 '
            'Days 1–6: Elixir, Gleam, B# cold, B# primed</text>',
-           '<text class="s" x="20" y="50" font-size="12">claude-sonnet-5-5, 3 runs per day per arm, '
-           '18 runs per arm; every one of the 72 runs reached both correct answers</text>']
+           f'<text class="s" x="20" y="50" font-size="12">{esc(subtitle(s))}</text>']
     for n, (title, sub, fn, fmt) in enumerate(ps):
         x0 = 20 + (n % cols) * pw
         y0 = 70 + (n // cols) * ph
-        vals = [fn(a) for a, _, _ in ARMS]
+        vals = [fn(a) or 0 for a, _, _ in ARMS]
         top = max(vals) or 1
         out.append(f'<text class="t" x="{x0}" y="{y0 + 14}" font-size="13" font-weight="600">'
                    f'{esc(title)}</text>')
@@ -71,6 +79,7 @@ def main():
             if v == 0:
                 w = 0
             else:
+                w = max(w, 5)
                 out.append(f'<path d="M{bx},{y + 2} h{w - 4} a4,4 0 0 1 4,4 v10 a4,4 0 0 1 -4,4 '
                            f'h-{w - 4} z" fill="{colour}"><title>{esc(label)}: '
                            f'{esc(fmt.format(v))}</title></path>')

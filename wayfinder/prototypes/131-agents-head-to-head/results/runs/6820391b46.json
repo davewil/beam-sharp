@@ -86,6 +86,7 @@
  "lines_nonblank": 33,
  "outside_paths": [],
  "suspect_solution_lines": [],
+ "void": false,
  "doc_lookups": 0,
  "usage": [
   {

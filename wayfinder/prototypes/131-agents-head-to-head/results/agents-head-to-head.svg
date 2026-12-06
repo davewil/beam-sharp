@@ -2,7 +2,7 @@
 <style>.t{fill:#191919}.s{fill:#666666}.g{stroke:#e3e3e3}@media (prefers-color-scheme: dark){.bg{fill:#191919}.t{fill:#efefef}.s{fill:#9c9c9c}.g{stroke:#383838}}</style>
 <rect class="bg" width="760" height="600" fill="#ffffff"/>
 <text class="t" x="20" y="30" font-size="17" font-weight="600">Agents writing AoC 2026 Days 1–6: Elixir, Gleam, B# cold, B# primed</text>
-<text class="s" x="20" y="50" font-size="12">claude-sonnet-5-5, 3 runs per day per arm, 18 runs per arm; every one of the 72 runs reached both correct answers</text>
+<text class="s" x="20" y="50" font-size="12">claude-sonnet-5-5, 18 runs per arm; 72 of 72 runs reached both correct answers</text>
 <text class="t" x="20" y="84" font-size="13" font-weight="600">Attempts to a correct answer</text>
 <text class="s" x="20" y="100" font-size="11">mean source versions per run (lower is better)</text>
 <line class="g" x1="92" y1="110" x2="92" y2="214" stroke-width="1"/>
@@ -19,7 +19,7 @@
 <path d="M92,194 h204.09090909090907 a4,4 0 0 1 4,4 v10 a4,4 0 0 1 -4,4 h-204.09090909090907 z" fill="#f2a600"><title>B# primed: 2.1</title></path>
 <text class="t" x="306.09090909090907" y="206" font-size="12">2.1</text>
 <text class="t" x="380" y="84" font-size="13" font-weight="600">Compiled at the first attempt</text>
-<text class="s" x="380" y="100" font-size="11">runs out of 18</text>
+<text class="s" x="380" y="100" font-size="11">runs that compiled at their first version</text>
 <line class="g" x1="452" y1="110" x2="452" y2="214" stroke-width="1"/>
 <text class="t" x="444" y="128" font-size="12" text-anchor="end">Elixir</text>
 <path d="M452,116 h214.0 a4,4 0 0 1 4,4 v10 a4,4 0 0 1 -4,4 h-214.0 z" fill="#257de0"><title>Elixir: 18</title></path>
@@ -79,15 +79,15 @@
 <text class="s" x="380" y="440" font-size="11">median seconds</text>
 <line class="g" x1="452" y1="450" x2="452" y2="554" stroke-width="1"/>
 <text class="t" x="444" y="468" font-size="12" text-anchor="end">Elixir</text>
-<path d="M452,456 h77.58811881188119 a4,4 0 0 1 4,4 v10 a4,4 0 0 1 -4,4 h-77.58811881188119 z" fill="#257de0"><title>Elixir: 19s</title></path>
-<text class="t" x="539.5881188118811" y="468" font-size="12">19s</text>
+<path d="M452,456 h76.3861082737487 a4,4 0 0 1 4,4 v10 a4,4 0 0 1 -4,4 h-76.3861082737487 z" fill="#257de0"><title>Elixir: 18s</title></path>
+<text class="t" x="538.3861082737487" y="468" font-size="12">18s</text>
 <text class="t" x="444" y="494" font-size="12" text-anchor="end">Gleam</text>
-<path d="M452,482 h105.21584158415843 a4,4 0 0 1 4,4 v10 a4,4 0 0 1 -4,4 h-105.21584158415843 z" fill="#f47230"><title>Gleam: 25s</title></path>
-<text class="t" x="567.2158415841584" y="494" font-size="12">25s</text>
+<path d="M452,482 h106.44739530132789 a4,4 0 0 1 4,4 v10 a4,4 0 0 1 -4,4 h-106.44739530132789 z" fill="#f47230"><title>Gleam: 25s</title></path>
+<text class="t" x="568.4473953013279" y="494" font-size="12">25s</text>
 <text class="t" x="444" y="520" font-size="12" text-anchor="end">B# cold</text>
-<path d="M452,508 h195.00594059405944 a4,4 0 0 1 4,4 v10 a4,4 0 0 1 -4,4 h-195.00594059405944 z" fill="#00b894"><title>B# cold: 46s</title></path>
-<text class="t" x="657.0059405940594" y="520" font-size="12">46s</text>
+<path d="M452,508 h199.9713993871297 a4,4 0 0 1 4,4 v10 a4,4 0 0 1 -4,4 h-199.9713993871297 z" fill="#00b894"><title>B# cold: 46s</title></path>
+<text class="t" x="661.9713993871297" y="520" font-size="12">46s</text>
 <text class="t" x="444" y="546" font-size="12" text-anchor="end">B# primed</text>
-<path d="M452,534 h214.0 a4,4 0 0 1 4,4 v10 a4,4 0 0 1 -4,4 h-214.0 z" fill="#f2a600"><title>B# primed: 50s</title></path>
-<text class="t" x="676.0" y="546" font-size="12">50s</text>
+<path d="M452,534 h214.0 a4,4 0 0 1 4,4 v10 a4,4 0 0 1 -4,4 h-214.0 z" fill="#f2a600"><title>B# primed: 49s</title></path>
+<text class="t" x="676.0" y="546" font-size="12">49s</text>
 </svg>

@@ -1,0 +1,482 @@
+[
+ {
+  "runid": "11d075760a",
+  "arm": "bs-primed",
+  "day": 5,
+  "line": 19,
+  "message": "Settle calls Set.Size in a guard",
+  "class": "guard calls a function"
+ },
+ {
+  "runid": "1ac8341c3a",
+  "arm": "bs-primed",
+  "day": 3,
+  "line": 35,
+  "message": "a segment with no width is the REMAINDER",
+  "class": "other type or form refusal"
+ },
+ {
+  "runid": "1ac8341c3a",
+  "arm": "bs-primed",
+  "day": 3,
+  "line": 60,
+  "message": "Both discards cases the compiler can name",
+  "class": "exhaustiveness"
+ },
+ {
+  "runid": "1ac8341c3a",
+  "arm": "bs-primed",
+  "day": 3,
+  "line": 35,
+  "message": "Cols hands Cols an argument it does not accept",
+  "class": "other type or form refusal"
+ },
+ {
+  "runid": "26c1b55996",
+  "arm": "bs-primed",
+  "day": 2,
+  "line": 59,
+  "message": "Best calls Has in a guard",
+  "class": "guard calls a function"
+ },
+ {
+  "runid": "3f4ab1d10d",
+  "arm": "bs-primed",
+  "day": 3,
+  "line": 50,
+  "message": "syntax error before: ",
+  "class": "syntax"
+ },
+ {
+  "runid": "3f4ab1d10d",
+  "arm": "bs-primed",
+  "day": 3,
+  "line": 50,
+  "message": "syntax error before:\",\"is_error\":true,\"tool_use_id\":\"toolu_012GoXNEAeFmDCpSxkqA33SK\"}]},\"parent_tool_use_id\":null,\"session_id\":\"fbae9087-a047-484c-a7db-c627b67437a7\",\"uuid\":\"7780a064-1d09-4310-863b-51",
+  "class": "syntax"
+ },
+ {
+  "runid": "3f4ab1d10d",
+  "arm": "bs-primed",
+  "day": 3,
+  "line": 50,
+  "message": "syntax error before:\",\"tool_result_meta\":[{\"id\":\"toolu_012GoXNEAeFmDCpSxkqA33SK\",\"permission_decision\":{\"decision\":\"accept\",\"source\":\"config\",\"reason_type\":\"subcommandResults\"}}]}",
+  "class": "syntax"
+ },
+ {
+  "runid": "3f4ab1d10d",
+  "arm": "bs-primed",
+  "day": 3,
+  "line": 34,
+  "message": "Scan hands Scan an argument it does not accept",
+  "class": "other type or form refusal"
+ },
+ {
+  "runid": "42f706957d",
+  "arm": "bs-cold",
+  "day": 6,
+  "line": 99,
+  "message": "syntax error before: 'Local'\",\"is_error\":true,\"tool_use_id\":\"toolu_01YVcV919ey4sod5LwPizczB\"}]},\"parent_tool_use_id\":null,\"session_id\":\"43e23fbb-c93c-47da-944c-91a0a252ee56\",\"uuid\":\"79ccd39d-78c7-443a",
+  "class": "syntax"
+ },
+ {
+  "runid": "42f706957d",
+  "arm": "bs-cold",
+  "day": 6,
+  "line": 99,
+  "message": "syntax error before: 'Local'\",\"tool_result_meta\":[{\"id\":\"toolu_01YVcV919ey4sod5LwPizczB\",\"permission_decision\":{\"decision\":\"accept\",\"source\":\"config\",\"reason_type\":\"rule\"}}]}",
+  "class": "syntax"
+ },
+ {
+  "runid": "49700d61cb",
+  "arm": "bs-cold",
+  "day": 5,
+  "line": 13,
+  "message": "Run hands String.Replace an argument it does not accept",
+  "class": "other type or form refusal"
+ },
+ {
+  "runid": "49700d61cb",
+  "arm": "bs-cold",
+  "day": 5,
+  "line": 42,
+  "message": "Limit is not exhaustive",
+  "class": "exhaustiveness"
+ },
+ {
+  "runid": "4e583a0147",
+  "arm": "bs-cold",
+  "day": 1,
+  "line": 26,
+  "message": "`string` cannot name a pattern",
+  "class": "other type or form refusal"
+ },
+ {
+  "runid": "4e583a0147",
+  "arm": "bs-cold",
+  "day": 1,
+  "line": 9,
+  "message": "Product is not exhaustive",
+  "class": "exhaustiveness"
+ },
+ {
+  "runid": "53b48d6268",
+  "arm": "bs-cold",
+  "day": 6,
+  "line": 6,
+  "message": "syntax error before: '->'\",\"is_error\":true,\"tool_use_id\":\"toolu_01J5N2P4iGoo8Ch4PwnDXSU5\"}]},\"parent_tool_use_id\":null,\"session_id\":\"4f0e2ad6-b8bd-4786-8d58-d2b66eb0c899\",\"uuid\":\"e6f5cc09-174a-4394-87",
+  "class": "syntax"
+ },
+ {
+  "runid": "53b48d6268",
+  "arm": "bs-cold",
+  "day": 6,
+  "line": 6,
+  "message": "syntax error before: '->'\",\"tool_result_meta\":[{\"id\":\"toolu_01J5N2P4iGoo8Ch4PwnDXSU5\",\"permission_decision\":{\"decision\":\"accept\",\"source\":\"config\",\"reason_type\":\"subcommandResults\"}}]}",
+  "class": "syntax"
+ },
+ {
+  "runid": "53b48d6268",
+  "arm": "bs-cold",
+  "day": 6,
+  "line": 57,
+  "message": "syntax error before: pins1\",\"is_error\":true,\"tool_use_id\":\"toolu_01PWbxi7AgnNTSeipg95rAoh\"}]},\"parent_tool_use_id\":null,\"session_id\":\"4f0e2ad6-b8bd-4786-8d58-d2b66eb0c899\",\"uuid\":\"b8188f2d-657f-4e6c-a",
+  "class": "syntax"
+ },
+ {
+  "runid": "53b48d6268",
+  "arm": "bs-cold",
+  "day": 6,
+  "line": 57,
+  "message": "syntax error before: pins1\",\"tool_result_meta\":[{\"id\":\"toolu_01PWbxi7AgnNTSeipg95rAoh\",\"permission_decision\":{\"decision\":\"accept\",\"source\":\"config\",\"reason_type\":\"subcommandResults\"}}]}",
+  "class": "syntax"
+ },
+ {
+  "runid": "53b48d6268",
+  "arm": "bs-cold",
+  "day": 6,
+  "line": 61,
+  "message": "Offset discards cases the compiler can name",
+  "class": "exhaustiveness"
+ },
+ {
+  "runid": "53b48d6268",
+  "arm": "bs-cold",
+  "day": 6,
+  "line": 128,
+  "message": "`/` in XY has `(2, int)` on its right",
+  "class": "other type or form refusal"
+ },
+ {
+  "runid": "5f021bc603",
+  "arm": "bs-primed",
+  "day": 6,
+  "line": 37,
+  "message": "`list<int>` cannot name a pattern",
+  "class": "other type or form refusal"
+ },
+ {
+  "runid": "5f021bc603",
+  "arm": "bs-primed",
+  "day": 6,
+  "line": 87,
+  "message": "PartOne calls Snd in a guard",
+  "class": "guard calls a function"
+ },
+ {
+  "runid": "5f021bc603",
+  "arm": "bs-primed",
+  "day": 6,
+  "line": 87,
+  "message": "PartOne calls Fst in a guard",
+  "class": "guard calls a function"
+ },
+ {
+  "runid": "6f25414efb",
+  "arm": "bs-cold",
+  "day": 5,
+  "line": 54,
+  "message": "ToDigits is not exhaustive",
+  "class": "exhaustiveness"
+ },
+ {
+  "runid": "72af627d30",
+  "arm": "bs-primed",
+  "day": 5,
+  "line": 27,
+  "message": "Explore calls Set.Has in a guard",
+  "class": "guard calls a function"
+ },
+ {
+  "runid": "76b950c76b",
+  "arm": "bs-primed",
+  "day": 5,
+  "line": 5,
+  "message": "syntax error before: '->'",
+  "class": "syntax"
+ },
+ {
+  "runid": "76b950c76b",
+  "arm": "bs-primed",
+  "day": 5,
+  "line": 5,
+  "message": "syntax error before: '->'\",\"is_error\":true,\"tool_use_id\":\"toolu_01HmZCnZNg3cR5Ts4CYSVGvK\"}]},\"parent_tool_use_id\":null,\"session_id\":\"743d2b9b-04c6-40de-81d1-61caf2ce0f78\",\"uuid\":\"19dc3028-f8ab-4d39-82",
+  "class": "syntax"
+ },
+ {
+  "runid": "76b950c76b",
+  "arm": "bs-primed",
+  "day": 5,
+  "line": 5,
+  "message": "syntax error before: '->'\",\"tool_result_meta\":[{\"id\":\"toolu_01HmZCnZNg3cR5Ts4CYSVGvK\",\"permission_decision\":{\"decision\":\"accept\",\"source\":\"config\",\"reason_type\":\"subcommandResults\"}}]}",
+  "class": "syntax"
+ },
+ {
+  "runid": "8649407180",
+  "arm": "bs-cold",
+  "day": 4,
+  "line": 22,
+  "message": "syntax error before: '>'",
+  "class": "syntax"
+ },
+ {
+  "runid": "8649407180",
+  "arm": "bs-cold",
+  "day": 4,
+  "line": 22,
+  "message": "syntax error before: '>'\",\"is_error\":true,\"tool_use_id\":\"toolu_01NCg7zo5vRgrWNWmxqynHGf\"}]},\"parent_tool_use_id\":null,\"session_id\":\"7786b441-9d2e-4f6b-9148-793354fc6aca\",\"uuid\":\"036a5456-5d3c-460f-89f",
+  "class": "syntax"
+ },
+ {
+  "runid": "8649407180",
+  "arm": "bs-cold",
+  "day": 4,
+  "line": 22,
+  "message": "syntax error before: '>'\",\"tool_result_meta\":[{\"id\":\"toolu_01NCg7zo5vRgrWNWmxqynHGf\",\"permission_decision\":{\"decision\":\"accept\",\"source\":\"config\",\"reason_type\":\"subcommandResults\"}}]}",
+  "class": "syntax"
+ },
+ {
+  "runid": "931a3b7f03",
+  "arm": "bs-cold",
+  "day": 3,
+  "line": 24,
+  "message": "Max is not exhaustive",
+  "class": "exhaustiveness"
+ },
+ {
+  "runid": "931a3b7f03",
+  "arm": "bs-cold",
+  "day": 3,
+  "line": 28,
+  "message": "Min is not exhaustive",
+  "class": "exhaustiveness"
+ },
+ {
+  "runid": "bd2cb5c775",
+  "arm": "bs-primed",
+  "day": 6,
+  "line": 102,
+  "message": "syntax error before: '=>'\",\"is_error\":false}]},\"parent_tool_use_id\":null,\"session_id\":\"d022f5f5-6ef7-4998-800c-391429d39359\",\"uuid\":\"cb35d1cc-5db2-425d-bf5c-ecdc112db9bc\",\"timestamp\":\"2026-12-06T23:30",
+  "class": "syntax"
+ },
+ {
+  "runid": "bd2cb5c775",
+  "arm": "bs-primed",
+  "day": 6,
+  "line": 58,
+  "message": "Corners calls List.Length in a guard",
+  "class": "guard calls a function"
+ },
+ {
+  "runid": "bd2cb5c775",
+  "arm": "bs-primed",
+  "day": 6,
+  "line": 73,
+  "message": "CornerAt calls Map.Get in a guard",
+  "class": "guard calls a function"
+ },
+ {
+  "runid": "bd2cb5c775",
+  "arm": "bs-primed",
+  "day": 6,
+  "line": 85,
+  "message": "PartOne calls Map.Get in a guard",
+  "class": "guard calls a function"
+ },
+ {
+  "runid": "be535d2eb9",
+  "arm": "bs-cold",
+  "day": 5,
+  "line": 61,
+  "message": "Split is not exhaustive",
+  "class": "exhaustiveness"
+ },
+ {
+  "runid": "c24d7bc5c9",
+  "arm": "bs-cold",
+  "day": 3,
+  "line": 38,
+  "message": "syntax error before: '->'\",\"is_error\":true,\"tool_use_id\":\"toolu_01WCsrQxF8nW9mDJN6Ja5brJ\"}]},\"parent_tool_use_id\":null,\"session_id\":\"3a0cbe9b-54a6-4e74-9267-b4b188e7daf3\",\"uuid\":\"29278c10-8dd2-4a78-b4",
+  "class": "syntax"
+ },
+ {
+  "runid": "c24d7bc5c9",
+  "arm": "bs-cold",
+  "day": 3,
+  "line": 38,
+  "message": "syntax error before: '->'\",\"tool_result_meta\":[{\"id\":\"toolu_01WCsrQxF8nW9mDJN6Ja5brJ\",\"permission_decision\":{\"decision\":\"accept\",\"source\":\"config\",\"reason_type\":\"subcommandResults\"}}]}",
+  "class": "syntax"
+ },
+ {
+  "runid": "c24d7bc5c9",
+  "arm": "bs-cold",
+  "day": 3,
+  "line": 43,
+  "message": "Both2 discards cases the compiler can name",
+  "class": "exhaustiveness"
+ },
+ {
+  "runid": "c258368235",
+  "arm": "bs-cold",
+  "day": 6,
+  "line": 123,
+  "message": "syntax error before: p1\",\"is_error\":false}]},\"parent_tool_use_id\":null,\"session_id\":\"571e16b1-cc7c-4d23-a3ac-6956e870473e\",\"uuid\":\"62f86efa-c93d-4423-8b50-0df2689c715e\",\"timestamp\":\"2026-12-06T23:26:2",
+  "class": "syntax"
+ },
+ {
+  "runid": "c258368235",
+  "arm": "bs-cold",
+  "day": 6,
+  "line": 127,
+  "message": "syntax error before: 'Place'\",\"is_error\":false}]},\"parent_tool_use_id\":null,\"session_id\":\"571e16b1-cc7c-4d23-a3ac-6956e870473e\",\"uuid\":\"3fda2781-30b9-4c58-9ff7-a8ceb46bf051\",\"timestamp\":\"2026-12-06T23",
+  "class": "syntax"
+ },
+ {
+  "runid": "c258368235",
+  "arm": "bs-cold",
+  "day": 6,
+  "line": 143,
+  "message": "syntax error before: 'At'\",\"is_error\":false}]},\"parent_tool_use_id\":null,\"session_id\":\"571e16b1-cc7c-4d23-a3ac-6956e870473e\",\"uuid\":\"136ca281-280f-4f86-9a22-e3403baa5afc\",\"timestamp\":\"2026-12-06T23:26",
+  "class": "syntax"
+ },
+ {
+  "runid": "c258368235",
+  "arm": "bs-cold",
+  "day": 6,
+  "line": 70,
+  "message": "CenterOf discards cases the compiler can name",
+  "class": "exhaustiveness"
+ },
+ {
+  "runid": "c258368235",
+  "arm": "bs-cold",
+  "day": 6,
+  "line": 77,
+  "message": "Coords discards cases the compiler can name",
+  "class": "exhaustiveness"
+ },
+ {
+  "runid": "c258368235",
+  "arm": "bs-cold",
+  "day": 6,
+  "line": 136,
+  "message": "Pin discards cases the compiler can name",
+  "class": "exhaustiveness"
+ },
+ {
+  "runid": "c258368235",
+  "arm": "bs-cold",
+  "day": 6,
+  "line": 150,
+  "message": "Solve discards cases the compiler can name",
+  "class": "exhaustiveness"
+ },
+ {
+  "runid": "c5398266b1",
+  "arm": "bs-primed",
+  "day": 6,
+  "line": 45,
+  "message": "beam-sharp has no `!`",
+  "class": "other type or form refusal"
+ },
+ {
+  "runid": "c5398266b1",
+  "arm": "bs-primed",
+  "day": 6,
+  "line": 52,
+  "message": "syntax error before: switch\",\"is_error\":true,\"tool_use_id\":\"toolu_011JgLtaxxobsBqkZWYAxmpv\"}]},\"parent_tool_use_id\":null,\"session_id\":\"22326235-89f8-4084-9544-ca4dbaae2625\",\"uuid\":\"a36c9109-f26d-45e5-",
+  "class": "syntax"
+ },
+ {
+  "runid": "c5398266b1",
+  "arm": "bs-primed",
+  "day": 6,
+  "line": 52,
+  "message": "syntax error before: switch\",\"tool_result_meta\":[{\"id\":\"toolu_011JgLtaxxobsBqkZWYAxmpv\",\"permission_decision\":{\"decision\":\"accept\",\"source\":\"config\",\"reason_type\":\"subcommandResults\"}}]}",
+  "class": "syntax"
+ },
+ {
+  "runid": "c5398266b1",
+  "arm": "bs-primed",
+  "day": 6,
+  "line": 45,
+  "message": "Bfs calls Map.Has in a guard",
+  "class": "guard calls a function"
+ },
+ {
+  "runid": "c5398266b1",
+  "arm": "bs-primed",
+  "day": 6,
+  "line": 61,
+  "message": "Layout calls List.Length in a guard",
+  "class": "guard calls a function"
+ },
+ {
+  "runid": "c5398266b1",
+  "arm": "bs-primed",
+  "day": 6,
+  "line": 67,
+  "message": "LayoutFrom calls Map.Get in a guard",
+  "class": "guard calls a function"
+ },
+ {
+  "runid": "c9742bf7c6",
+  "arm": "bs-cold",
+  "day": 2,
+  "line": 3,
+  "message": "`using Solution` names no module and no namespace",
+  "class": "other type or form refusal"
+ },
+ {
+  "runid": "f64886d5dc",
+  "arm": "bs-primed",
+  "day": 3,
+  "line": 33,
+  "message": "Raw calls :binary.bin_to_list/1, which nothing declares",
+  "class": "other type or form refusal"
+ },
+ {
+  "runid": "f64886d5dc",
+  "arm": "bs-primed",
+  "day": 3,
+  "line": 49,
+  "message": "Both discards cases the compiler can name",
+  "class": "exhaustiveness"
+ },
+ {
+  "runid": "f64886d5dc",
+  "arm": "bs-primed",
+  "day": 3,
+  "line": 4,
+  "message": ":binary.bin_to_list returns `list<int>`, which one guard cannot decide",
+  "class": "other type or form refusal"
+ },
+ {
+  "runid": "fb4e0baae4",
+  "arm": "bs-cold",
+  "day": 3,
+  "line": 20,
+  "message": "a lambda in GridTrees has no arrow to take its type from",
+  "class": "other type or form refusal"
+ }
+]

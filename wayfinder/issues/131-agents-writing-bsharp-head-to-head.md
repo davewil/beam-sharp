@@ -102,14 +102,15 @@ refused (17 in Gleam, 8 in B# primed, 7 in Elixir).
 |---|---|---|---|---|
 | Both answers right, first submission | 18 / 18 | 18 / 18 | 18 / 18 | 18 / 18 |
 | 1. Compiled at the first attempt | 18 / 18 | 9 / 18 | 6 / 18 | 8 / 18 |
-| 2. Versions to a correct answer, mean (median) | 1.0 (1) | 1.5 (2) | 2.2 (2) | 2.1 (2) |
+| 2. Versions to a correct answer, mean (median) | 1.0 (1) | 1.5 (1.5) | 2.2 (2) | 2.1 (2) |
+| 2. Compile-or-run calls to a correct answer, mean | 1.0 | 2.1 | 3.2 | 3.2 |
 | 3a. Faults the compiler caught (versions refused) | 0 | 9 | 19 | 17 |
 | 3b. Faults found only by running (versions that crashed) | 0 | 0 | 1 | 1 |
-| 4. Lines in the final solution, median non-blank | 37 | 69 | 47 | 55 |
+| 4. Lines in the final solution, median non-blank | 36.5 | 66.5 | 44 | 52 |
 | 5. Cold reader: one pass enough (yes / partly / no) | 14 / 4 / 0 | 18 / 0 / 0 | 12 / 6 / 0 | 16 / 2 / 0 |
 | 5. Reader's account judged correct | 18 | 18 | 17 | 18 |
 | Model cost per run | $0.04 | $0.07 | $0.34 | $0.23 |
-| Wall time per run, median | 19 s | 25 s | 46 s | 50 s |
+| Wall time per run, median | 18 s | 25 s | 46 s | 49 s |
 
 Versions to a correct answer, by day, as the mean of three runs:
 
@@ -145,8 +146,11 @@ Versions to a correct answer, by day, as the mean of three runs:
   |---|---|---|
   | Exhaustiveness: a missing case, or a `_` the compiler would have named | 12 | 2 |
   | A guard that calls a function (built-in / the agent's own) | 0 | 11 (8 / 3) |
-  | Syntax | 8 | 5 |
+  | Syntax | 14 | 9 |
   | Other type or form refusals | 5 | 7 |
+
+  The table counts every distinct refusal message, once per run. Each message is listed in
+  [`results/bsharp-refusals.json`](../prototypes/131-agents-head-to-head/results/bsharp-refusals.json).
 
   The exhaustiveness refusals named cases the input never contains, such as `Product([])` for a
   list that always has three items, or `Split([])`. One refused a pair of complementary guards,
@@ -155,19 +159,22 @@ Versions to a correct answer, by day, as the mean of three runs:
   refusals sampled was a fault that would have changed an answer.
 - **Priming changed which errors the agents made, not how many.** The primed arm made fewer
   exhaustiveness mistakes (2 against 12) but called functions in guards 11 times; the cold arm
-  never did. Eight of those 11 calls were to built-ins: `Map.Get`, `Set.Has`, `List.Length` and
-  `Set.Size`. The idiom sheet says a guard "cannot call a function you wrote", which reads as if a
-  built-in is allowed. It is not. **The sheet's wording probably invited the error.** The sheet is
-  left as it was run. Priming did lower cost ($0.23 against $0.34 per run), and readability rose
-  (16 one-pass reads against 12). It barely moved attempts (2.1 against 2.2) or first-time
-  compiles (8 against 6).
+  never did. Eight of those 11 calls were to built-ins: `Map.Get`, `Map.Has`, `Set.Has`, `Set.Size`
+  and `List.Length`. The idiom sheet says a guard "uses operators and comparisons only", then
+  adds that it "cannot call a function you wrote". The second clause names only your own
+  functions, so a reader can take built-ins to be allowed. **The wording may have invited the
+  error.** The sheet is left as it was run. Priming did lower cost ($0.23 against $0.34 per run),
+  and readability rose (16 one-pass reads against 12). It did not reduce attempts:
+  - 2.1 versions against 2.2, or 3.2 raw calls in both arms;
+  - 8 first-time compiles against 6.
 - **The missing corpus shows up as cost and time.** A B# run cost 6 to 9 times as much as an
   Elixir run and took about two and a half times as long. All 36 B# agents opened the 4,100-line
   `LANGUAGE.md`, and the pilot transcript shows the cold agent reading all of it before writing a
   line.
-- **Readability does not count against B#.** The cold reader judged one pass enough for 16 of 18
-  primed solutions, more than Elixir's 14. Gleam scored highest, at 18 of 18. B# solutions were
-  longer than Elixir's (median 47 and 55 lines against 37) and shorter than Gleam's (69).
+- **Primed B# reads at least as well as Elixir; cold B# reads worse.** The cold reader judged one
+  pass enough for 18 of 18 Gleam solutions, 16 primed B#, 14 Elixir and 12 cold B#. The cold B#
+  arm also had the only reader account judged not correct. B# solutions were longer than
+  Elixir's (median 44 and 52 lines against 36.5) and shorter than Gleam's (66.5).
 
 **Limits of this run.**
 
@@ -175,7 +182,13 @@ Versions to a correct answer, by day, as the mean of three runs:
   arms differently. Three runs per cell.
 - Tasks easy enough that every arm reached the right answer.
 - A reader from the same model family as the writers.
-- The cold B# docs are long and were written for implementers, not for programmers.
+- The documentation was not comparable across arms:
+  - B# got its 4,100-line reference, written for implementers rather than programmers.
+  - Gleam got its standard library's source, not a language guide.
+  - Elixir got `./doc` for its built-in documentation, which no Elixir agent used.
+
+  Elixir and Gleam rely on what the model already knows, and that is the corpus gap the ticket
+  names.
 - The agents could use read-only and edit shell commands inside their directory (`cat`, `grep`,
   `sed`) besides `./check` and `./run`. No agent ran a compiler, runtime or interpreter any other
   way: every attempt to was refused.
