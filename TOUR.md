@@ -1775,7 +1775,6 @@ produce.
 | | |
 |---|---|
 | the behaviour contract checked as a type | Dialyzer does it at the boundary today |
-| `Map.Get`, and the `map<K, V>` type beside it | the name `Map` is reserved; its operations are not built |
 | `cond`, or whatever serves a long ladder of unrelated conditions | open |
 
 The language's **name** is also open. `beam-sharp` is a working title.

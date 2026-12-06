@@ -24,7 +24,16 @@
 # evidence here that is not self-reported.
 
 url       https://claude.ai/code/artifact/40f71cf4-d5d3-4b71-882c-ad73f630a03c
-sha256    3ce2228736b54593ce30fdf9866b3bf9754c67f6b3bcda4e871d254b7808c8c3
+sha256    da0df2bf04ca19d336e8bf7d3079d9a02743f8ea306aa2f233be6fabab007e09
+verified  2026-12-06 (`Map.Get` is built) — "Decided but not built" lost its row for `Map.Get`
+          and the `map<K, V>` type, which said `Map`'s operations are not built: the type is
+          F33's and `Map.Get` with its second form is F81's. Nothing else in the file changed,
+          and no capability row, so the appendix's count stands. Part 4 was red against the old
+          stamp before the republish. The page was changed by replacing that one table row with
+          nothing, a call that publishes only if the row is found on the live page (version 34)
+          exactly as written, so the stale row was there and is gone in version 35. The rest of
+          the page was not read back.
+
 verified  2026-10-11 (chapter 15 teaches `FromJson`) — the chapter gained a closing section, *One
           step earlier: the text itself*, quoting `examples/Stream/stream.bs`'s four event types
           and `Parse`, with six transcripts: an event read, text that is not JSON, an unknown tag,

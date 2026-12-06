@@ -143,6 +143,28 @@ From ticket 125, and not asked because no program needs them yet: the rest of th
 (union, intersection, difference, adding and removing one element), a literal, and whether a
 comprehension and `Enum` range over a set.
 
+**`Enum.Map` over a set compiles today, though nobody decided it** (found 2026-12-05, written
+here 2026-12-06). A set is a map, so the map's row takes it, and its function is handed the
+element and then `[]`:
+
+```csharp
+module Grove
+
+public list<int> Rows(set<(int, int)> trees)
+Rows(trees) -> Enum.Map(trees, (at, e) => Row(at))
+
+int Row((int, int) at)
+Row((r, c)) -> r
+```
+
+`Rows` of the set of `(1, 2)` and `(3, 4)` answers `[1, 3]`. The second parameter, `e`, is
+always `[]`. The question held above is still open, and until it is asked this is what an
+author gets. Deciding that `Enum` ranges over a set's elements means a row keyed by a third
+kind, `set`, in `bs_check:declared_rows/0`, with the signature
+`list<U> Map<T, U>(set<T> xs, (T) -> U f)`, picked ahead of the map's row when the argument is
+a `map<T, list<none>>`; the two-parameter lambda above would then be refused. Deciding that it
+does not means refusing a set at every `Enum` row, in words that name `Map.Keys`.
+
 ## Decisions entry
 
 <!-- This ticket's entry. Read whole, here; the map (ENG-165) carries one line. -->

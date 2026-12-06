@@ -43,7 +43,7 @@ Each call compiles to a call to `'bs@Enum@WithIndex@1@list'`, a function written
 
 ```erlang
 'bs@Enum@WithIndex@1@list'(Xs) ->
-    [{X, I} || {I, X} <- lists:enumerate(0, Xs)].
+    lists:zip(Xs, lists:seq(0, length(Xs) - 1)).
 ```
 
 ## The rule
@@ -51,9 +51,10 @@ Each call compiles to a call to `'bs@Enum@WithIndex@1@list'`, a function written
 - **One row, declared as B# source** in `bs_check:declared_rows/0`: `{'Enum', 'WithIndex', 1, list}` (the kind joined the key in F82),
   `generated`, with the signature `list<(T, int)> WithIndex<T>(list<T> xs)`, which is ticket
   126's.
-- **The item comes first and its place second, and the first place is 0.** OTP's
-  `lists:enumerate/2` pairs them the other way round, so the row is `generated` around it, as
-  `List.Insert` is.
+- **The item comes first and its place second, and the first place is 0.** No OTP function
+  answers in that order, so the row is `generated`, as `List.Insert` is: the list zipped with
+  the places from 0. Until 2026-12-06 it was written around `lists:enumerate/2`, which exists
+  only from OTP 25, where the compiler's README promises that what it emits builds from 24.
 - **The answer is a list of pairs**, so a comprehension takes each apart with `(x, i)` and needs
   no annotation, and `Enum.SortBy` takes the answer as any list.
 - **Only a list has a row.** A `map`, an `int` and a `term` are each refused as an argument the
@@ -78,4 +79,4 @@ the count from 1.
 | F80.3 | `xs \|> Enum.WithIndex()` of `[3, 1]`; `Enum.SortBy(Enum.WithIndex(xs), First)` of `[3, 1, 2]` | `[(3, 0), (1, 1)]`; `[(1, 1), (2, 2), (3, 0)]` |
 | F80.4 | an argument typed `map<string, int>`; `int`; `term`; `list<int> \| map<string, int>`; `Enum.WithIndex(xs, 1)` | the first three refused as an argument the row does not accept, with nothing said of two kinds; refused once: *"may be a list or a map"*; refused: *"`Enum.WithIndex` takes 1 argument"* |
 | F80.5 | `List.WithIndex(xs)` | *"has no operation of that name"*, with no import advice |
-| F80.6 | a program calling the row | its import chunk holds `lists:enumerate/2` and no capitalised module; no `Enum.beam` is written |
+| F80.6 | a program calling the row | its import chunk holds `lists:zip/2` and `lists:seq/2`, nothing named `lists:enumerate`, and no capitalised module; no `Enum.beam` is written |

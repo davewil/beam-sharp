@@ -2200,11 +2200,12 @@ reserved_form(Key = {'Int', '?FromString', 1}) ->
            "    catch error:badarg -> {error, S}\n"
            "    end.\n",
     erl_text_form(Key, Text);
-%% `lists:enumerate/2` pairs the place with the item, in that order; ticket
-%% 126 decided the item first.
+%% The item first and its place second, counting from 0 (ticket 126).
+%% `lists:enumerate/2` would give the pairs the other way round and exists
+%% only from OTP 25; these two have been in every OTP the module builds on.
 reserved_form(Key = {'Enum', 'WithIndex', 1, list}) ->
     Text = "with_index(Xs) ->\n"
-           "    [{X, I} || {I, X} <- lists:enumerate(0, Xs)].\n",
+           "    lists:zip(Xs, lists:seq(0, length(Xs) - 1)).\n",
     erl_text_form(Key, Text);
 %% `lists:sort/2` keeps equal elements in the order they came when its
 %% function answers true for them, so the keys are compared with `=<`: under

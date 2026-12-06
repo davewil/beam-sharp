@@ -38,6 +38,7 @@ ok_rc(Out)    -> ?assert(string:find(Out, "rc:0") =/= nomatch).
 bad_rc(Out)   -> ?assert(string:find(Out, "rc:1") =/= nomatch).
 has(Out, S)   -> ?assert(string:find(Out, S) =/= nomatch).
 lacks(Out, S) -> ?assertEqual(nomatch, string:find(Out, S)).
+errors(Out)   -> length(string:split(Out, "error:", all)) - 1.
 value(Out)    -> string:trim(hd(string:split(Out, "\n"))).
 
 caller(Body) -> {"P.bs", "module P\n" ++ Body}.
@@ -265,6 +266,38 @@ a_marker_on_an_unknown_operation_names_the_operation_test() ->
     has(Out, "Map.Frobnicate/1"),
     has(Out, "no operation of that name"),
     lacks(Out, "second form").
+
+%% F81.20 — the refusal says how many arguments the one form takes, so the
+%% call it advises is one that compiles.
+a_marker_on_one_form_says_what_the_form_takes_test() ->
+    Out = compile("public int Go(list<int> xs)\n"
+                  "Go(xs) -> List.?Sum(xs)\n"),
+    bad_rc(Out),
+    has(Out, "Write `List.Sum(...)`, which takes 1 argument.").
+
+%% F81.21 — `Map.Update` with three arguments is a pair ticket 118 Q4 decided
+%% and nothing builds yet. The refusal says that: it does not say the
+%% operation has no second form, and it does not advise a call that would
+%% want a fourth argument without saying so.
+a_marker_on_a_pair_not_built_says_so_test() ->
+    Out = compile("public map<string, int> Go(map<string, int> m)\n"
+                  "Go(m) -> Map.?Update(m, \"a\", n => n + 1)\n"),
+    bad_rc(Out),
+    has(Out, "`Map.?Update` is not built yet"),
+    has(Out, "`Map.Update(...)` takes 4 arguments"),
+    lacks(Out, "has no second form"),
+    lacks(Out, "no arrow to take its type from"),
+    ?assertEqual(1, errors(Out)).
+
+%% F81.22 — a call the qualifier does not answer is the one complaint: a
+%% lambda among its arguments is not blamed for having nothing to be typed by.
+an_unanswered_call_does_not_blame_its_lambda_test() ->
+    Out = compile("public list<int> Go(list<int> xs)\n"
+                  "Go(xs) -> List.Frobnicate(xs, x => x + 1)\n"),
+    bad_rc(Out),
+    has(Out, "no operation of that name"),
+    lacks(Out, "no arrow to take its type from"),
+    ?assertEqual(1, errors(Out)).
 
 %% The pair's arity is fixed, as every row's is.
 the_second_form_has_the_plain_forms_arity_test() ->

@@ -1,6 +1,7 @@
 # F81 — the second form: `Map.?Get` and `Int.?FromString` answer where the plain call crashes
 
-**Status**      **built 2026-12-05**, not closed — 32 tests in `second_form_tests`. The first
+**Status**      **built 2026-12-05**, not closed — 35 tests in `second_form_tests`, the last three added on 2026-12-06 and red
+                before their fix. The first
                 25 were written on 2026-12-02 against the trunk of that day and parked
                 unlanded; replayed onto `1dd8496`, 23 were red and two controls green. Of the
                 six for `Int.?FromString`, five were red before its row and one is a control.
@@ -92,6 +93,14 @@ largest counts.
   It is checked before the import is, so the advice is never *add a `using` line*. In the
   diagnostic's term `operation` is the plain name, here and in `no_second_form`: the tag
   already says the call was marked.
+- **A pair that is decided and not built is told so.** `Map.?Update(m, k, f)` is the one such
+  call whose plain name already answers at another arity: ticket 118 Q4 made `Map.Update` with
+  three arguments a pair and built the four-argument row that takes a default. It is refused
+  under the same tag with `unbuilt` true, *"`Map.?Update` is not built yet"*, and is told what
+  `Map.Update(...)` takes today. The list is `bs_check:pairs_not_built/0`, and a pair leaves
+  it when it is built.
+- **A call nothing answers is the one complaint.** A lambda among its arguments had nothing to
+  be typed by, and that is not reported beside the refusal.
 - **An operation with one form says so by its own name.** `List.?Sum(xs)` is refused as
   `no_second_form`, *"`List.Sum` has no second form"*, listing the pairs the qualifier does
   have. An operation the qualifier lacks under either form is the existing
@@ -197,3 +206,6 @@ three ending in the atom `nothing`. The import chunk still shows that no `Map` m
 | F81.17 | `Int.?FromString(s) switch { (:error, text) => 0, n => n }`; the call returned as `option<int>`; the `:error` arm returning `text` | compiles with no catch-all and answers `0` for `"1x"`; refused: *"returns a value its signature does not declare"*; `"1x"` |
 | F81.18 | a program calling the second form | its import chunk holds `erlang:binary_to_integer/1` and no capitalised module |
 | F81.19 | `Int.?FromString(n)` of an `int` | refused, naming `Int.?FromString` |
+| F81.20 | `List.?Sum(xs)` | the refusal ends *"Write `List.Sum(...)`, which takes 1 argument."* |
+| F81.21 | `Map.?Update(m, "a", n => n + 1)` | one error: *"`Map.?Update` is not built yet"* and *"`Map.Update(...)` takes 4 arguments"*; not *"has no second form"*, and the lambda is not blamed |
+| F81.22 | `List.Frobnicate(xs, x => x + 1)` | one error, *"no operation of that name"*; the lambda is not blamed |

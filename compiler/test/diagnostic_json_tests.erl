@@ -45,6 +45,8 @@ wire(Tag, Key, L) when is_list(L) ->
     case lists:all(fun erlang:is_integer/1, L) of
         true when Tag =:= name_arity_unfixed, Key =:= declared -> L;
         true when Tag =:= arity_not_declared, Key =:= declared -> L;
+        true when Tag =:= unknown_reserved_operation, Key =:= declared -> L;
+        true when Tag =:= no_second_form, Key =:= takes -> L;
         true  -> unicode:characters_to_binary(L);
         false -> [wire(Tag, Key, X) || X <- L]
     end;
@@ -262,6 +264,27 @@ the_bare_name_arities_are_an_array_on_the_wire_test() ->
                            <<"name">> := <<"Double">>,
                            <<"declared">> := [1, 2]}, Object)
         end)
+    end).
+
+%% A standard operation called with the wrong number of arguments, and a
+%% marker on one that has a single form: each carries arities, as an array.
+a_standard_operations_arities_are_an_array_on_the_wire_test() ->
+    guarded(fun() ->
+        [begin
+             Src = "module Sized\n"
+                   "public int Go(map<string, int> m)\n"
+                   "Go(m) -> " ++ Call ++ "\n",
+             with_src("in.bs", Src, fun(Path, Root) ->
+                 Args = "--src-root " ++ Root ++ " " ++ Path,
+                 [Object] = objects(out("--diagnostics json " ++ Args)),
+                 ?assertEqual(Tag, maps:get(<<"tag">>, Object)),
+                 ?assertEqual([1], maps:get(Key, Object)),
+                 [Term] = terms(out("--diagnostics term " ++ Args)),
+                 ?assertEqual(wire(Term), Object)
+             end)
+         end || {Call, Tag, Key} <-
+                    [{"Map.Size(m, 1)", <<"unknown_reserved_operation">>, <<"declared">>},
+                     {"Map.?Size(m)", <<"no_second_form">>, <<"takes">>}]]
     end).
 
 %% No descriptor produces this payload; inject it directly to test refusal.

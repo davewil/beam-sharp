@@ -122,12 +122,16 @@ list_with_index_is_refused_by_name_test() ->
 %%% What the module calls
 
 %% F80.6 — no `Enum.beam`: the function is written into the calling module,
-%% over OTP's `lists:enumerate/2`.
+%% over `lists:zip/2` and `lists:seq/2`. `lists:enumerate` would say it
+%% shorter and exists only from OTP 25, where the emitted module is promised
+%% to build from 24.
 with_index_calls_otp_and_no_module_of_its_own_test() ->
     {Root, Out} = compile_(numbered()),
     ok_rc(Out),
     {ok, {_, [{imports, Is}]}} = beam_lib:chunks(Root ++ "/out/P.beam", [imports]),
-    ?assert(lists:member({lists, enumerate, 2}, Is)),
+    ?assert(lists:member({lists, zip, 2}, Is)),
+    ?assert(lists:member({lists, seq, 2}, Is)),
+    ?assertEqual([], [A || {lists, enumerate, A} <- Is]),
     ?assertEqual([], [M || {M, _, _} <- Is,
                            hd(atom_to_list(M)) >= $A, hd(atom_to_list(M)) =< $Z]),
     ?assertNot(filelib:is_file(Root ++ "/out/Enum.beam")).

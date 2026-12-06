@@ -1,9 +1,9 @@
 # F82 — `Enum.Map` over a list and over a map, and `Enum.Sum`
 
-**Status**      **built 2026-12-05**, not closed — 23 tests in `enum_map_tests`, 22 red on
-                `52b6e81` before the row and two controls green before and after (the
-                list-only rows, and a function with the wrong number of parameters, which
-                is refused in the words every row uses).
+**Status**      **built 2026-12-05**, not closed — 24 tests in `enum_map_tests`. Of the
+                first 23, 22 were red on `52b6e81` before the row and one is a control, green
+                before and after: the list-only rows. The 24th, F82.9, was added on
+                2026-12-06 and was red before its fix.
                 `check-reserved-qualifiers.sh` reads one output more for `Enum`, what one
                 `Enum.Map` over a map and then over the list it answered prints, with three
                 red cases for it in its self-test
@@ -80,6 +80,11 @@ Over `{ "nut" = 2, "bolt" = 5, "washer" = 40 }`, `Stock` prints `47` and `Low` w
   guess.
 - **The generated function's name carries the kind**, `bs@Enum@Map@2@map`, and so do the two
   rows that were generated already: `bs@Enum@SortBy@2@list` and `bs@Enum@WithIndex@1@list`.
+- **A first argument already refused picks no row by its type, so the row is picked by what
+  fits.** The first row the rest of the call is well typed under; failing that, the first whose
+  lambda has that row's number of parameters, so the lambda's body is read and what it gets
+  wrong is reported. Before 2026-12-06 the list's row was taken whatever the lambda's shape,
+  and a two-parameter lambda was told it had no arrow to take its type from.
 - **An argument that may be a list or a map is refused once, naming both**, by F78's check.
   The other arguments are not typed, since neither row is there to type them, so the refusal
   is the only one whichever kind's function was written.
@@ -106,3 +111,4 @@ row answering a map, which the outer call cannot take.
 | F82.6 | an argument typed `list<int> \| map<string, int>`, with a one-parameter function and with a two-parameter one; `map<string, int> \| :nothing`; an unreachable arm calling `Enum.Map` with either kind's function; `Enum.Map(xs)`; `int`; `term`; a map handed to `Enum.Sum`, `Enum.SortBy`, `Enum.WithIndex`; a one-parameter function over a map; a two-parameter one over a list | each refused once: *"may be a list or a map"*; refused once, naming `:nothing` and not the map; compiles; *"`Enum.Map` takes 2 arguments"*; the next five refused as an argument the operation does not accept; the last two refused: *"a lambda in Go has no arrow to take its type from"* |
 | F82.7 | a program calling both kinds and `Enum.Sum` | its import chunk holds `lists:map/2`, `lists:sum/1` and `maps:to_list/1` and no capitalised module; no `Enum.beam` is written |
 | F82.8 | `Enum.Map(Nope(m), (k, v) => v)`, where nothing declares `Nope` | one error, naming `Nope/1`; the lambda is not blamed as well |
+| F82.9 | `Enum.Map(Nope(m), (k, v) => Other(v))`; the same with `v => Other(v)` | two errors each, naming `Nope/1` and `Other/1`; neither says the lambda has *"no arrow to take its type from"* |

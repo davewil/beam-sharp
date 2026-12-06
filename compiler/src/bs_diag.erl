@@ -85,6 +85,8 @@ encode(Desc) ->
 
 integer_list(name_arity_unfixed, declared) -> true;
 integer_list(arity_not_declared, declared) -> true;
+integer_list(unknown_reserved_operation, declared) -> true;
+integer_list(no_second_form, takes)        -> true;
 integer_list(_Tag, _Key)                   -> false.
 
 wire(Tag, _Key, M) when is_map(M) ->
@@ -108,6 +110,11 @@ integers(Tag, Key, L) ->
                 false -> error({json_list_unrostered, Tag, Key, L})
             end
     end.
+
+%% "1 argument", "2 or 3 arguments".
+arities(As) ->
+    lists:join(" or ", [[integer_to_list(A), " argument",
+                         case A of 1 -> ""; _ -> "s" end] || A <- As]).
 
 %% An operation's name without the second form's marker.
 plain_op(Op) ->
@@ -387,9 +394,10 @@ built(Path, {Sev, Line, Fn,
 built(Path, {Sev, Line, Fn, {second_form_not_standard, Q, Op}}) ->
     (at(Sev, Path, Line, Fn))#{tag => second_form_not_standard,
                                qualifier => Q, operation => Op};
-built(Path, {Sev, Line, Fn, {no_second_form, Q, Op, Paired}}) ->
+built(Path, {Sev, Line, Fn, {no_second_form, Q, Op, Paired, Takes, Unbuilt}}) ->
     (at(Sev, Path, Line, Fn))#{tag => no_second_form,
-                               qualifier => Q, operation => Op, paired => Paired};
+                               qualifier => Q, operation => Op, paired => Paired,
+                               takes => Takes, unbuilt => Unbuilt};
 built(Path, {Sev, Line, Fn, {sought_never_found, Op, Pos, Shape, Sought, Part, Held}}) ->
     (at(Sev, Path, Line, Fn))#{tag => sought_never_found, operation => Op,
                                position => Pos, shape => Shape,
@@ -1448,9 +1456,7 @@ message(#{tag := unknown_reserved_operation, file := P, line := L, column := C,
     {"~s:~p:~p: error: ~s calls ~s.~s/~p, and `~s.~s` takes ~s~n"
      "  the operations under a reserved qualifier are the compiler's own,~n"
      "  so the arity is fixed rather than overloadable.~n",
-     [P, L, C, Fn, Q, Op, Got, Q, Op,
-      lists:join(" or ", [[integer_to_list(A), " argument",
-                           case A of 1 -> ""; _ -> "s" end] || A <- Have])]};
+     [P, L, C, Fn, Q, Op, Got, Q, Op, arities(Have)]};
 %% Ticket 108: the `?` selects one of two forms the compiler supplies, so it
 %% means nothing under a qualifier whose functions an author declares. Both
 %% tags say the call was marked, so `operation` is the name without the marker.
@@ -1463,12 +1469,21 @@ message(#{tag := second_form_not_standard, file := P, line := L, column := C,
      "  signatures declare: write `~s.~s(...)`.~n",
      [P, L, C, Fn, Q, Op, Q, Q, Op]};
 message(#{tag := no_second_form, file := P, line := L, column := C,
-          function := Fn, qualifier := Q, operation := Op, paired := Paired}) ->
+          function := Fn, qualifier := Q, operation := Op, takes := Takes,
+          unbuilt := true}) ->
+    {"~s:~p:~p: error: ~s calls ~s.?~s, and `~s.?~s` is not built yet~n"
+     "  The form of `~s.~s` that crashes where it finds nothing, and the~n"
+     "  second form that answers there instead, are decided and not built.~n"
+     "  `~s.~s(...)` takes ~s today.~n",
+     [P, L, C, Fn, Q, Op, Q, Op, Q, Op, Q, Op, arities(Takes)]};
+message(#{tag := no_second_form, file := P, line := L, column := C,
+          function := Fn, qualifier := Q, operation := Op, paired := Paired,
+          takes := Takes}) ->
     {"~s:~p:~p: error: ~s calls ~s.?~s, and `~s.~s` has no second form~n"
      "  A `?` after a qualifier's dot calls the form that answers where the~n"
      "  plain call would crash, and only an operation that can find nothing~n"
      "  comes as such a pair. ~s~n"
-     "  Write `~s.~s(...)`.~n",
+     "  Write `~s.~s(...)`, which takes ~s.~n",
      [P, L, C, Fn, Q, Op, Q, Op,
       case Paired of
           [] -> io_lib:format("No operation under `~s` does.", [Q]);
@@ -1476,7 +1491,7 @@ message(#{tag := no_second_form, file := P, line := L, column := C,
                  lists:join(", ", [["`", atom_to_list(Q), ".?", atom_to_list(N), "`"]
                                    || N <- Paired]), "."]
       end,
-      Q, Op]};
+      Q, Op, arities(Takes)]};
 %% Ticket 118 Q5: a lookup that cannot succeed is a mistake, not a `false`.
 message(#{tag := sought_never_found, file := P, line := L, column := C, function := Fn,
           operation := Op, position := Pos, shape := Shape, sought := Sought,

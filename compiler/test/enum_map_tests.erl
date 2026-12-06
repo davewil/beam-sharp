@@ -186,6 +186,20 @@ a_refused_first_argument_is_the_one_error_test() ->
     has(Out, "Nope/1, which nothing declares"),
     ?assertEqual(1, errors(Out)).
 
+%% F82.9 — with the first argument refused, the lambda is still read under
+%% the row its parameters fit, so what its body gets wrong is reported and its
+%% shape is not.
+a_lambda_after_a_refused_argument_is_read_under_its_own_row_test() ->
+    [begin
+         Out = compile("public list<int> Go(map<string, int> m)\n"
+                       "Go(m) -> Enum.Map(Nope(m), " ++ F ++ ")\n"),
+         bad_rc(Out),
+         has(Out, "Nope/1, which nothing declares"),
+         has(Out, "Other/1, which nothing declares"),
+         hasnt(Out, "no arrow to take its type from"),
+         ?assertEqual(2, errors(Out))
+     end || F <- ["(k, v) => Other(v)", "v => Other(v)"]].
+
 %% A nest of calls over a map, twenty deep, compiles and answers. Typed twice
 %% at each depth it would not finish.
 a_deep_nest_over_maps_compiles_test() ->

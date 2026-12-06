@@ -3422,21 +3422,33 @@ kinded_op(L, Q, Name, Shown, Kinds, [Coll | Rest], S, C) ->
             %% says nothing of which row the rest of the call fits.
             Clean = [R || R = {_, D} <- Tried,
                           not lists:any(fun is_error/1, D -- CD)],
-            hd(Clean ++ Tried);
+            %% With none clean, a row its lambda has the parameters for says
+            %% what the lambda's body gets wrong; a row it does not fit says
+            %% only that, which is the wrong row's complaint.
+            Fits = [R || R = {_, D} <- Tried, not unexpected_lambda(D)],
+            hd(Clean ++ Fits ++ Tried);
         {false, false} ->
             Under(picked_kind(CTy, Kinds))
     end.
 
 is_error(D) -> element(1, D) =:= error.
 
+unexpected_lambda(D) ->
+    lists:any(fun(E) -> element(tuple_size(E), E) =:= lambda_without_expectation end,
+              [E || E <- D, is_error(E)]).
+
+%% Whether a value of this type may be a list, and whether it may be a map.
+may_be(Ty) ->
+    {not bs_types:is_none(bs_types:intersect(Ty, any_list())),
+     not bs_types:is_none(bs_types:intersect(Ty, any_map()))}.
+
+any_list() -> bs_types:list(bs_types:term()).
+any_map()  -> bs_types:map_dom(bs_types:term(), bs_types:term()).
+
 %% The map's row for a value that may be a map and cannot be a list; the
 %% first row for everything else, where its signature says what is wrong.
 picked_kind(Ty, Kinds = [First | _]) ->
-    Lists = bs_types:list(bs_types:term()),
-    Maps = bs_types:map_dom(bs_types:term(), bs_types:term()),
-    case lists:member(map, Kinds)
-         andalso bs_types:is_none(bs_types:intersect(Ty, Lists))
-         andalso not bs_types:is_none(bs_types:intersect(Ty, Maps)) of
+    case lists:member(map, Kinds) andalso may_be(Ty) =:= {false, true} of
         true  -> map;
         false -> First
     end.
@@ -3446,11 +3458,8 @@ picked_kind(Ty, Kinds = [First | _]) ->
 %% nothing else, has no row to choose. A record is no map here, and `term` is
 %% more than the two.
 two_kinds('Enum', [Ty | _]) ->
-    Lists = bs_types:list(bs_types:term()),
-    Maps = bs_types:map_dom(bs_types:term(), bs_types:term()),
-    bs_types:is_subtype(Ty, bs_types:union(Lists, Maps))
-        andalso not bs_types:is_none(bs_types:intersect(Ty, Lists))
-        andalso not bs_types:is_none(bs_types:intersect(Ty, Maps));
+    bs_types:is_subtype(Ty, bs_types:union(any_list(), any_map()))
+        andalso may_be(Ty) =:= {true, true};
 two_kinds(_Q, _ATys) -> false.
 
 %% Only two inhabited types with no overlap are refused. An empty collection
@@ -3500,9 +3509,12 @@ declared_op(L, Shown, {signature, _, _, R, Ps, _, TV}, Args, S, C) ->
 written_op(L, Q, Fun, Args, S, C) ->
     {ATys, D} = reserved_args(Q, Fun, Args, S, C),
     case reserved_sig(Q, Fun, length(Args), ATys) of
+        %% Nothing answers the call, so nothing was there to type a lambda
+        %% among its arguments by: that is this complaint, not a second one.
         error ->
             {reported(),
-             D ++ [{error, L, C#ctx.fname, unanswered(Q, Fun, length(Args))}]};
+             [E || E <- D, not unexpected_lambda([E])]
+             ++ [{error, L, C#ctx.fname, unanswered(Q, Fun, length(Args))}]};
         {ok, {Ps, Ret}} ->
             {Ret, arg_diags(L, qualified_name(Q, Fun), Args, ATys, Ps, 1, C) ++ D}
     end.
@@ -3516,11 +3528,20 @@ unanswered(Q, Fun, Arity) ->
         {{second, Plain}, []} ->
             case reserved_arities(Q, Plain) of
                 [] -> {unknown_reserved_operation, Q, Plain, Arity, []};
-                _  -> {no_second_form, Q, Plain, second_forms(Q)}
+                Takes ->
+                    {no_second_form, Q, Plain, second_forms(Q), Takes,
+                     lists:member({Q, Plain, Arity}, pairs_not_built())}
             end;
         {_, Have} ->
             {unknown_reserved_operation, Q, Fun, Arity, Have}
     end.
+
+%% A pair a ticket has decided and nothing builds, where the operation's name
+%% already answers at another arity: `Map.Update` with three arguments crashes
+%% at a missing key and has a second form (ticket 118 Q4), and the row built
+%% is the four-argument one that takes a default. Saying such a name "has no
+%% second form" would be false.
+pairs_not_built() -> [{'Map', 'Update', 3}].
 
 %% The operations under a qualifier that come as a pair, by their plain names.
 second_forms(Q) ->
