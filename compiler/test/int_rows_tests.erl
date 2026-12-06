@@ -73,22 +73,35 @@ from_string_names_whichever_text_it_was_given_test() ->
 
 %% F77.2 — text beyond ASCII is named too, in whichever spelling the
 %% terminal's encoding has: itself under UTF-8, Erlang's escape otherwise.
-%% The locale is set here and the argument is written as octal bytes for the
-%% shell's `printf`, so the test reads the same from any shell.
+%% The UTF-8 calls pass the argument as octal bytes for the shell's `printf`
+%% under an installed UTF-8 locale. Under `LC_ALL=C`, Linux decodes CLI
+%% arguments as Latin-1 while macOS keeps UTF-8, so the `C` check puts the
+%% euro sign in the `.bs` source (always UTF-8) to pin `bsc`'s own output
+%% encoding identically on both platforms.
 from_string_names_text_beyond_ascii_test() ->
+    Utf8Locale = bs_test_support:utf8_locale(),
     Euro = "\\342\\202\\2545",
-    Utf8 = quantity_in("en_US.UTF-8", Euro),
+    Utf8 = quantity_in(Utf8Locale, Euro),
     ?assertEqual(<<"crashed: badarg \"€5\""/utf8>>, first_line(Utf8)),
     bad_rc(Utf8),
-    Plain = quantity_in("C", Euro),
+    Plain = literal_in("C", <<"€5"/utf8>>),
     ?assertEqual(<<"crashed: badarg \"\\x{20AC}5\"">>, first_line(Plain)),
     bad_rc(Plain),
     %% ARABIC-INDIC DIGIT THREE: a digit `binary_to_integer/1` does not read.
     ?assertEqual(<<"crashed: badarg \"٣\""/utf8>>,
-                 first_line(quantity_in("en_US.UTF-8", "\\331\\243"))).
+                 first_line(quantity_in(Utf8Locale, "\\331\\243"))).
 
 %% The output's first line as the bytes the CLI wrote.
 first_line(Out) -> iolist_to_binary(value(Out)).
+
+literal_in(Locale, TextBin) ->
+    Body = "public int Quantity(int n)\n"
+           "Quantity(_) -> Int.FromString(\"" ++ binary_to_list(TextBin) ++ "\")\n",
+    {Root, Main} = in_dir([caller(Body)]),
+    {Rc, Out} = bs_test_support:run_command_result(
+                  "env LC_ALL=" ++ Locale ++ " " ++ bs_test_support:escript()
+                  ++ " --src-root " ++ Root ++ " " ++ Main ++ " Quantity 0"),
+    Out ++ "rc:" ++ integer_to_list(Rc) ++ "\n".
 
 quantity_in(Locale, Octal) ->
     {Root, Main} = in_dir([caller(quantity())]),

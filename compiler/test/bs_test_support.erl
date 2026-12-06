@@ -9,7 +9,7 @@
 -export([compile/1, build_and_load/2, check_only/1, errors/1, project_root/0,
          escript/0, built/0, run_command_result/1, run_cli/1, run_cli_result/1,
          run_cli_split_result/1, run_cli_with_stdin_file_result/2, with_src/3,
-         run_root/0, fixture_root/0, place/3,
+         run_root/0, fixture_root/0, place/3, utf8_locale/0,
          showcase_src/0, shop_src/0, an_order/0, count/2, validation_error/2, validation_error/3]).
 
 %% The generated ValidateAs<T> failure contains a ValidationError record.
@@ -111,6 +111,28 @@ built() ->
 run_cli(Args) ->
     {Rc, Output} = run_cli_result(Args),
     Output ++ "rc:" ++ integer_to_list(Rc) ++ "\n".
+
+%% Pick a UTF-8 locale installed on this host, so tests work on machines
+%% without `en_US.UTF-8` (e.g. UK Linux with `C.utf8` / `en_GB.utf8`) as well
+%% as macOS and Ubuntu CI runners.
+utf8_locale() ->
+    Installed = case run_command_result("locale -a") of
+        {0, Out} -> [string:trim(L) || L <- string:split(Out, "\n", all),
+                                       string:trim(L) =/= ""];
+        _        -> []
+    end,
+    Preferred = ["C.UTF-8", "C.utf8", "en_US.UTF-8", "en_US.utf8",
+                 "en_GB.UTF-8", "en_GB.utf8"],
+    case [L || L <- Preferred, lists:member(L, Installed)] of
+        [Found | _] -> Found;
+        [] ->
+            case [L || L <- Installed,
+                       string:find(string:lowercase(L), "utf-8") =/= nomatch orelse
+                       string:find(string:lowercase(L), "utf8") =/= nomatch] of
+                [Found | _] -> Found;
+                []          -> "C.UTF-8"
+            end
+    end.
 
 run_command_result(Command) ->
     bs_process:run_merged(Command).

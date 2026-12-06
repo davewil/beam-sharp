@@ -93,7 +93,8 @@ read_of_a_directory_crashes_with_otps_reason_for_it_test() ->
 read_names_a_path_beyond_ascii_test() ->
     {Root, Main} = in_dir([caller(slurp())]),
     {Rc, Out} = bs_test_support:run_command_result(
-                  "env LC_ALL=en_US.UTF-8 " ++ bs_test_support:escript()
+                  "env LC_ALL=" ++ bs_test_support:utf8_locale() ++ " "
+                  ++ bs_test_support:escript()
                   ++ " --src-root " ++ Root ++ " " ++ Main
                   ++ " Read \"$(printf '\"/no/such/caf\\303\\251.txt\"')\""),
     ?assertEqual(<<"crashed: enoent \"/no/such/café.txt\""/utf8>>,
