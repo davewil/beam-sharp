@@ -267,18 +267,19 @@ warning set over the result, and then **corrupts a real emitted `.abstr` in exac
 a wrong return type, a wrong argument type — and requires both to be caught. A clean run proves
 nothing unless a wrong spec would fail it.
 
-## Verified across the OTP range
+## The OTP range
 
-**What this compiler emits needs OTP 27 or 28, and so does `bsc` itself.** `ToJson` and
-`FromJson` compile to calls of OTP's `json` module, which first shipped in OTP 27, and `bsc` writes
-its JSON diagnostics with it (ticket 13, amended 2026-12-06). The top is the 28.5 that
-`.tool-versions` pins.
+**OTP 27 is the oldest release supported**, because `ToJson` and `FromJson` compile to calls of
+OTP's `json` module and `bsc` writes its JSON diagnostics with it. CI and every gate run on the
+28.5 that `.tool-versions` pins, and nothing else is proved there. What was measured beyond the
+pin, and what was not, is in `wayfinder/issues/13-compilation-target-decision.md`, "The floor is
+OTP 27": on OTP 29 the examples' emitted modules build and link but `bsc`'s own source does not
+compile, and no OTP 27 has been tried.
 
-In August, before any standard row or `FromJson` existed, the `.abstr` built unchanged on **OTP 24,
-25, 26, 27 and 28**, with the modules callable and the emitted `-spec` byte-identical on all five —
-see `wayfinder/research/13-otp-range-corpus.md`. That measured the emitter's forms, not the OTP
-functions a module calls; the floor is now set by the second. Note the portable artefact is the
-**`.abstr`**, not the `.beam`: a 28-built `.beam` is `{error,badfile}` on 26.
+In August, before any standard row or `FromJson` existed, the emitter's forms built unchanged on
+**OTP 24 to 28** with byte-identical `-spec`s (`wayfinder/research/13-otp-range-corpus.md`). The
+portable artefact is the **`.abstr`**, not the `.beam`: a 28-built `.beam` is `{error,badfile}` on
+26.
 
 ## Decisions entry
 

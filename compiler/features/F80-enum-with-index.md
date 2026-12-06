@@ -55,8 +55,6 @@ Each call compiles to a call to `'bs@Enum@WithIndex@1@list'`, a function written
   answers in that order, so the row is `generated`, as `List.Insert` is: the list zipped with
   the places from 0, over `lists:zip/2` and `lists:seq/2`. `lists:enumerate/2` gives the
   pairs the other way round, so it would need the same generated function and saves nothing.
-  It was the first cut's, and was moved off on 2026-12-06 while the floor was still read as
-  OTP 24; the floor has since been set at OTP 27 (ticket 13), where either builds.
 - **The answer is a list of pairs**, so a comprehension takes each apart with `(x, i)` and needs
   no annotation, and `Enum.SortBy` takes the answer as any list.
 - **Only a list has a row.** A `map`, an `int` and a `term` are each refused as an argument the

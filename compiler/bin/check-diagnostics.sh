@@ -117,8 +117,10 @@ if [ "${1:-}" = "--self-test" ]; then
 
     # Captured, not piped: a control run is meant to exit 1, and `pipefail`
     # would report that status even when the sentence was found.
+    # stdin is closed for each run: controls 7b and 7c are read from a heredoc
+    # on stdin, and a run that read it would swallow 7c's row without a word.
     control() {
-        CHECK_DIAGNOSTICS_SRC="$1" "$SELF_SH" 2>&1 || true
+        CHECK_DIAGNOSTICS_SRC="$1" "$SELF_SH" 2>&1 </dev/null || true
     }
     fresh() { rm -rf "$1"; cp -R "$SELF/src" "$1"; }
 

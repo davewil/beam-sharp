@@ -463,9 +463,9 @@ next slice makes intervals reachable, re-run this first.**
 
 ## The floor is OTP 27 — 2026-12-06
 
-David, 2026-12-06: **what the compiler emits needs OTP 27 or later, and so does `bsc`.** §5's
-rule, the current major and the two before it, would put the floor at 26. Code the compiler
-already emits does not build there. `compiler/examples/Stream` parses its events with
+David, 2026-12-06: **the oldest OTP supported is 27.** §5's rule, the current major and the two
+before it, gives the same floor now that OTP 29 is out, and code the compiler already emits needs
+it. `compiler/examples/Stream` parses its events with
 
 ```csharp
 public result<Event, ValidationError> Parse(string text)
@@ -475,16 +475,24 @@ Parse(text) -> FromJson<Event>(text)
 
 and that compiles to a call of `json:decode/3`. `ToJson` compiles to `json:encode/1`. OTP's
 `json` module first shipped in OTP 27. `bsc` writes its own diagnostics channel with
-`json:encode/1` too, so the compiler needs 27 to run as well as to be targeted.
+`json:encode/1` too, so the compiler cannot run below 27 either.
 
 Below the `json` rows, `List.Zip` is `lists:zip/3` with `trim`, which is OTP 26's (ticket 118 Q1
 chose it knowing that). Nothing emitted needs more than 27.
 
-**This replaces §5's arithmetic with a named floor.** The range is OTP 27 to 28, and the top is
-the pinned 28.5 in `.tool-versions`. The August corpus above measured 24 to 28 before any standard
-row or `FromJson` existed, so it says nothing about the rows. Not measured here: only OTP 28 is
-installed on the machine this was written on, so "does not build below 27" is read from OTP's
-documentation of when `json` arrived, not from a failed build.
+**What emits and what runs `bsc` are measured separately, and they differ at the top.**
+
+| | OTP 27 | OTP 28.5 | OTP 29 |
+|---|---|---|---|
+| A module `bsc` emits | needed by `json`; **not measured** | the pin; CI and every gate | **measured 2026-12-06**: the 36 modules of `compiler/examples` (exemplars aside), `.abstr` emitted on 28, build with OTP 29's `erlc +from_abstr` and load with every import resolved |
+| `bsc` itself | **not measured** | the pin; CI and every gate | its source does not compile: `bs_types.erl` raises three OTP 29 deprecation warnings under warnings-as-errors (ENG-1138) |
+
+No OTP 27 was installed where this was written, so "nothing below 27" is read from OTP's
+documentation of when `json` arrived, not from a failed build. The August corpus above measured 24
+to 28 before any standard row or `FromJson` existed.
+
+**§4's CI corpus is still owed.** CI installs 28.5 alone, so neither end of the range is proved
+there; the OTP 29 row above was one run by hand.
 
 ## Decisions entry
 
@@ -504,9 +512,8 @@ documentation of when `json` arrived, not from a failed build.
   abstract-format forms**, with a standing obligation that the frontend **never depend on
   in-process compiler state**, so `erlc +from_abstr` always works (verified: builds with no `.erl`
   on disk) — which **frees the compiler's host language** and costs `erl_syntax`/`merl` as a churn
-  abstraction, permanently; §4's pinned OTP range proved by a CI corpus is the replacement
-  (current + previous two majors until 2026-12-06; since then OTP 27 to 28, because emitted
-  `ToJson` and `FromJson` call OTP 27's `json` module). **Sub-modules are source-only**, one `.beam` per aggregate, and 01d's
+  abstraction, permanently; §4's pinned OTP range (current + previous two majors, OTP 27 the
+  floor since 2026-12-06) proved by a CI corpus is the replacement. **Sub-modules are source-only**, one `.beam` per aggregate, and 01d's
   sharpest objection is **largely false on this target**: repeated `{attribute, ANNO, file, …}`
   forms re-point everything after them, so two functions in one BEAM module report crashes against
   two different `.bs` files — per-function hot swap is rejected, not deferred. **A `-spec` is

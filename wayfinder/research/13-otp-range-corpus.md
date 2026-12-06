@@ -1,5 +1,9 @@
 # 13 — The pinned OTP range, measured
 
+> Measured in August, before any standard row or `FromJson` existed. The supported range now
+> starts at OTP 27: see [issue 13](../issues/13-compilation-target-decision.md), "The floor is
+> OTP 27".
+
 Research for [issue 13](../issues/13-compilation-target-decision.md) §4–5, which pinned the
 supported range at **current and previous two majors** and recorded it as **provisional**, because
 `+from_abstr` had only ever been confirmed on OTP 28.5 — the only release installed here.

@@ -73,10 +73,10 @@ Dialyzer to catch it — a clean run proves nothing unless a wrong spec would fa
 
 ### F1.5 — the emitted artefact is portable across the pinned OTP range
 
-The `.abstr` builds unchanged on OTP 24–28 with byte-identical specs. The **`.abstr`** is the
-portable artefact, not the `.beam` — a 28-built `.beam` is `{error,badfile}` on 26. That was the
-walking skeleton's forms, measured in August. Since 2026-12-06 the range is OTP 27 to 28, because
-`ToJson` and `FromJson` call OTP 27's `json` module (ticket 13).
+Measured in August, on the walking skeleton's forms: the `.abstr` built unchanged on OTP 24–28
+with byte-identical specs. The **`.abstr`** is the portable artefact, not the `.beam` — a 28-built
+`.beam` is `{error,badfile}` on 26. The supported range has since moved; ticket 13's amendment of
+2026-12-06 holds it.
 
 ## Named gaps — observed, not yet fixed
 
