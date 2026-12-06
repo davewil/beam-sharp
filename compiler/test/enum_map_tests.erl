@@ -200,6 +200,20 @@ a_lambda_after_a_refused_argument_is_read_under_its_own_row_test() ->
          ?assertEqual(2, errors(Out))
      end || F <- ["(k, v) => Other(v)", "v => Other(v)"]].
 
+%% F82.10 — only a lambda written as this call's own argument chooses its
+%% row. One nested in its body, or inside the refused first argument, is
+%% another call's.
+a_lambda_that_is_not_the_calls_own_does_not_choose_the_row_test() ->
+    Inner = compile("public list<int> Go(map<string, list<int>> m)\n"
+                    "Go(m) -> Enum.Map(Nope(m), (k, v) => List.Map(v, (a, b) => a))\n"),
+    bad_rc(Inner),
+    has(Inner, "P.bs:3:57: error: a lambda in Go has no arrow"),
+    hasnt(Inner, "P.bs:3:28: error: a lambda"),
+    First = compile("public list<int> Go(map<string, int> m)\n"
+                    "Go(m) -> Enum.Map(Nope(x => x), (k, v) => Other(v))\n"),
+    bad_rc(First),
+    has(First, "Other/1, which nothing declares").
+
 %% A nest of calls over a map, twenty deep, compiles and answers. Typed twice
 %% at each depth it would not finish.
 a_deep_nest_over_maps_compiles_test() ->

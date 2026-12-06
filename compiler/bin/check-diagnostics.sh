@@ -37,7 +37,7 @@
 #      column and every test still passes.
 #   5. THE JSON CHANNEL ROUND-TRIPS THE TERM (F47, ticket 23 §5). The built
 #      `bsc` publishes the term for every module in `bin/fixtures/residual`
-#      and `bin/fixtures/wire` — the second holds the two programs whose
+#      and `bin/fixtures/wire` — the second holds the programs whose
 #      descriptor carries a list of integers that is NOT text, which the
 #      first cut sent as control characters — the tree's own `bs_diag.erl`
 #      encodes each one, and `json:decode` of
@@ -207,12 +207,13 @@ if [ "${1:-}" = "--self-test" ]; then
     # list as text. This is the first cut's defect exactly, and the residual
     # fixtures alone cannot see it; the `wire` fixtures are why it is red.
     fresh "$CTL/textual"
-    sed -i.bak 's/^integer_list(name_arity_unfixed, declared) -> true;$/integer_list(name_arity_unfixed, declared) -> false;/; s/^integer_list(arity_not_declared, declared) -> true;$/integer_list(arity_not_declared, declared) -> false;/' \
+    sed -i.bak 's/^\(integer_list([a-z_]*, [a-z_]*)  *\)-> true;$/\1-> false;/' \
         "$CTL/textual/bs_diag.erl"
     rm -f "$CTL/textual/bs_diag.erl.bak"
-    if grep -q 'declared) -> true;' "$CTL/textual/bs_diag.erl"; then
+    if grep -q '^integer_list(.*-> true;' "$CTL/textual/bs_diag.erl" \
+       || [ "$(grep -c '^integer_list(.*-> false;' "$CTL/textual/bs_diag.erl")" -lt 4 ]; then
         echo "SELF-TEST FAILED: control 7 could not build its defect — the roster"
-        echo "                  is no longer spelled \`integer_list(TAG, declared) -> true;\`"
+        echo "                  is no longer spelled \`integer_list(TAG, KEY) -> true;\`"
         st_fail=1
     fi
     expect "the JSON channel does not round-trip the term" "$CTL/textual" \
@@ -415,7 +416,8 @@ check(L) ->
 %% The gate's own normaliser: ticket 77's mapping and F47's list rule, as a
 %% consumer would write them. Not bs_diag's — except for the one fact the
 %% term does not carry, which a consumer has to be told: `declared` under
-%% the two arity tags is a list of integers, not text. That fact is stated
+%% the three arity tags, and `takes` under `no_second_form`, is a list of
+%% integers, not text. That fact is stated
 %% here by hand, and control 7 is the encoder forgetting it.
 wire(Tag, _Key, M) when is_map(M) ->
     maps:from_list([{wire(Tag, K, K), wire(Tag, K, V)} || {K, V} <- maps:to_list(M)]);
@@ -425,6 +427,8 @@ wire(Tag, Key, L) when is_list(L) ->
     case lists:all(fun erlang:is_integer/1, L) of
         true when Tag =:= name_arity_unfixed, Key =:= declared -> L;
         true when Tag =:= arity_not_declared, Key =:= declared -> L;
+        true when Tag =:= unknown_reserved_operation, Key =:= declared -> L;
+        true when Tag =:= no_second_form, Key =:= takes -> L;
         true  -> unicode:characters_to_binary(L);
         false -> [wire(Tag, Key, X) || X <- L]
     end;

@@ -1806,8 +1806,8 @@ declared_rows() ->
      %% generated around `lists:sort/2`.
      {{'Enum', 'SortBy', 2, list}, generated,       [1, 2],
       "list<T> SortBy<T, K>(list<T> xs, fn(T) -> K key)"},
-     %% The item first and the count from 0 (ticket 126): `lists:enumerate/2`
-     %% answers the place first, so the row is generated around it.
+     %% The item first and the count from 0 (ticket 126). No OTP function
+     %% answers in that order, so the row is generated.
      {{'Enum', 'WithIndex', 1, list}, generated,    [1],
       "list<(T, int)> WithIndex<T>(list<T> xs)"},
      %% `file:read_file/1` answers `{ok, Bytes}` or `{error, Reason}` and never
@@ -3425,7 +3425,7 @@ kinded_op(L, Q, Name, Shown, Kinds, [Coll | Rest], S, C) ->
             %% With none clean, a row its lambda has the parameters for says
             %% what the lambda's body gets wrong; a row it does not fit says
             %% only that, which is the wrong row's complaint.
-            Fits = [R || R = {_, D} <- Tried, not unexpected_lambda(D)],
+            Fits = [R || R = {_, D} <- Tried, not unexpected_lambda(Rest, D)],
             hd(Clean ++ Fits ++ Tried);
         {false, false} ->
             Under(picked_kind(CTy, Kinds))
@@ -3433,9 +3433,16 @@ kinded_op(L, Q, Name, Shown, Kinds, [Coll | Rest], S, C) ->
 
 is_error(D) -> element(1, D) =:= error.
 
-unexpected_lambda(D) ->
-    lists:any(fun(E) -> element(tuple_size(E), E) =:= lambda_without_expectation end,
-              [E || E <- D, is_error(E)]).
+%% Whether a lambda written as one of these arguments was told that nothing
+%% expects it. A lambda nested deeper is some other call's, and its complaint
+%% says nothing of this one.
+unexpected_lambda(Args, D) ->
+    lists:any(fun(E) -> lambda_unexpected_at(Args, E) end, D).
+
+lambda_unexpected_at(Args, {error, L, _Fn, lambda_without_expectation}) ->
+    lists:member(L, [La || {e_lambda, La, _, _} <- Args]);
+lambda_unexpected_at(_Args, _E) ->
+    false.
 
 %% Whether a value of this type may be a list, and whether it may be a map.
 may_be(Ty) ->
@@ -3513,7 +3520,7 @@ written_op(L, Q, Fun, Args, S, C) ->
         %% among its arguments by: that is this complaint, not a second one.
         error ->
             {reported(),
-             [E || E <- D, not unexpected_lambda([E])]
+             [E || E <- D, not lambda_unexpected_at(Args, E)]
              ++ [{error, L, C#ctx.fname, unanswered(Q, Fun, length(Args))}]};
         {ok, {Ps, Ret}} ->
             {Ret, arg_diags(L, qualified_name(Q, Fun), Args, ATys, Ps, 1, C) ++ D}
@@ -3530,7 +3537,7 @@ unanswered(Q, Fun, Arity) ->
                 [] -> {unknown_reserved_operation, Q, Plain, Arity, []};
                 Takes ->
                     {no_second_form, Q, Plain, second_forms(Q), Takes,
-                     lists:member({Q, Plain, Arity}, pairs_not_built())}
+                     lists:member({Q, Plain}, pairs_not_built())}
             end;
         {_, Have} ->
             {unknown_reserved_operation, Q, Fun, Arity, Have}
@@ -3540,8 +3547,8 @@ unanswered(Q, Fun, Arity) ->
 %% already answers at another arity: `Map.Update` with three arguments crashes
 %% at a missing key and has a second form (ticket 118 Q4), and the row built
 %% is the four-argument one that takes a default. Saying such a name "has no
-%% second form" would be false.
-pairs_not_built() -> [{'Map', 'Update', 3}].
+%% second form" would be false, at whatever arity the marked call was written.
+pairs_not_built() -> [{'Map', 'Update'}].
 
 %% The operations under a qualifier that come as a pair, by their plain names.
 second_forms(Q) ->

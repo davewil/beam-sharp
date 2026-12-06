@@ -289,6 +289,15 @@ a_marker_on_a_pair_not_built_says_so_test() ->
     lacks(Out, "no arrow to take its type from"),
     ?assertEqual(1, errors(Out)).
 
+%% F81.23 — the pair is named by its operation, whatever arity the marked
+%% call was written at.
+a_pair_not_built_is_told_so_at_any_arity_test() ->
+    Out = compile("public map<string, int> Go(map<string, int> m)\n"
+                  "Go(m) -> Map.?Update(m, \"a\")\n"),
+    bad_rc(Out),
+    has(Out, "`Map.?Update` is not built yet"),
+    lacks(Out, "has no second form").
+
 %% F81.22 — a call the qualifier does not answer is the one complaint: a
 %% lambda among its arguments is not blamed for having nothing to be typed by.
 an_unanswered_call_does_not_blame_its_lambda_test() ->

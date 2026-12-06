@@ -67,7 +67,10 @@ selected (F17), and a batch entry may carry the flag like any other.
 integers, so a list of integers in the term is text or an array by the schema alone, and the term
 does not say which; `~0p` faces the same question and answers it by printability, which is the
 wrong answer for `[2, 3]`. Two payloads carry a list of integers that is not text: `declared`
-under `name_arity_unfixed` and under `arity_not_declared`, the arities a name is declared at. The
+under `name_arity_unfixed` and under `arity_not_declared`, the arities a name is declared at;
+under `unknown_reserved_operation`, the arities a standard operation takes; and `takes` under
+`no_second_form`, the same (added 2026-12-06, when the first of them was found crashing the
+channel). The
 same key holds a type string under F25's tags, so the fact is per tag *and* key, and
 `bs_diag:integer_list/2` is the roster, beside the descriptors that build them. The rule, on
 `wire/3` in `bs_diag` and nowhere else: `[]` is an array (`arms => []` and `behaviours => []`

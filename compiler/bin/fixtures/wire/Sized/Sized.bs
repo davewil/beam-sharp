@@ -1,0 +1,7 @@
+module Sized
+
+// `unknown_reserved_operation`: `declared` carries the arities a standard
+// operation takes, a list of integers that is NOT text. Before 2026-12-06 it
+// was not on the encoder's roster and this program crashed the JSON channel.
+public int Count(map<string, int> stock)
+Count(stock) -> Map.Size(stock, 1)

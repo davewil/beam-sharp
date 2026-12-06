@@ -1,0 +1,6 @@
+module Marked
+
+// `no_second_form`: `takes` carries the arities the operation's one form
+// takes, a list of integers that is NOT text.
+public int Count(map<string, int> stock)
+Count(stock) -> Map.?Size(stock)

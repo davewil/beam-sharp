@@ -278,13 +278,15 @@ a_standard_operations_arities_are_an_array_on_the_wire_test() ->
                  Args = "--src-root " ++ Root ++ " " ++ Path,
                  [Object] = objects(out("--diagnostics json " ++ Args)),
                  ?assertEqual(Tag, maps:get(<<"tag">>, Object)),
-                 ?assertEqual([1], maps:get(Key, Object)),
+                 ?assertEqual(Arities, maps:get(Key, Object)),
                  [Term] = terms(out("--diagnostics term " ++ Args)),
                  ?assertEqual(wire(Term), Object)
              end)
-         end || {Call, Tag, Key} <-
-                    [{"Map.Size(m, 1)", <<"unknown_reserved_operation">>, <<"declared">>},
-                     {"Map.?Size(m)", <<"no_second_form">>, <<"takes">>}]]
+         end || {Call, Tag, Key, Arities} <-
+                    [{"Map.Size(m, 1)", <<"unknown_reserved_operation">>, <<"declared">>, [1]},
+                     {"Map.?Size(m)", <<"no_second_form">>, <<"takes">>, [1]},
+                     %% The pair that is decided and not built: `unbuilt` true.
+                     {"Map.Size(Map.?Update(m, \"a\"))", <<"no_second_form">>, <<"takes">>, [4]}]]
     end).
 
 %% No descriptor produces this payload; inject it directly to test refusal.

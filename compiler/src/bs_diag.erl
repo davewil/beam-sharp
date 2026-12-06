@@ -67,7 +67,7 @@ put_json(Map) ->
 %%%
 %%% JSON uses the platform encoder with text charlists converted to binaries.
 %%% Integer lists need classification by tag and key: `declared` holds arities
-%%% for two tags, but type text for others. `integer_list/2` owns this roster.
+%%% for three tags, but type text for others, and `takes` holds them for one. `integer_list/2` owns this roster.
 %%% Empty lists are arrays. Other integer lists must be printable text or raise
 %%% an error naming the tag and key. Other lists encode as arrays.
 %%% Rationale: compiler/features/F47-diagnostic-json.md.
