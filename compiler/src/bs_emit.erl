@@ -2201,8 +2201,8 @@ reserved_form(Key = {'Int', '?FromString', 1}) ->
            "    end.\n",
     erl_text_form(Key, Text);
 %% The item first and its place second, counting from 0 (ticket 126).
-%% `lists:enumerate/2` would give the pairs the other way round and exists
-%% only from OTP 25; these two have been in every OTP the module builds on.
+%% `lists:enumerate/2` gives the pairs the other way round, so it would need
+%% this function too; `lists:zip/2` and `lists:seq/2` say it directly.
 reserved_form(Key = {'Enum', 'WithIndex', 1, list}) ->
     Text = "with_index(Xs) ->\n"
            "    lists:zip(Xs, lists:seq(0, length(Xs) - 1)).\n",

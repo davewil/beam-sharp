@@ -122,9 +122,7 @@ list_with_index_is_refused_by_name_test() ->
 %%% What the module calls
 
 %% F80.6 — no `Enum.beam`: the function is written into the calling module,
-%% over `lists:zip/2` and `lists:seq/2`. `lists:enumerate` would say it
-%% shorter and exists only from OTP 25, where the emitted module is promised
-%% to build from 24.
+%% over `lists:zip/2` and `lists:seq/2`.
 with_index_calls_otp_and_no_module_of_its_own_test() ->
     {Root, Out} = compile_(numbered()),
     ok_rc(Out),

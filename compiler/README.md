@@ -269,10 +269,16 @@ nothing unless a wrong spec would fail it.
 
 ## Verified across the OTP range
 
-The `.abstr` this compiler emits builds unchanged on **OTP 24, 25, 26, 27 and 28**, with the modules
-callable and the emitted `-spec` byte-identical on all five — see
-`wayfinder/research/13-otp-range-corpus.md`. Note the portable artefact is the **`.abstr`**, not the
-`.beam`: a 28-built `.beam` is `{error,badfile}` on 26.
+**What this compiler emits needs OTP 27 or 28, and so does `bsc` itself.** `ToJson` and
+`FromJson` compile to calls of OTP's `json` module, which first shipped in OTP 27, and `bsc` writes
+its JSON diagnostics with it (ticket 13, amended 2026-12-06). The top is the 28.5 that
+`.tool-versions` pins.
+
+In August, before any standard row or `FromJson` existed, the `.abstr` built unchanged on **OTP 24,
+25, 26, 27 and 28**, with the modules callable and the emitted `-spec` byte-identical on all five —
+see `wayfinder/research/13-otp-range-corpus.md`. That measured the emitter's forms, not the OTP
+functions a module calls; the floor is now set by the second. Note the portable artefact is the
+**`.abstr`**, not the `.beam`: a 28-built `.beam` is `{error,badfile}` on 26.
 
 ## Decisions entry
 

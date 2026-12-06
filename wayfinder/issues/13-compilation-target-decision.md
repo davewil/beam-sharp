@@ -461,6 +461,31 @@ branches are unreachable from the current surface. `range` is the branch most li
 differently, since Dialyzer quantises integer ranges onto a fixed ladder (ticket 20). **When the
 next slice makes intervals reachable, re-run this first.**
 
+## The floor is OTP 27 — 2026-12-06
+
+David, 2026-12-06: **what the compiler emits needs OTP 27 or later, and so does `bsc`.** §5's
+rule, the current major and the two before it, would put the floor at 26. Code the compiler
+already emits does not build there. `compiler/examples/Stream` parses its events with
+
+```csharp
+public result<Event, ValidationError> Parse(string text)
+
+Parse(text) -> FromJson<Event>(text)
+```
+
+and that compiles to a call of `json:decode/3`. `ToJson` compiles to `json:encode/1`. OTP's
+`json` module first shipped in OTP 27. `bsc` writes its own diagnostics channel with
+`json:encode/1` too, so the compiler needs 27 to run as well as to be targeted.
+
+Below the `json` rows, `List.Zip` is `lists:zip/3` with `trim`, which is OTP 26's (ticket 118 Q1
+chose it knowing that). Nothing emitted needs more than 27.
+
+**This replaces §5's arithmetic with a named floor.** The range is OTP 27 to 28, and the top is
+the pinned 28.5 in `.tool-versions`. The August corpus above measured 24 to 28 before any standard
+row or `FromJson` existed, so it says nothing about the rows. Not measured here: only OTP 28 is
+installed on the machine this was written on, so "does not build below 27" is read from OTP's
+documentation of when `json` arrived, not from a failed build.
+
 ## Decisions entry
 
 <!-- This ticket's entry. wayfinder/decisions.md is GENERATED from blocks like this
@@ -479,8 +504,9 @@ next slice makes intervals reachable, re-run this first.**
   abstract-format forms**, with a standing obligation that the frontend **never depend on
   in-process compiler state**, so `erlc +from_abstr` always works (verified: builds with no `.erl`
   on disk) — which **frees the compiler's host language** and costs `erl_syntax`/`merl` as a churn
-  abstraction, permanently; §4's pinned OTP range (current + previous two majors) proved by a CI
-  corpus is the replacement. **Sub-modules are source-only**, one `.beam` per aggregate, and 01d's
+  abstraction, permanently; §4's pinned OTP range proved by a CI corpus is the replacement
+  (current + previous two majors until 2026-12-06; since then OTP 27 to 28, because emitted
+  `ToJson` and `FromJson` call OTP 27's `json` module). **Sub-modules are source-only**, one `.beam` per aggregate, and 01d's
   sharpest objection is **largely false on this target**: repeated `{attribute, ANNO, file, …}`
   forms re-point everything after them, so two functions in one BEAM module report crashes against
   two different `.bs` files — per-function hot swap is rejected, not deferred. **A `-spec` is
