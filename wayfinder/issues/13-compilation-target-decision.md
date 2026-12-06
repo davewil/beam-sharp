@@ -475,7 +475,8 @@ Parse(text) -> FromJson<Event>(text)
 
 and that compiles to a call of `json:decode/3`. `ToJson` compiles to `json:encode/1`. OTP's
 `json` module first shipped in OTP 27. `bsc` writes its own diagnostics channel with
-`json:encode/1` too, so the compiler cannot run below 27 either.
+`json:encode/1` too, so below 27 its `--diagnostics json` channel would fail; nothing else in
+`bsc` was checked against an older release.
 
 Below the `json` rows, `List.Zip` is `lists:zip/3` with `trim`, which is OTP 26's (ticket 118 Q1
 chose it knowing that). Nothing emitted needs more than 27.
@@ -491,8 +492,11 @@ No OTP 27 was installed where this was written, so "nothing below 27" is read fr
 documentation of when `json` arrived, not from a failed build. The August corpus above measured 24
 to 28 before any standard row or `FromJson` existed.
 
-**§4's CI corpus is still owed.** CI installs 28.5 alone, so neither end of the range is proved
-there; the OTP 29 row above was one run by hand.
+**The range is 27 to 29, by §5.** OTP 29 is in it as the current major, and today `bsc` falls
+short of it: the emitted modules are ready, the compiler's own source is not (ENG-1138).
+
+**§4's CI corpus is still owed** (ENG-1143). CI installs 28.5 alone, so neither end of the range
+is proved there; the OTP 29 row above was one run by hand.
 
 ## Decisions entry
 
