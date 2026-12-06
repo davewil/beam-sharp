@@ -848,15 +848,15 @@ def cmd_refusals(args):
             if not n.startswith("session"):
                 continue
             for text in tool_result_texts(f"{logd}/{n}"):
-                    for m in REFUSAL.finditer(text):
-                        msg = m.group(2).strip()
-                        key = (m.group(1), msg[:60])
-                        if key in seen:
-                            continue
-                        seen.add(key)
-                        out.append({"runid": runid, "arm": spec["arm"], "day": spec["day"],
-                                    "line": int(m.group(1)), "message": msg[:200],
-                                    "class": refusal_class(msg)})
+                for m in REFUSAL.finditer(text):
+                    msg = m.group(2).strip()
+                    key = (m.group(1), msg[:60])
+                    if key in seen:
+                        continue
+                    seen.add(key)
+                    out.append({"runid": runid, "arm": spec["arm"], "day": spec["day"],
+                                "line": int(m.group(1)), "message": msg[:200],
+                                "class": refusal_class(msg)})
     with open(f"{RESULTS}/bsharp-refusals.json", "w") as f:
         json.dump(out, f, indent=1)
     counts = {}
@@ -1032,7 +1032,7 @@ def cmd_table(args):
             "median_lines": median([r["lines_nonblank"] for r in solved]),
             "read_yes": sum(1 for x in rd if x.get("verdict") == "yes"),
             "read_accurate": sum(1 for x in rd if x.get("accuracy") == "correct"),
-            "median_wall_s": round(median([r["wall_s"] for r in rs]), 1),
+            "median_wall_s": round(median([r["wall_s"] for r in rs]) or 0, 1),
             "cost_usd": round(sum((u.get("total_cost_usd") or 0) for r in rs for u in r["usage"]), 2),
             "outside_path_attempts": sum(len(r["outside_paths"]) for r in rs),
         }

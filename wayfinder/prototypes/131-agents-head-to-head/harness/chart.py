@@ -73,12 +73,12 @@ def main():
                    'stroke-width="1"/>')
         for i, ((arm, label, colour), v) in enumerate(zip(ARMS, vals)):
             y = y0 + 44 + i * 26
-            w = bw * v / top
             out.append(f'<text class="t" x="{bx - 8}" y="{y + 14}" font-size="12" '
                        f'text-anchor="end">{esc(label)}</text>')
             if v is None:
                 out.append(f'<text class="s" x="{bx + 6}" y="{y + 14}" font-size="12">no solved run</text>')
                 continue
+            w = bw * v / top
             if v == 0:
                 w = 0
             else:

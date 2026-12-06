@@ -159,17 +159,16 @@ Versions to a correct answer, by day, as the mean of three runs:
   refusals sampled was a fault that would have changed an answer.
 - **Priming changed which errors the agents made, not how many.** The primed arm made fewer
   exhaustiveness mistakes (2 against 12) but called functions in guards 11 times; the cold arm
-  never did. At least eight of those 11 calls were to built-ins: `Map.Get`, `Map.Has`, `Set.Has`,
-  `Set.Size` and `List.Length`. Two were to the agent's own functions, and one, an unqualified
-  `Has`, cannot be traced from what is committed. The idiom sheet says a guard "uses operators and comparisons only", then
+  never did. Eight of those 11 calls were to built-ins: `Map.Get`, `Map.Has`, `Set.Has`, `Set.Size`
+  and `List.Length`. The other three were to the agent's own functions. The idiom sheet says a guard "uses operators and comparisons only", then
   adds that it "cannot call a function you wrote". The second clause names only your own
   functions, so a reader can take built-ins to be allowed. **The wording may have invited the
   error.** The sheet is left as it was run. Priming did lower cost ($0.23 against $0.34 per run),
   and readability rose (16 one-pass reads against 12). It barely moved attempts:
   - 2.1 versions against 2.2, and 3.2 raw calls in both arms;
   - 8 first-time compiles against 6.
-- **The missing corpus shows up as cost and time.** A B# run cost 6 to 9 times as much as an
-  Elixir run and took about two and a half times as long. All 36 B# agents opened the 4,100-line
+- **The missing corpus shows up as cost and time.** A B# run cost about 6 times (primed) to 9
+  times (cold) as much as an Elixir run and took about two and a half times as long. All 36 B# agents opened the 4,100-line
   `LANGUAGE.md`, and the pilot transcript shows the cold agent reading all of it before writing a
   line.
 - **Readability shows no clear difference between B# and Elixir at three runs per cell.** The cold
