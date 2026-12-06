@@ -74,7 +74,7 @@ built in is Linear's, and is not kept here.
 |---|---|---|
 | split text at a separator | Day 1 and Day 2, through `Input` | `String.Split`, built 2026-12-03 ([F76](../../compiler/features/F76-string-rows.md)). `Input` splits with it and its `using :binary` block is gone. Neither day's own file changed |
 | a line of text to an `int` | Day 1, through `Input` | `Int.FromString`, built 2026-12-03 ([F77](../../compiler/features/F77-int-from-string.md), [ENG-462](https://linear.app/davewil/issue/ENG-462)). `Input.Ints` calls it where it called `:erlang.binary_to_integer`. On text that is not a number it raises `(:badarg, text)`: [ticket 123](../../wayfinder/issues/123-what-a-failed-conversion-raises.md) |
-| read a file | every day, through `Input` | `File.Read`, built 2026-12-03 ([F79](../../compiler/features/F79-file-read.md), [ENG-1128](https://linear.app/davewil/issue/ENG-1128)). `Input` calls it and its `using :file` block is gone. A file that cannot be read raises `(reason, path)`: [ticket 127](../../wayfinder/issues/127-is-a-standard-operation-ever-written-in-b-sharp.md) |
+| read a file | Day 1 to Day 3, through `Input` | `File.Read`, built 2026-12-03 ([F79](../../compiler/features/F79-file-read.md), [ENG-1128](https://linear.app/davewil/issue/ENG-1128)). `Input` calls it and its `using :file` block is gone; the days after were written with it already there. A file that cannot be read raises `(reason, path)`: [ticket 127](../../wayfinder/issues/127-is-a-standard-operation-ever-written-in-b-sharp.md) |
 | sort by something other than the value itself | Day 1, Day 2 | `Enum.SortBy` over a list, built 2026-12-03 ([F78](../../compiler/features/F78-enum-sort-by.md), [ticket 124](../../wayfinder/issues/124-where-sort-by-lives.md), [ENG-453](https://linear.app/davewil/issue/ENG-453)); the days moved onto it on 2026-12-06. Day 1 swapped each `(id, count)` to `(count, id)` and sorted the pairs; it now sorts by the key `(count, id)`, the ID kept in the key so that two IDs seen equally often still come in the order of the IDs. Day 2 turned each colour into its key, sorted, and turned it back; it now sorts by that key |
 | number the items of a list | Day 3, Day 4 | `Enum.WithIndex`, built 2026-12-05 ([F80](../../compiler/features/F80-enum-with-index.md), [ticket 126](../../wayfinder/issues/126-numbering-a-lists-items.md), [ENG-1133](https://linear.app/davewil/issue/ENG-1133)); the days moved onto it on 2026-12-06. Day 3 zipped its rows with `List.Seq`, and both days carried a count through the clause heads that walk a line's bytes. Those heads now give a list with one mark to a position, and the list is numbered |
 
@@ -108,14 +108,17 @@ about this.
 
 - **Day 1**: the fold over the IDs, the tally itself, the lambda that swaps a pair, the pipeline
   that reads top to bottom, taking the first three of a list with one clause head,
-  `[(_, a), (_, b), (_, c), .._]`, and `raise` for a list too short to have three.
+  `[(_, a), (_, b), (_, c), .._]`, and `raise` for a list too short to have three. Since
+  2026-12-06 nothing is swapped: the tally is sorted by a key, the pairs stay `(id, count)`, and
+  the head is `[(a, _), (b, _), (c, _), .._]`.
 - **Day 2**: everything apart from reading the input and naming a sort key. A program is read
   into a list of colours by clause heads on the binary, `(<<"r", rest>>) -> [0, ..Colours(rest)]`,
   written as a clause block
   ([ticket 110](../../wayfinder/issues/110-an-optional-clause-block.md)), with the last clause
   raising on a letter that is not a colour. Both parts are one walk over that list, and part two
   is the same walk after a sort. Writing part one's distance as zipped pairs also compiles today
-  and is parked in [ENG-1116](https://linear.app/davewil/issue/ENG-1116).
+  and is parked in [ENG-1116](https://linear.app/davewil/issue/ENG-1116). Since 2026-12-06 the
+  sort key is named in one line, `Enum.SortBy(colours, colour => (6 - colour) % 6)`.
 - **Day 3**: everything apart from reading the input and the numbering. Every two trees
   in a row come out of one comprehension, three generators and a `when` that compares two of
   the names they bind. A row is read into the columns that hold a tree by clause heads on its
@@ -127,7 +130,10 @@ about this.
   a square is a `List.Filter`. And a type prefix inside a tuple pattern, `(int r, binary row)`,
   is refused with a message that says it is not built yet, so the names there are bare. The two
   other ways to look for squares, from each tree at every size and from every position at every
-  size, were each run once on a made-up grid, and neither needed anything more.
+  size, were each run once on a made-up grid, and neither needed anything more. Since
+  2026-12-06 the clause heads give one `bool` to a position and the columns that hold a tree
+  come from numbering that list, `for (true, c) in Enum.WithIndex(Marks(row))`; and the map is
+  a set, as the next note says.
 - **Day 3's map of `true` was not a row above**, because the solution could avoid it. The trees'
   positions were the keys of a `map<(int, int), bool>`, every value `true`, and the map was
   only asked `Map.Has`. The same positions as a list, asked with `List.Contains`, give both
@@ -148,9 +154,11 @@ about this.
   A remainder, `at % count`, is written inside a comprehension and inside a map's key. Part one
   was first written comparing every two readable positions in one comprehension with three
   `when`s, and that gave the accepted answer; part two's barcode has 20000 positions, so both
-  parts count instead.
+  parts count instead. Since 2026-12-06 the clause heads give one number to a position, a
+  colour's or `-1` where it cannot be read, the list is numbered with `Enum.WithIndex`, and the
+  remainder sits inside a set's element where it sat inside a map's key.
 - **Day 4 counted different things with a map of `true` too**, and it was not a row above for the
-  reason Day 3's is not. How many different `(instruction, colour)` pairs there are is
+  reason Day 3's was not. How many different `(instruction, colour)` pairs there are was
   `Map.Size(Map.FromList([... , true) ...]))`. Sorting the pairs and walking them is the way
   without a map; it was not written or run. It was a second use for the set that ticket 125 decided on, and since 2026-12-06 it is one: `Map.Size(Set.FromList([...]))`.
 - **Day 5**: everything apart from what every day's tests go through. A button is a union of
@@ -163,8 +171,8 @@ about this.
   `String.Replace` between the two. Part two goes on until a round reaches nothing new, as two
   functions that call each other, and a press that would show a fifth digit is undone by two
   guarded clauses. Both parts compiled and passed on the first run.
-- **Day 6**: everything apart from what every day's tests go through. It is the first day to use
-  a set and to read one key of a map, both built the day before: the lights still in the grid are
+- **Day 6**: everything apart from what every day's tests go through. It was the first day written
+  with a set, and the first to read one key of a map, both built the day before: the lights still in the grid are
   a `set<int>` asked with `Set.Has`, and a light's neighbours are `Map.Get(wired, light)`. A
   light with four neighbours is a list pattern of four, `[a, b, c, d]`, and the corners are picked
   out by a pattern in a comprehension's generator, `for (light, [_, _]) in Map.ToList(wired)`.
