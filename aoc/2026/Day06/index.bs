@@ -1,0 +1,6 @@
+// What Day06's files share. An index holds declarations and never a function.
+
+module Day06
+
+using Input
+using Check

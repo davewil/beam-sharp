@@ -1,0 +1,190 @@
+// Advent of Code 2026, Day 6.
+//
+// The input is a manual for a square grid of lights. Each line names a light
+// and some of the lights it is wired to; a light is wired to the ones beside
+// it, up, down, left and right. Nothing says where a light is.
+//   part one: which light is in the middle of the grid
+//   part two: where one light is, once the grid is laid flat and turned so
+//             that three named lights are at three given places
+//
+// THE APPROACH: peel the grid. A light on the edge is wired to fewer than
+// four others, so the lights wired to four that are all still there are the
+// grid one ring smaller. That is done again until one light is left.
+//
+// Part two needs every light's row and column. A light's distance from one
+// corner, counted in wires, is its row and column added up, and its distance
+// from the next corner along is its row added to how far it is from the
+// other side. The two together give both. The grid can then lie eight ways
+// round, and the one way that puts the three named lights where they belong
+// says where any other light is.
+
+public int PartOne(string path)
+PartOne(path) -> Middle(Wired(path))
+
+private int Middle(map<int, list<int>> wired)
+Middle(wired) -> Peel(wired, Map.Keys(wired))
+
+// The one light left when the rings are gone. A grid with an even side has no
+// middle and ends with none, which raises.
+private int Peel(map<int, list<int>> wired, list<int> lights)
+Peel(_, [only])     -> only
+Peel(_, [])         -> raise :no_middle
+Peel(wired, lights) -> Peel(wired, Inside(wired, Set.FromList(lights), lights))
+
+// The lights whose four neighbours are all among `left`.
+private list<int> Inside(map<int, list<int>> wired, set<int> left, list<int> lights)
+Inside(wired, left, lights) -> lights |> List.Filter(light => Surrounded(left, Map.Get(wired, light)))
+
+// A light with fewer than four neighbours is on the edge of the whole grid.
+private bool Surrounded(set<int> left, list<int> beside)
+Surrounded(left, [a, b, c, d]) -> Set.Has(left, a) and Set.Has(left, b) and Set.Has(left, c) and Set.Has(left, d)
+Surrounded(_, _)               -> false
+
+// Every light with the lights it is wired to. A wire is written once in the
+// manual, at either end, so each is put in from both. A wire written twice
+// would count twice, so the ends are kept once each first.
+private map<int, list<int>> Wired(string path)
+Wired(path) -> Distinct(Ends(path)) |> List.Fold(Map.FromList([]), Join/2)
+
+private map<int, list<int>> Join(map<int, list<int>> wired, (int, int) end)
+Join(wired, (light, other)) -> Map.Update(wired, light, [other], beside => [other, ..beside])
+
+// Each wire of the manual from both ends, as `(light, the light beside it)`.
+private list<(int, int)> Ends(string path)
+Ends(path) -> [end for line in Input.Lines(path) for (a, b) in Wires(String.Split(line, "-")) for end in [(a, b), (b, a)]]
+
+// A line's wires: the light before the dash, with each light after it.
+private list<(int, int)> Wires(list<string> sides)
+Wires([light, others]) -> [(Int.FromString(light), Int.FromString(other)) for other in String.Split(others, ",")]
+Wires(_)               -> raise :not_a_manual_line
+
+// Each end once. A set is a map underneath, and `Map.Keys` reads its values
+// back as a list.
+private list<(int, int)> Distinct(list<(int, int)> ends)
+Distinct(ends) -> Map.Keys(Set.FromList(ends))
+
+// The pinned lights, their places and the light asked after are the puzzle's,
+// and are not in this repository: they go in pins.txt beside the input, one
+// pin to a line as `light-x,y`, with the light asked after on a line of its
+// own below them. The answer is the two numbers with a comma between.
+public string PartTwo(string path)
+PartTwo(path) -> Written(Where(path, String.Replace(path, "input.txt", "pins.txt")))
+
+private string Written(list<int> place)
+Written([x, y]) -> $"{x},{y}"
+Written(_)      -> raise :not_a_place
+
+// Where the light a file of pins asks after is, as `[x, y]`, when each pinned
+// light is at its place.
+public list<int> Where(string manual, string pinned)
+Where(manual, pinned) -> Listed(Placed(manual, Pins(Sides(pinned)), Asked(Sides(pinned))))
+
+private list<int> Listed((int, int) place)
+Listed((x, y)) -> [x, y]
+
+// Each line of a file of pins, cut at its dash: two pieces for a pin, one for
+// the light asked after.
+private list<list<string>> Sides(string pinned)
+Sides(pinned) -> [String.Split(line, "-") for line in Input.Lines(pinned)]
+
+private list<(int, (int, int))> Pins(list<list<string>> sides)
+Pins(sides) -> [(Int.FromString(light), Place(String.Split(place, ","))) for [light, place] in sides]
+
+private (int, int) Place(list<string> numbers)
+Place([x, y]) -> (Int.FromString(x), Int.FromString(y))
+Place(_)      -> raise :not_a_place
+
+private int Asked(list<list<string>> sides)
+Asked(sides) -> One([Int.FromString(light) for [light] in sides])
+
+private int One(list<int> lights)
+One([light]) -> light
+One(_)       -> raise :not_one_light_asked_after
+
+// Where `light` is when each pinned light is at the place given with it.
+private (int, int) Placed(string path, list<(int, (int, int))> pins, int light)
+Placed(path, pins, light) -> Settle(Laid(Wired(path)), pins, light)
+
+private (int, int) Settle(map<int, (int, int)> laid, list<(int, (int, int))> pins, int light)
+Settle(laid, pins, light) -> Only([Move(way, Map.Get(laid, light)) for way in Ways(laid, pins)])
+
+private (int, int) Only(list<(int, int)> places)
+Only([place]) -> place
+Only(_)       -> raise :not_one_way_round
+
+// A way round: a turn or a flip, as the four numbers that take a row and a
+// column to a place, and then a shift.
+type Way = (int, int, int, int, int, int)
+
+private (int, int) Move(Way way, (int, int) at)
+Move((a, b, c, d, right, down), (row, col)) -> (a * row + b * col + right, c * row + d * col + down)
+
+// The ways round that put every pinned light where it belongs. Each of the
+// eight turns and flips is shifted to fit the first pin, and kept when the
+// others then fit too.
+private list<Way> Ways(map<int, (int, int)> laid, list<(int, (int, int))> pins)
+Ways(laid, pins) -> [Shifted(turn, laid, pins) for turn in Turns()] |> List.Filter(way => Fits(way, laid, pins))
+
+private list<(int, int, int, int)> Turns()
+Turns() -> [(1, 0, 0, 1), (1, 0, 0, -1), (-1, 0, 0, 1), (-1, 0, 0, -1), (0, 1, 1, 0), (0, 1, -1, 0), (0, -1, 1, 0), (0, -1, -1, 0)]
+
+private Way Shifted((int, int, int, int) turn, map<int, (int, int)> laid, list<(int, (int, int))> pins)
+Shifted((a, b, c, d), laid, [(light, place), .._]) -> Shift((a, b, c, d), Move((a, b, c, d, 0, 0), Map.Get(laid, light)), place)
+Shifted(_, _, [])                                  -> raise :no_pins
+
+private Way Shift((int, int, int, int) turn, (int, int) from, (int, int) to)
+Shift((a, b, c, d), (x, y), (wantX, wantY)) -> (a, b, c, d, wantX - x, wantY - y)
+
+// A `when` takes no function call, so the pins that are off go through a
+// filter, and the way fits when none is left.
+private bool Fits(Way way, map<int, (int, int)> laid, list<(int, (int, int))> pins)
+Fits(way, laid, pins) -> None(pins |> List.Filter(pin => Off(way, laid, pin)))
+
+private bool None(list<(int, (int, int))> pins)
+None([]) -> true
+None(_)  -> false
+
+private bool Off(Way way, map<int, (int, int)> laid, (int, (int, int)) pin)
+Off(way, laid, (light, place)) -> Move(way, Map.Get(laid, light)) != place
+
+// Every light's row and column, counting from 0 at one corner.
+private map<int, (int, int)> Laid(map<int, list<int>> wired)
+Laid(wired) -> From(wired, Corners(wired))
+
+// The corners are the lights wired to two others. The first is where rows and
+// columns count from. Of the other three, the two beside it are nearer than
+// the one across, so the nearest is one of those.
+private map<int, (int, int)> From(map<int, list<int>> wired, list<int> corners)
+From(wired, [first, ..others]) -> Beside(wired, Far(wired, first), others)
+From(_, [])                    -> raise :no_corners
+
+private map<int, (int, int)> Beside(map<int, list<int>> wired, map<int, int> far, list<int> others)
+Beside(wired, far, others) -> Along(wired, far, Enum.SortBy(others, corner => Map.Get(far, corner)))
+
+private map<int, (int, int)> Along(map<int, list<int>> wired, map<int, int> far, list<int> nearest)
+Along(wired, far, [next, .._]) -> Cross(far, Far(wired, next), Map.Get(far, next))
+Along(_, _, [])                -> raise :one_corner
+
+// `far` is each light's row and column added up. `other` is its row added to
+// how far its column is from the last, and `side` is the last column.
+private map<int, (int, int)> Cross(map<int, int> far, map<int, int> other, int side)
+Cross(far, other, side) -> Map.FromList([(light, ((sum + Map.Get(other, light) - side) / 2, (sum - Map.Get(other, light) + side) / 2)) for (light, sum) in Map.ToList(far)])
+
+private list<int> Corners(map<int, list<int>> wired)
+Corners(wired) -> [light for (light, [_, _]) in Map.ToList(wired)]
+
+// How many wires each light is from `start`, by going out one wire at a time
+// from the lights reached last.
+private map<int, int> Far(map<int, list<int>> wired, int start)
+Far(wired, start) -> Spread(wired, Map.FromList([(start, 0)]), [start], 1)
+
+private map<int, int> Spread(map<int, list<int>> wired, map<int, int> far, list<int> edge, int wires)
+Spread(_, far, [], _)            -> far
+Spread(wired, far, edge, wires) -> Reach(wired, far, New(far, [other for light in edge for other in Map.Get(wired, light)]), wires)
+
+private map<int, int> Reach(map<int, list<int>> wired, map<int, int> far, list<int> reached, int wires)
+Reach(wired, far, reached, wires) -> Spread(wired, Map.Merge(far, Map.FromList([(light, wires) for light in reached])), reached, wires + 1)
+
+// The lights reached that were not reached before, once each.
+private list<int> New(map<int, int> far, list<int> reached)
+New(far, reached) -> Map.Keys(Set.FromList(reached)) |> List.Filter(light => Map.Has(far, light) == false)

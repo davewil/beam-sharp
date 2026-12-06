@@ -1,0 +1,16 @@
+// The puzzle text gives a manual of seven lines for a grid of nine lights,
+// and which light is in the middle. The manual is puzzle text, so it is not
+// in this repository: put it in example.txt beside this file.
+//
+// A test names the file it reads, and `aoc/bin/day.sh` runs it in this
+// directory.
+
+public :ok PartOne_test()
+PartOne_test() -> Check.Equal(PartOne("example.txt"), 6)
+
+// Part two pins three lights of the same grid to places of its own and says
+// where a fourth then is, as two numbers. The pins are puzzle text too: put
+// them in example2.txt, one to a line as `light-x,y`, with the light asked
+// after on a line of its own below them.
+public :ok PartTwo_test()
+PartTwo_test() -> Check.Each(Where("example.txt", "example2.txt"), [12, 22])
