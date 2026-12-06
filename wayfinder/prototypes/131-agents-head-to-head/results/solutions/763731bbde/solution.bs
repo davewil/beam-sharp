@@ -1,0 +1,48 @@
+module Solution
+
+public int PartOne(string path)
+PartOne(path) -> Enum.Sum(Enum.Map(Lines(path), Solve/1))
+
+public int PartTwo(string path)
+PartTwo(path) -> MinPeriod(Bytes(ReadText(path)))
+
+int Solve(string line)
+Solve(line) -> MinPeriod(Bytes(line))
+
+string ReadText(string path)
+ReadText(path) -> Unwrap(ValidateAs<string>(File.Read(path)))
+
+string Unwrap(result<string, ValidationError> r)
+Unwrap((:error, _)) -> raise :not_text
+Unwrap(text) -> text
+
+list<string> Lines(string path)
+Lines(path) -> String.Split(ReadText(path), "\n")
+
+list<int> Bytes(binary b)
+Bytes(<<c:8, rest>>) when c == 63 or c >= 97 -> [c, ..Bytes(rest)]
+Bytes(<<c:8, rest>>) -> Bytes(rest)
+Bytes(_) -> []
+
+int MinPeriod(list<int> cs)
+MinPeriod([]) -> 0
+MinPeriod(cs) -> Try(cs, 1, List.Length(cs))
+
+int Try(list<int> cs, int p, int n)
+Try(cs, p, n) when p >= n -> n
+Try(cs, p, n) -> Ok(cs, 0, p, Empty()) switch {
+    true  => p,
+    false => Try(cs, p + 1, n)
+}
+
+map<int, int> Empty()
+Empty() -> Map.FromList([])
+
+bool Ok(list<int> cs, int i, int p, map<int, int> m)
+Ok([], i, p, m) -> true
+Ok([c, ..rest], i, p, m) when c == 63 -> Ok(rest, i + 1, p, m)
+Ok([c, ..rest], i, p, m) -> Map.?Get(m, i % p) switch {
+    :nothing        => Ok(rest, i + 1, p, Map.Put(m, i % p, c)),
+    k when k == c   => Ok(rest, i + 1, p, m),
+    _               => false
+}

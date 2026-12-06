@@ -1,0 +1,165 @@
+module Solution
+
+// ---------- input ----------
+
+private string Text(binary b)
+Text(b) -> Utf8(ValidateAs<string>(b))
+
+private string Utf8(result<string, ValidationError> r)
+Utf8((:error, _)) -> raise :not_utf8
+Utf8(t)           -> t
+
+private list<string> Lines(string path)
+Lines(path) ->
+    var t = String.Replace(Text(File.Read(path)), "\r", "")
+    String.Split(t, "\n") |> List.Filter(l => l != "")
+
+private list<(int, int)> Edges(string line)
+Edges(line) -> EdgesOf(String.Split(line, "-"))
+
+private list<(int, int)> EdgesOf(list<string> parts)
+EdgesOf([a, b]) ->
+    var x = Int.FromString(a)
+    List.Flatten([[(x, y), (y, x)] for y in [Int.FromString(p) for p in String.Split(b, ",")]])
+EdgesOf(_) -> raise :bad_line
+
+private map<int, list<int>> Adjacency(list<string> lines)
+Adjacency(lines) ->
+    var edges = List.Flatten([Edges(l) for l in lines])
+    List.Fold(edges, Map.FromList([]), (m, e) => AddEdge(m, e))
+
+private map<int, list<int>> AddEdge(map<int, list<int>> m, (int, int) e)
+AddEdge(m, (a, b)) -> Map.Put(m, a, [b, ..Neighbours(m, a)])
+
+private list<int> Neighbours(map<int, list<int>> m, int a)
+Neighbours(m, a) -> Map.?Get(m, a) switch {
+    :nothing => [],
+    xs => xs
+}
+
+// ---------- geometry ----------
+
+private int Degree(map<int, list<int>> adj, int n)
+Degree(adj, n) -> Set.Size(Set.FromList(Neighbours(adj, n)))
+
+private map<int, int> Bfs(map<int, list<int>> adj, list<int> frontier, map<int, int> dist, int d)
+Bfs(adj, [], dist, d) -> dist
+Bfs(adj, frontier, dist, d) ->
+    var cand = List.Flatten([Neighbours(adj, n) for n in frontier])
+    var fresh = Set.ToList(Set.FromList(List.Filter(cand, n => Map.Has(dist, n) == false)))
+    var dist2 = List.Fold(fresh, dist, (m, n) => Map.Put(m, n, d + 1))
+    Bfs(adj, fresh, dist2, d + 1)
+
+private map<int, int> From(map<int, list<int>> adj, int start)
+From(adj, start) -> Bfs(adj, [start], Map.Put(Map.FromList([]), start, 0), 0)
+
+private int First(list<int> xs)
+First([x, ..rest]) -> x
+First([]) -> raise :none
+
+// node id -> (x, y) in an arbitrary orientation
+private map<int, (int, int)> Coords(map<int, list<int>> adj)
+Coords(adj) ->
+    var nodes = Map.Keys(adj)
+    var corners = List.Filter(nodes, n => Degree(adj, n) == 2)
+    var a = First(corners)
+    var da = From(adj, a)
+    var maxd = List.Fold(Map.Values(da), 0, (m, v) => Larger(m, v))
+    var w1 = maxd / 2
+    var b = First(List.Filter(corners, c => Map.Get(da, c) == w1))
+    var db = From(adj, b)
+    Map.FromList([(n, Place(Map.Get(da, n), Map.Get(db, n) - w1)) for n in nodes])
+
+private int Larger(int a, int b)
+Larger(a, b) when a >= b -> a
+Larger(a, b) -> b
+
+private (int, int) Place(int s, int t)
+Place(s, t) -> ((s - t) / 2, (s + t) / 2)
+
+// ---------- part one ----------
+
+public int PartOne(string path)
+PartOne(path) ->
+    var coords = Coords(Adjacency(Lines(path)))
+    var w1 = List.Fold(Map.Values(coords), 0, (m, p) => Larger(m, Larger(Fst(p), Snd(p))))
+    var mid = w1 / 2
+    First([n for (n, (x, y)) in Map.ToList(coords) when x == mid and y == mid])
+
+private int Fst((int, int) p)
+Fst((a, b)) -> a
+
+private int Snd((int, int) p)
+Snd((a, b)) -> b
+
+// ---------- part two ----------
+
+private (int, int) Apply((int, int, int, int) m, (int, int) p)
+Apply((a, b, c, d), (x, y)) -> (a * x + b * y, c * x + d * y)
+
+private (int, int) Shift((int, int) p, (int, int) q)
+Shift((x, y), (u, v)) -> (x + u, y + v)
+
+private (int, int) Diff((int, int) p, (int, int) q)
+Diff((x, y), (u, v)) -> (x - u, y - v)
+
+private list<(int, int, int, int)> Transforms()
+Transforms() -> [(1, 0, 0, 1), (-1, 0, 0, 1), (1, 0, 0, -1), (-1, 0, 0, -1),
+                 (0, 1, 1, 0), (0, -1, 1, 0), (0, 1, -1, 0), (0, -1, -1, 0)]
+
+// pins: list of (id, (x, y)); returns the transform and translation
+private ((int, int, int, int), (int, int)) Fit(list<(int, int, int, int)> ts, map<int, (int, int)> coords, list<(int, (int, int))> pins)
+Fit([], coords, pins) -> raise :no_fit
+Fit([m, ..rest], coords, pins) ->
+    var t = Offset(m, coords, First2(pins))
+    Fits(List.Filter(pins, p => Matches(m, t, coords, p)) |> List.Length(), List.Length(pins), m, t, rest, coords, pins)
+
+private ((int, int, int, int), (int, int)) Fits(int good, int total, (int, int, int, int) m, (int, int) t, list<(int, int, int, int)> rest, map<int, (int, int)> coords, list<(int, (int, int))> pins)
+Fits(good, total, m, t, rest, coords, pins) when good == total -> (m, t)
+Fits(good, total, m, t, rest, coords, pins) -> Fit(rest, coords, pins)
+
+private (int, (int, int)) First2(list<(int, (int, int))> pins)
+First2([p, ..rest]) -> p
+First2([]) -> raise :no_pins
+
+private (int, int) Offset((int, int, int, int) m, map<int, (int, int)> coords, (int, (int, int)) pin)
+Offset(m, coords, (id, target)) -> Diff(target, Apply(m, Map.Get(coords, id)))
+
+private bool Matches((int, int, int, int) m, (int, int) t, map<int, (int, int)> coords, (int, (int, int)) pin)
+Matches(m, t, coords, (id, target)) -> Shift(Apply(m, Map.Get(coords, id)), t) == target
+
+private (int, (int, int)) ParsePin(string line)
+ParsePin(line) -> PinOf(String.Split(line, "-"))
+
+private (int, (int, int)) PinOf(list<string> parts)
+PinOf([id, rest]) -> PinXY(Int.FromString(id), List.Map(String.Split(rest, ","), s => Int.FromString(s)))
+PinOf(_) -> raise :bad_pin
+
+private (int, (int, int)) PinXY(int id, list<int> xy)
+PinXY(id, [x, y]) -> (id, (x, y))
+PinXY(id, _) -> raise :bad_pin
+
+private bool IsPin(string line)
+IsPin(line) -> List.Length(String.Split(line, "-")) == 2
+
+public string PartTwo(string path, string pinsPath)
+PartTwo(path, pinsPath) ->
+    var coords = Coords(Adjacency(Lines(path)))
+    var plines = Lines(pinsPath)
+    var pins = [ParsePin(l) for l in List.Filter(plines, l => IsPin(l))]
+    var query = Int.FromString(First3(List.Filter(plines, l => IsPin(l) == false)))
+    var fit = Fit(Transforms(), coords, pins)
+    Show(Shift(Apply(Fst4(fit), Map.Get(coords, query)), Snd4(fit)))
+
+private string First3(list<string> xs)
+First3([x, ..rest]) -> x
+First3([]) -> raise :no_query
+
+private (int, int, int, int) Fst4(((int, int, int, int), (int, int)) f)
+Fst4((m, t)) -> m
+
+private (int, int) Snd4(((int, int, int, int), (int, int)) f)
+Snd4((m, t)) -> t
+
+private string Show((int, int) p)
+Show((x, y)) -> $"{x},{y}"

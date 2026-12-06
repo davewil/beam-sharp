@@ -1,0 +1,40 @@
+module Solution
+
+public int PartOne(string path)
+PartOne(path) -> File.Read(path) |> Bytes() |> Lines([], []) |> Total(0)
+
+public int PartTwo(string path)
+PartTwo(path) -> File.Read(path) |> Bytes() |> List.Filter(c => c != 10 and c != 13) |> Period()
+
+list<int> Bytes(binary b)
+Bytes(<<c:8, rest>>) -> [c, ..Bytes(rest)]
+Bytes(_)             -> []
+
+list<list<int>> Lines(list<int> xs, list<int> cur, list<list<int>> acc)
+Lines([], cur, acc)        -> [List.Reverse(cur), ..acc]
+Lines([10, ..t], cur, acc) -> Lines(t, [], [List.Reverse(cur), ..acc])
+Lines([13, ..t], cur, acc) -> Lines(t, cur, acc)
+Lines([c, ..t], cur, acc)  -> Lines(t, [c, ..cur], acc)
+
+int Total(list<list<int>> ls, int sum)
+Total([], sum)         -> sum
+Total([l, ..t], sum)   -> Total(t, sum + Period(l))
+
+int Period(list<int> xs)
+Period([]) -> 0
+Period(xs) -> Find(xs, List.Length(xs), 1)
+
+int Find(list<int> xs, int n, int p)
+Find(xs, n, p) -> Check(xs, 0, p, Map.FromList([])) switch {
+    true  => p,
+    false => Find(xs, n, p + 1)
+}
+
+bool Check(list<int> xs, int i, int p, map<int, int> m)
+Check([], i, p, m)        -> true
+Check([63, ..t], i, p, m) -> Check(t, i + 1, p, m)
+Check([c, ..t], i, p, m)  -> Map.?Get(m, i % p) switch {
+    :nothing    => Check(t, i + 1, p, Map.Put(m, i % p, c)),
+    k when k == c => Check(t, i + 1, p, m),
+    _           => false
+}

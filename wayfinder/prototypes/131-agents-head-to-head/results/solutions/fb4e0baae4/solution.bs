@@ -1,0 +1,54 @@
+module Solution
+
+public int PartOne(string path)
+PartOne(path) -> Run(path, 1)
+
+public int PartTwo(string path)
+PartTwo(path) -> Run(path, 2)
+
+int Run(string path, int part)
+Run(path, part) -> Blocks(ValidateAs<string>(File.Read(path)), part)
+
+int Blocks(result<string, ValidationError> checked, int part)
+Blocks((:error, _), part) -> raise :not_text
+Blocks(text, part) -> Enum.Sum(Enum.Map(String.Split(text, "\n\n"), b => Grid(b, part)))
+
+int Grid(string block, int part)
+Grid(block, part) -> GridTrees(Enum.WithIndex(String.Split(block, "\n")), part)
+
+int GridTrees(list<(string, int)> rows, int part)
+GridTrees(rows, part) -> Count(Enum.Map(rows, ((row, r)) => RowTrees(row, r, 0, [])), part)
+
+int Count(list<list<(int, int)>> nested, int part)
+Count(nested, part) -> CountTrees(List.Flatten(nested), part)
+
+int CountTrees(list<(int, int)> trees, int part)
+CountTrees(trees, part) -> Squares(trees, Set.FromList(trees), part)
+
+list<(int, int)> RowTrees(string s, int r, int c, list<(int, int)> acc)
+RowTrees(<<"#", rest>>, r, c, acc) -> RowTrees(rest, r, c + 1, [(r, c), ..acc])
+RowTrees(<<".", rest>>, r, c, acc) -> RowTrees(rest, r, c + 1, acc)
+RowTrees(_, r, c, acc) -> acc
+
+int Squares(list<(int, int)> trees, set<(int, int)> s, int part)
+Squares(trees, s, part) -> Enum.Sum(Enum.Map(trees, p => PerTree(p, trees, s, part)))
+
+int PerTree((int, int) p, list<(int, int)> trees, set<(int, int)> s, int part)
+PerTree(p, trees, s, part) -> Enum.Sum(Enum.Map(trees, q => Check(p, q, s, part)))
+
+int Check((int, int) p, (int, int) q, set<(int, int)> s, int part)
+Check((r, c), (r2, c2), s, part) -> Valid(r2 - r, c2 - c, part) switch {
+    true  => Closes(r, c, r2, c2, r2 - r, c2 - c, s),
+    false => 0
+}
+
+bool Valid(int a, int b, int part)
+Valid(a, b, 1) when a > 0 and b == 0 -> true
+Valid(a, b, 2) when a > 0 and b >= 0 -> true
+Valid(_, _, _) -> false
+
+int Closes(int r, int c, int r2, int c2, int a, int b, set<(int, int)> s)
+Closes(r, c, r2, c2, a, b, s) -> Set.Has(s, (r2 - b, c2 + a)) switch {
+    true  => Set.Has(s, (r - b, c + a)) switch { true => 1, false => 0 },
+    false => 0
+}

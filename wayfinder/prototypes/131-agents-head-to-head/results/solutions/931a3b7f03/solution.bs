@@ -1,0 +1,78 @@
+module Solution
+
+public int PartOne(string path)
+PartOne(path) -> Solve(path, false)
+
+public int PartTwo(string path)
+PartTwo(path) -> Solve(path, true)
+
+int Solve(string path, bool diag)
+Solve(path, diag) -> Blocks(ValidateAs<string>(File.Read(path)), diag)
+
+int Blocks(result<string, ValidationError> checked, bool diag)
+Blocks((:error, _), diag) -> raise :not_text
+Blocks(text, diag) -> List.Sum([Grid(b, diag) for b in String.Split(text, "\n\n")])
+
+int Grid(string block, bool diag)
+Grid(block, diag) ->
+    var trees = Rows(String.Split(block, "\n"), 0, [])
+    var s = Set.FromList(trees)
+    var mx = List.Fold(trees, 0, (m, (x, y)) => Max(m, x))
+    var my = List.Fold(trees, 0, (m, (x, y)) => Max(m, y))
+    List.Sum([PerTree(s, mx, my, t, diag) for t in trees])
+
+int Max(int a, int b)
+Max(a, b) -> Term.Compare(a, b) switch {
+    :lt => b,
+    :eq => a,
+    :gt => a
+}
+
+int Min(int a, int b)
+Min(a, b) -> Term.Compare(a, b) switch {
+    :lt => a,
+    :eq => a,
+    :gt => b
+}
+
+list<(int, int)> Rows(list<string> lines, int y, list<(int, int)> acc)
+Rows([], y, acc) -> acc
+Rows([l, ..rest], y, acc) -> Rows(rest, y + 1, Scan(l, 0, y, acc))
+
+list<(int, int)> Scan(string line, int x, int y, list<(int, int)> acc)
+Scan(<<"#", rest>>, x, y, acc) -> Scan(rest, x + 1, y, [(x, y), ..acc])
+Scan(<<".", rest>>, x, y, acc) -> Scan(rest, x + 1, y, acc)
+Scan(_, x, y, acc) -> acc
+
+int PerTree(set<(int, int)> s, int mx, int my, (int, int) t, bool diag)
+PerTree(s, mx, my, (x, y), diag) -> ForA(s, x, y, 1, mx, my, diag)
+
+int ForA(set<(int, int)> s, int x, int y, int a, int mx, int my, bool diag)
+ForA(s, x, y, a, mx, my, diag) when x + a > mx -> 0
+ForA(s, x, y, a, mx, my, diag) -> ForB(s, x, y, a, 0, BMax(x, y, a, my, diag)) + ForA(s, x, y, a + 1, mx, my, diag)
+
+int BMax(int x, int y, int a, int my, bool diag)
+BMax(x, y, a, my, true) -> Min(x, my - y - a)
+BMax(x, y, a, my, false) -> 0
+
+int ForB(set<(int, int)> s, int x, int y, int a, int b, int bmax)
+ForB(s, x, y, a, b, bmax) when b > bmax -> 0
+ForB(s, x, y, a, b, bmax) -> Corner1(s, x, y, a, b) + ForB(s, x, y, a, b + 1, bmax)
+
+int Corner1(set<(int, int)> s, int x, int y, int a, int b)
+Corner1(s, x, y, a, b) -> Set.Has(s, (x + a, y + b)) switch {
+    true => Corner2(s, x, y, a, b),
+    false => 0
+}
+
+int Corner2(set<(int, int)> s, int x, int y, int a, int b)
+Corner2(s, x, y, a, b) -> Set.Has(s, (x + a - b, y + b + a)) switch {
+    true => Corner3(s, x, y, a, b),
+    false => 0
+}
+
+int Corner3(set<(int, int)> s, int x, int y, int a, int b)
+Corner3(s, x, y, a, b) -> Set.Has(s, (x - b, y + a)) switch {
+    true => 1,
+    false => 0
+}

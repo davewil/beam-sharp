@@ -1,0 +1,20 @@
+module Solution
+
+public int PartOne(string path)
+PartOne(path) -> Counts(path) |> Enum.SortBy(((id, n)) => (0 - n, id)) |> Prod3()
+
+public int PartTwo(string path)
+PartTwo(path) -> Counts(path) |> Enum.SortBy(((id, n)) => (n, id)) |> Prod3()
+
+private int Prod3(list<(int, int)> xs)
+Prod3([(a, _), (b, _), (c, _), .._]) -> a * b * c
+Prod3(_) -> raise :too_few
+
+private list<(int, int)> Counts(string path)
+Counts(path) ->
+    var ids = [Int.FromString(l) for l in String.Split(Text(ValidateAs<string>(File.Read(path))), "\n") when l != ""]
+    Map.ToList(List.Fold(ids, Map.FromList([]), (m, i) => Map.Update(m, i, 1, n => n + 1)))
+
+private string Text(result<string, ValidationError> r)
+Text((:error, _)) -> raise :not_text
+Text(t) -> t

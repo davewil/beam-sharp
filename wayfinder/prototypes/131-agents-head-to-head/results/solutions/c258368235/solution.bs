@@ -1,0 +1,154 @@
+module Solution
+
+type Pt = (int, int)
+type Mat = (int, int, int, int)
+
+public int PartOne(string path)
+PartOne(path) -> Center(Adjacency(Parse(Lines(path))))
+
+public string PartTwo(string path, string pinsPath)
+PartTwo(path, pinsPath) -> Solve(Adjacency(Parse(Lines(path))), Lines(pinsPath))
+
+list<string> Lines(string path)
+Lines(path) -> Nonempty(ValidateAs<string>(File.Read(path)))
+
+list<string> Nonempty(result<string, ValidationError> checked)
+Nonempty((:error, _)) -> raise :not_text
+Nonempty(text) -> List.Filter(String.Split(text, "\n"), l => l != "")
+
+(int, list<int>) ParseLine(string line)
+ParseLine(line) -> String.Split(line, "-") switch {
+    [a, b] => (Int.FromString(a), List.Map(String.Split(b, ","), s => Int.FromString(s))),
+    _      => raise :bad_line
+}
+
+list<(int, list<int>)> Parse(list<string> lines)
+Parse(lines) -> List.Map(lines, l => ParseLine(l))
+
+list<(int, int)> Edges((int, list<int>) e)
+Edges((a, bs)) -> List.Flatten(List.Map(bs, b => [(a, b), (b, a)]))
+
+map<int, list<int>> Adjacency(list<(int, list<int>)> entries)
+Adjacency(entries) ->
+    var edges = List.Flatten(List.Map(entries, e => Edges(e)))
+    var raw = List.Fold(edges, Map.FromList([(0, [0])]), (m, (a, b)) => Map.Update(m, a, [b], l => [b, ..l]))
+    Map.FromList(List.Map(Map.ToList(Map.Remove(raw, 0)), e => Dedup(e)))
+
+(int, list<int>) Dedup((int, list<int>) e)
+Dedup((k, vs)) -> (k, Set.ToList(Set.FromList(vs)))
+
+bool IsNew(map<int, int> dist, int c)
+IsNew(dist, c) -> Map.?Get(dist, c) switch {
+    :nothing => true,
+    _        => false
+}
+
+map<int, int> Bfs(map<int, list<int>> adj, list<int> frontier, int d, map<int, int> dist)
+Bfs(adj, [], d, dist) -> dist
+Bfs(adj, frontier, d, dist) ->
+    var cand = List.Flatten(List.Map(frontier, f => Map.Get(adj, f)))
+    var fresh = Set.ToList(Set.FromList(List.Filter(cand, c => IsNew(dist, c))))
+    var dist2 = List.Fold(fresh, dist, (m, k) => Map.Put(m, k, d + 1))
+    Bfs(adj, fresh, d + 1, dist2)
+
+map<int, int> From(map<int, list<int>> adj, int start)
+From(adj, start) -> Bfs(adj, [start], 0, Map.FromList([(start, 0)]))
+
+list<int> Corners(map<int, list<int>> adj)
+Corners(adj) -> List.Filter(Map.Keys(adj), k => List.Length(Map.Get(adj, k)) == 2)
+
+int Center(map<int, list<int>> adj)
+Center(adj) -> Corners(adj) switch {
+    [a, b, c, ..] => CenterOf(adj, From(adj, a), From(adj, b), From(adj, c)),
+    _             => raise :no_corners
+}
+
+int CenterOf(map<int, list<int>> adj, map<int, int> da, map<int, int> db, map<int, int> dc)
+CenterOf(adj, da, db, dc) ->
+    List.Filter(Map.Keys(adj), k => Map.Get(da, k) == Map.Get(db, k) and Map.Get(da, k) == Map.Get(dc, k)) switch {
+        [k, ..] => k,
+        []      => raise :no_center
+    }
+
+// canonical coordinates: corner a is (0,0), the nearer two other corners are (L,0) and (0,L)
+map<int, (int, int)> Coords(map<int, list<int>> adj)
+Coords(adj) -> Corners(adj) switch {
+    [a, ..rest] => CoordsFrom(adj, From(adj, a), a, rest),
+    []          => raise :no_corners
+}
+
+map<int, (int, int)> CoordsFrom(map<int, list<int>> adj, map<int, int> da, int a, list<int> rest)
+CoordsFrom(adj, da, a, rest) ->
+    List.Sort(List.Map(rest, c => (Map.Get(da, c), c))) switch {
+        [(l, b), (_, c), ..] => CoordsWith(adj, da, From(adj, b), From(adj, c), l),
+        _                    => raise :few_corners
+    }
+
+map<int, (int, int)> CoordsWith(map<int, list<int>> adj, map<int, int> da, map<int, int> db, map<int, int> dc, int l)
+CoordsWith(adj, da, db, dc, l) ->
+    Map.FromList(List.Map(Map.Keys(adj), k => (k, ((Map.Get(da, k) - Map.Get(db, k) + l) / 2, (Map.Get(da, k) - Map.Get(dc, k) + l) / 2))))
+
+(int, (int, int)) ParsePin(string line)
+ParsePin(line) -> ParseLine(line) switch {
+    (i, [x, y]) => (i, (x, y)),
+    _           => raise :bad_pin
+}
+
+bool IsPin(string line)
+IsPin(line) -> String.Split(line, "-") switch {
+    [_, _] => true,
+    _      => false
+}
+
+bool NotPin(string line)
+NotPin(line) -> IsPin(line) switch {
+    true  => false,
+    false => true
+}
+
+list<(int, int, int, int)> Matrices()
+Matrices() -> [(1, 0, 0, 1), (-1, 0, 0, 1), (1, 0, 0, -1), (-1, 0, 0, -1), (0, 1, 1, 0), (0, -1, 1, 0), (0, 1, -1, 0), (0, -1, -1, 0)]
+
+(int, int) Apply((int, int, int, int) m, (int, int) p)
+Apply((a, b, c, d), (x, y)) -> (a * x + b * y, c * x + d * y)
+
+(int, int) Shift((int, int) p, (int, int) t)
+Shift((x, y), (tx, ty)) -> (x + tx, y + ty)
+
+(int, int) Diff((int, int) p, (int, int) q)
+Diff((x, y), (a, b)) -> (x - a, y - b)
+
+bool Fits(Mat m, Pt p1, Pt p2, Pt p3, Pt t1, Pt t2, Pt t3)
+Fits(m, p1, p2, p3, t1, t2, t3) ->
+    var t = Diff(t1, Apply(m, p1))
+    Shift(Apply(m, p2), t) == t2 and Shift(Apply(m, p3), t) == t3
+
+Pt Place(list<Mat> ms, Pt p1, Pt p2, Pt p3, Pt t1, Pt t2, Pt t3, Pt q)
+Place([], p1, p2, p3, t1, t2, t3, q) -> raise :no_orientation
+Place([m, ..rest], p1, p2, p3, t1, t2, t3, q) -> Fits(m, p1, p2, p3, t1, t2, t3) switch {
+    true  => Shift(Apply(m, q), Diff(t1, Apply(m, p1))),
+    false => Place(rest, p1, p2, p3, t1, t2, t3, q)
+}
+
+(int, int) Pin(list<(int, (int, int))> pins, int id)
+Pin(pins, id) -> List.Filter(pins, p => PinId(p) == id) switch {
+    [(_, xy), ..] => xy,
+    []            => raise :no_pin
+}
+
+int PinId((int, (int, int)) p)
+PinId((i, _)) -> i
+
+Pt At(map<int, Pt> coords, int id)
+At(coords, id) -> Map.Get(coords, id)
+
+string Solve(map<int, list<int>> adj, list<string> pinLines)
+Solve(adj, pinLines) ->
+    var pins = List.Map(List.Filter(pinLines, l => IsPin(l)), l => ParsePin(l))
+    var tid = List.Filter(pinLines, l => NotPin(l)) switch {
+        [t, ..] => Int.FromString(t),
+        []      => raise :no_target
+    }
+    var coords = Coords(adj)
+    var (x, y) = Place(Matrices(), At(coords, 1), At(coords, 2), At(coords, 3), Pin(pins, 1), Pin(pins, 2), Pin(pins, 3), At(coords, tid))
+    $"{x},{y}"

@@ -1,0 +1,53 @@
+module Solution
+
+public int PartOne(string path)
+PartOne(path) ->
+    var trees = Load(path)
+    var set = Set.FromList(trees)
+    List.Sum([CountH(t, set, trees) for t in trees])
+
+public int PartTwo(string path)
+PartTwo(path) ->
+    var trees = Load(path)
+    var set = Set.FromList(trees)
+    List.Sum([CountAll(t, set, trees) for t in trees]) / 4
+
+list<(int, int)> Load(string path)
+Load(path) -> Text(ValidateAs<string>(File.Read(path)))
+
+list<(int, int)> Text(result<string, ValidationError> checked)
+Text((:error, _)) -> raise :not_text
+Text(text) -> Rows(Enum.WithIndex(String.Split(text, "\n")), [])
+
+list<(int, int)> Rows(list<(string, int)> rows, list<(int, int)> acc)
+Rows([], acc) -> acc
+Rows([(line, r), ..rest], acc) -> Rows(rest, Scan(line, r, 0, acc))
+
+list<(int, int)> Scan(string line, int r, int c, list<(int, int)> acc)
+Scan(<<"#", rest>>, r, c, acc) -> Scan(rest, r, c + 1, [(r, c), ..acc])
+Scan(<<".", rest>>, r, c, acc) -> Scan(rest, r, c + 1, acc)
+Scan(_, r, c, acc) -> acc
+
+int CountH((int, int) p, set<(int, int)> set, list<(int, int)> trees)
+CountH((r, c), set, trees) -> List.Sum([HSquare(r, c, q, set) for q in trees])
+
+int HSquare(int r, int c, (int, int) q, set<(int, int)> set)
+HSquare(r, c, (r2, c2), set) when r2 == r and c2 > c -> Both(r, c, c2 - c, set)
+HSquare(r, c, q, set) -> 0
+
+int Both(int r, int c, int d, set<(int, int)> set)
+Both(r, c, d, set) -> Both2(Set.Has(set, (r + d, c)), Set.Has(set, (r + d, c + d)))
+
+int Both2(bool a, bool b)
+Both2(true, true) -> 1
+Both2(false, false) -> 0
+Both2(false, true) -> 0
+Both2(true, false) -> 0
+
+int CountAll((int, int) p, set<(int, int)> set, list<(int, int)> trees)
+CountAll((r, c), set, trees) -> List.Sum([Edge(r, c, q, set) for q in trees])
+
+int Edge(int r, int c, (int, int) q, set<(int, int)> set)
+Edge(r, c, (r2, c2), set) when r2 != r or c2 != c ->
+    Both2(Set.Has(set, (r - (c2 - c), c + (r2 - r))), Set.Has(set, (r2 - (c2 - c), c2 + (r2 - r))))
+Edge(r, c, q, set) -> 0

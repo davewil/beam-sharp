@@ -1,0 +1,54 @@
+module Solution
+
+int Idx(int c)
+Idx(114) -> 0
+Idx(111) -> 1
+Idx(121) -> 2
+Idx(103) -> 3
+Idx(98)  -> 4
+Idx(118) -> 5
+Idx(_)   -> -1
+
+int Dist(int target, int pos)
+Dist(target, pos) -> (target - pos + 5) % 6 + 1
+
+int Walk(binary b, int pos, int acc)
+Walk(<<c:8, rest>>, pos, acc) -> Step(Idx(c), rest, pos, acc)
+Walk(_, pos, acc) -> acc
+
+int Step(int t, binary rest, int pos, int acc)
+Step(t, rest, pos, acc) when t < 0 -> Walk(rest, pos, acc)
+Step(t, rest, pos, acc) when t >= 0 -> Walk(rest, t, acc + Dist(t, pos))
+
+public int PartOne(string path)
+PartOne(path) -> Walk(File.Read(path), 0, 0)
+
+map<int, int> Count(binary b, map<int, int> counts)
+Count(<<c:8, rest>>, counts) -> CountStep(Idx(c), rest, counts)
+Count(_, counts) -> counts
+
+map<int, int> CountStep(int t, binary rest, map<int, int> counts)
+CountStep(t, rest, counts) when t < 0 -> Count(rest, counts)
+CountStep(t, rest, counts) when t >= 0 -> Count(rest, Map.Put(counts, t, Map.Get(counts, t) + 1))
+
+int Pick(map<int, int> counts, int pos, int k)
+Pick(counts, pos, k) -> PickAt(counts, pos, k, (pos + 6 - k) % 6)
+
+int PickAt(map<int, int> counts, int pos, int k, int c)
+PickAt(counts, pos, k, c) -> Map.Get(counts, c) switch {
+    0 => Pick(counts, pos, k + 1),
+    _ => k
+}
+
+int Greedy(map<int, int> counts, int pos, int remaining, int acc)
+Greedy(counts, pos, remaining, acc) when remaining <= 0 -> acc
+Greedy(counts, pos, remaining, acc) when remaining > 0 -> GreedyStep(counts, pos, remaining, acc, Pick(counts, pos, 0))
+
+int GreedyStep(map<int, int> counts, int pos, int remaining, int acc, int k)
+GreedyStep(counts, pos, remaining, acc, k) -> Greedy(Map.Put(counts, (pos + 6 - k) % 6, Map.Get(counts, (pos + 6 - k) % 6) - 1), (pos + 6 - k) % 6, remaining - 1, acc + 6 - k)
+
+public int PartTwo(string path)
+PartTwo(path) -> Total(Count(File.Read(path), Map.FromList([(0, 0), (1, 0), (2, 0), (3, 0), (4, 0), (5, 0)])))
+
+int Total(map<int, int> counts)
+Total(counts) -> Greedy(counts, 0, List.Sum(Map.Values(counts)), 0)

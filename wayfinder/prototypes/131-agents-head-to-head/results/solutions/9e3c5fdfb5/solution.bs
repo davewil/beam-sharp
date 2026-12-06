@@ -1,0 +1,38 @@
+module Solution
+
+public int PartOne(string path)
+PartOne(path) -> List.Sum([Period(l, 1) for l in Split(Bytes(File.Read(path)), [], [])])
+
+public int PartTwo(string path)
+PartTwo(path) -> Period(Bytes(File.Read(path)) |> List.Filter(c => c != 10), 1)
+
+private list<int> Bytes(binary b)
+Bytes(<<c:8, rest>>) -> [c, ..Bytes(rest)]
+Bytes(_) -> []
+
+private list<list<int>> Split(list<int> cs, list<int> cur, list<list<int>> acc)
+Split([], cur, acc) -> List.Reverse([List.Reverse(cur), ..acc]) |> List.Filter(l => l != [])
+Split([10, ..rest], cur, acc) -> Split(rest, [], [List.Reverse(cur), ..acc])
+Split([13, ..rest], cur, acc) -> Split(rest, cur, acc)
+Split([c, ..rest], cur, acc) -> Split(rest, [c, ..cur], acc)
+
+private int Period(list<int> cs, int p)
+Period(cs, p) -> Consistent(cs, p) switch {
+    true => p,
+    false => Period(cs, p + 1)
+}
+
+private bool Consistent(list<int> cs, int p)
+Consistent(cs, p) -> List.Fold(Enum.WithIndex(cs), (Map.FromList([]), true), (st, it) => Step(st, it, p)) |> Second()
+
+private bool Second((map<int, int>, bool) st)
+Second((_, ok)) -> ok
+
+private (map<int, int>, bool) Step((map<int, int>, bool) st, (int, int) it, int p)
+Step((m, ok), (63, i), p) -> (m, ok)
+Step((m, ok), (c, i), p) -> Merge(Map.?Get(m, i % p), m, ok, i % p, c)
+
+private (map<int, int>, bool) Merge(option<int> cur, map<int, int> m, bool ok, int k, int c)
+Merge(:nothing, m, ok, k, c) -> (Map.Put(m, k, c), ok)
+Merge(v, m, ok, k, c) when v == c -> (m, ok)
+Merge(_, m, ok, k, c) -> (m, false)

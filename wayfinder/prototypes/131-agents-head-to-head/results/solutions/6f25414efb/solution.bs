@@ -1,0 +1,100 @@
+module Solution
+
+type Op = (:app, int) | (:mul, int) | (:div, int) | (:rep, list<int>, list<int>) | :oct | :bksp
+type Dropped = (:yes, list<int>) | :no
+
+public int PartOne(string path)
+PartOne(path) -> Run(path, 3, -1)
+
+public int PartTwo(string path)
+PartTwo(path) -> Run(path, -1, 9999)
+
+int Run(string path, int depth, int cap)
+Run(path, depth, cap) ->
+    var ops = Parse(path)
+    var seen = Explore([0], Set.FromList([0]), ops, cap, depth)
+    List.Sum(Set.ToList(seen))
+
+set<int> Explore(list<int> frontier, set<int> seen, list<Op> ops, int cap, int depth)
+Explore([], seen, _, _, _) -> seen
+Explore(_, seen, _, _, 0) -> seen
+Explore(frontier, seen, ops, cap, depth) ->
+    var next = Fresh(Expand(frontier, ops, cap), seen)
+    Explore(next, Set.Union(seen, Set.FromList(next)), ops, cap, depth - 1)
+
+list<int> Expand(list<int> frontier, list<Op> ops, int cap)
+Expand(frontier, ops, cap) -> [Apply(op, v, cap) for v in frontier for op in ops]
+
+list<int> Fresh(list<int> vals, set<int> seen)
+Fresh(vals, seen) -> Set.ToList(Set.FromList(vals)) |> List.Filter(n => Set.Has(seen, n) switch { true => false, false => true })
+
+int Apply(Op op, int v, int cap)
+Apply(op, v, cap) -> Check(Raw(op, v), v, cap)
+
+int Check(int r, int v, int cap)
+Check(r, v, cap) when cap >= 0 and r > cap -> v
+Check(r, _, _) -> r
+
+int Raw(Op op, int v)
+Raw((:app, a), v) -> Append(a, v)
+Raw((:mul, a), v) -> v * a
+Raw((:div, a), v) -> v / a
+Raw((:rep, f, t), v) -> FromDigits(Replace(ToDigits(v, 10, []), f, t), 0)
+Raw(:oct, v) -> FromDigits(ToDigits(v, 8, []), 0)
+Raw(:bksp, v) -> v / 10
+
+int Append(int a, int v)
+Append(a, 0) -> a
+Append(a, v) -> v * Shift(a) + a
+
+int Shift(int a)
+Shift(a) when a < 10 -> 10
+Shift(a) when a >= 10 -> 10 * Shift(a / 10)
+
+list<int> ToDigits(int n, int b, list<int> acc)
+ToDigits(n, b, acc) when n < b -> [n, ..acc]
+ToDigits(n, b, acc) -> ToDigits(n / b, b, [n % b, ..acc])
+
+int FromDigits(list<int> ds, int acc)
+FromDigits([], acc) -> acc
+FromDigits([d, ..t], acc) -> FromDigits(t, acc * 10 + d)
+
+list<int> Replace(list<int> xs, list<int> f, list<int> t)
+Replace([], _, _) -> []
+Replace([x, ..rest], f, t) -> Drop([x, ..rest], f) switch {
+    (:yes, after) => Cat(t, Replace(after, f, t)),
+    :no => [x, ..Replace(rest, f, t)]
+}
+
+Dropped Drop(list<int> xs, list<int> p)
+Drop(xs, []) -> (:yes, xs)
+Drop([x, ..t], [== x, ..p]) -> Drop(t, p)
+Drop(_, _) -> :no
+
+list<int> Cat(list<int> a, list<int> b)
+Cat([], b) -> b
+Cat([x, ..t], b) -> [x, ..Cat(t, b)]
+
+list<Op> Parse(string path)
+Parse(path) -> Tokens(path) |> List.Map(ToOp/1)
+
+list<string> Tokens(string path)
+Tokens(path) -> Words(ValidateAs<string>(File.Read(path)))
+
+list<string> Words(result<string, ValidationError> checked)
+Words((:error, _)) -> raise :not_text
+Words(text) -> [t for t in String.Split(Clean(text), " ") when t != ""]
+
+string Clean(string text)
+Clean(text) -> text |> String.Replace("[", "") |> String.Replace("]", " ") |> String.Replace("\n", " ") |> String.Replace("\r", " ")
+
+Op ToOp(string s)
+ToOp("oct") -> :oct
+ToOp("bksp") -> :bksp
+ToOp(<<"*", n>>) -> (:mul, Int.FromString(n))
+ToOp(<<"/", n>>) -> (:div, Int.FromString(n))
+ToOp(s) -> Other(String.Split(s, "->"), s)
+
+Op Other(list<string> parts, string s)
+Other([a, b], _) -> (:rep, ToDigits(Int.FromString(a), 10, []), ToDigits(Int.FromString(b), 10, []))
+Other(_, s) -> (:app, Int.FromString(s))

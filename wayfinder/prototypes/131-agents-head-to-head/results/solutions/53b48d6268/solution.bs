@@ -1,0 +1,177 @@
+module Solution
+
+public int PartOne(string path)
+PartOne(path) -> Grid(path) switch {
+    (coords, n1) => CenterOf(Map.ToList(coords), n1 / 2)
+}
+
+public string PartTwo(string path, string pinsPath)
+PartTwo(path, pinsPath) -> Grid(path) switch {
+    (coords, n1) => Place(coords, Reverse(Content(pinsPath)))
+}
+
+// ---------- part two ----------
+
+string Place(map<int, (int, int)> coords, list<string> revLines)
+Place(coords, [q, ..rest]) -> Orient(coords, List.Map(List.Reverse(rest), PinOf), Int.FromString(q))
+Place(coords, []) -> raise "no pins"
+
+(int, int, int) PinOf(string line)
+PinOf(line) -> String.Split(line, "-") switch {
+    [a, b] => String.Split(b, ",") switch {
+        [x, y] => (Int.FromString(a), Int.FromString(x), Int.FromString(y)),
+        _ => raise "bad pin"
+    },
+    _ => raise "bad pin"
+}
+
+string Orient(map<int, (int, int)> coords, list<(int, int, int)> pins, int q)
+Orient(coords, pins, q) -> Pick(coords, pins, q, Transforms())
+
+list<(bool, int, int)> Transforms()
+Transforms() -> [
+    (false, 1, 1), (false, 1, -1), (false, -1, 1), (false, -1, -1),
+    (true, 1, 1), (true, 1, -1), (true, -1, 1), (true, -1, -1)
+]
+
+string Pick(map<int, (int, int)> coords, list<(int, int, int)> pins, int q, list<(bool, int, int)> ts)
+Pick(coords, pins, q, []) -> raise "no orientation"
+Pick(coords, pins, q, [t, ..rest]) -> Fits(coords, pins, t) switch {
+    true => Apply(coords, pins, t, q),
+    false => Pick(coords, pins, q, rest)
+}
+
+(int, int) Linear((bool, int, int) t, (int, int) p)
+Linear((swap, sx, sy), (x, y)) -> swap switch {
+    true => (sx * y, sy * x),
+    false => (sx * x, sy * y)
+}
+
+(int, int) Local(map<int, (int, int)> coords, int id)
+Local(coords, id) -> Map.Get(coords, id)
+
+bool Fits(map<int, (int, int)> coords, list<(int, int, int)> pins, (bool, int, int) t)
+Fits(coords, pins, t) -> Offset(coords, pins, t)
+
+bool Offset(map<int, (int, int)> coords, list<(int, int, int)> pins, (bool, int, int) t)
+Offset(coords, pins, t) -> pins switch {
+    [(id, tx, ty), ..rest] => Linear(t, Local(coords, id)) switch {
+        (lx, ly) => AllMatch(coords, rest, t, tx - lx, ty - ly)
+    },
+    [] => true
+}
+
+bool AllMatch(map<int, (int, int)> coords, list<(int, int, int)> pins, (bool, int, int) t, int dx, int dy)
+AllMatch(coords, [], t, dx, dy) -> true
+AllMatch(coords, [(id, tx, ty), ..rest], t, dx, dy) -> Linear(t, Local(coords, id)) switch {
+    (lx, ly) => Same(lx + dx, tx, ly + dy, ty) switch {
+        true => AllMatch(coords, rest, t, dx, dy),
+        false => false
+    }
+}
+
+bool Same(int a, int b, int c, int d)
+Same(a, b, c, d) -> a == b and c == d
+
+string Apply(map<int, (int, int)> coords, list<(int, int, int)> pins, (bool, int, int) t, int q)
+Apply(coords, [(id, tx, ty), ..rest], t, q) -> Linear(t, Local(coords, id)) switch {
+    (lx, ly) => Linear(t, Local(coords, q)) switch {
+        (qx, qy) => $"{qx + tx - lx},{qy + ty - ly}"
+    }
+}
+Apply(coords, [], t, q) -> raise "no pins"
+
+// ---------- part one ----------
+
+int CenterOf(list<(int, (int, int))> entries, int h)
+CenterOf([], h) -> raise "no center"
+CenterOf([(id, (x, y)), ..rest], h) -> Same(x, h, y, h) switch {
+    true => id,
+    false => CenterOf(rest, h)
+}
+
+// ---------- grid ----------
+
+(map<int, (int, int)>, int) Grid(string path)
+Grid(path) -> BuildGraph(Content(path)) switch {
+    g => Layout(g)
+}
+
+(map<int, (int, int)>, int) Layout(map<int, list<int>> g)
+Layout(g) -> Corners(g) switch {
+    [a, ..others] => Bfs(g, [a], Map.FromList([(a, 0)]), 0) switch {
+        da => Finish(g, da, a, others)
+    },
+    [] => raise "no corners"
+}
+
+(map<int, (int, int)>, int) Finish(map<int, list<int>> g, map<int, int> da, int a, list<int> others)
+Finish(g, da, a, others) -> List.Fold(Map.Values(da), 0, (m, v) => Bigger(m, v)) switch {
+    d => ChooseC(g, da, a, others, d / 2)
+}
+
+int Bigger(int a, int b)
+Bigger(a, b) -> a switch {
+    x when x >= b => x,
+    _ => b
+}
+
+(map<int, (int, int)>, int) ChooseC(map<int, list<int>> g, map<int, int> da, int a, list<int> others, int n1)
+ChooseC(g, da, a, others, n1) -> List.Filter(others, c => Map.Get(da, c) == n1) switch {
+    [c, ..] => Bfs(g, [c], Map.FromList([(c, 0)]), 0) switch {
+        dc => (Map.FromList([(k, XY(Map.Get(da, k), Map.Get(dc, k), n1)) for k in Map.Keys(g)]), n1)
+    },
+    [] => raise "no adjacent corner"
+}
+
+(int, int) XY(int da, int dc, int n1)
+XY(da, dc, n1) -> ((da - dc + n1) / 2) switch {
+    x => (x, da - x)
+}
+
+list<int> Corners(map<int, list<int>> g)
+Corners(g) -> List.Filter(Map.Keys(g), k => List.Length(Map.Get(g, k)) == 2)
+
+list<int> Neighbors(map<int, list<int>> g, int n)
+Neighbors(g, n) -> Map.Get(g, n)
+
+map<int, int> Bfs(map<int, list<int>> g, list<int> frontier, map<int, int> dist, int d)
+Bfs(g, [], dist, d) -> dist
+Bfs(g, frontier, dist, d) -> Fresh(g, frontier, dist) switch {
+    fresh => Bfs(g, fresh, List.Fold(fresh, dist, (acc, m) => Map.Put(acc, m, d + 1)), d + 1)
+}
+
+list<int> Fresh(map<int, list<int>> g, list<int> frontier, map<int, int> dist)
+Fresh(g, frontier, dist) -> Set.ToList(Set.FromList(List.Filter(List.Flatten(List.Map(frontier, n => Neighbors(g, n))), m => Map.Has(dist, m) == false)))
+
+map<int, list<int>> BuildGraph(list<string> lines)
+BuildGraph(lines) -> List.Fold(Set.ToList(Set.FromList(List.Flatten(List.Map(lines, Pairs)))), Map.FromList([]), AddEdge)
+
+map<int, list<int>> AddEdge(map<int, list<int>> g, (int, int) e)
+AddEdge(g, (a, b)) -> Map.?Get(g, a) switch {
+    :nothing => Map.Put(g, a, [b]),
+    xs => Map.Put(g, a, [b, ..xs])
+}
+
+list<(int, int)> Pairs(string line)
+Pairs(line) -> String.Split(line, "-") switch {
+    [a, b] => List.Flatten(List.Map(String.Split(b, ","), s => Both(Int.FromString(a), Int.FromString(s)))),
+    _ => raise "bad line"
+}
+
+list<(int, int)> Both(int a, int b)
+Both(a, b) -> [(a, b), (b, a)]
+
+// ---------- input ----------
+
+list<string> Content(string path)
+Content(path) -> List.Filter(String.Split(Text(path), "\n"), l => l != "")
+
+list<string> Reverse(list<string> xs)
+Reverse(xs) -> List.Reverse(xs)
+
+string Text(string path)
+Text(path) -> ValidateAs<string>(File.Read(path)) switch {
+    (:error, e) => raise "bad",
+    s => s
+}

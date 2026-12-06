@@ -71,6 +71,109 @@ item 3 says where to look first: B#'s diagnostics, or the friction the AoC solut
 - **Blind means blind.** A session that has seen this repository's AoC solutions cannot be the agent
   under test.
 
+## First run: AoC 2026 Days 1–6, 2026-12-06
+
+The harness, the idiom sheet, all 72 scored runs and each agent's final solution are in
+[`prototypes/131-agents-head-to-head/`](../prototypes/131-agents-head-to-head/README.md). That
+README says how a run is set up and what each score means.
+
+**Setup.**
+
+- **Model.** Every agent under test is `claude-sonnet-5-5` at default settings, run headless
+  (`claude -p`).
+- **Isolation.** Each agent worked in a scratch directory outside the repo with safe mode and
+  restricted mode on. It had no CLAUDE.md, memory, hooks or MCP. File tools and shell were
+  confined to the directory, and a pilot confirmed that reads outside it are refused.
+- **What it could read.** The puzzle with its answers stripped, the example files, its arm's
+  docs, and two commands, `./check` and `./run`.
+- **Grading.** The harness ran the final program on the real input, which the agent never saw. It
+  would have resumed the session with "part N wrong" up to twice; no run needed it.
+- **Toolchains.** Erlang/OTP 28.5, Elixir 1.20.1 with its type checker on, Gleam 1.18.1 with
+  `simplifile` for file reading, and `bsc` from master.
+- **Caps.** 40 compile-or-run calls and 30 minutes per run. No run hit either cap.
+
+**Table.** There were 18 runs per arm: six days, three runs each. A *version* is one distinct
+source text the agent compiled or ran. An agent that runs `./check; ./run 1; ./run 2` on the same
+file makes one attempt, not three.
+
+| | Elixir | Gleam | B# cold | B# primed |
+|---|---|---|---|---|
+| Both answers right, first submission | 18 / 18 | 18 / 18 | 18 / 18 | 18 / 18 |
+| 1. Compiled at the first attempt | 15 / 18 | 13 / 18 | 6 / 18 | 6 / 18 |
+| 2. Versions to a correct answer, mean (median) | 1.2 (1) | 1.9 (2) | 2.2 (2) | 2.3 (2) |
+| 3a. Faults the compiler caught (versions refused) | 3 | 9 | 19 | 21 |
+| 3b. Faults found only by running (crash or wrong answer) | 0 | 8 | 1 | 2 |
+| 4. Lines in the final solution, median non-blank | 37 | 69 | 47 | 55 |
+| 5. Cold reader: one pass enough (yes / partly / no) | 14 / 4 / 0 | 18 / 0 / 0 | 12 / 6 / 0 | 16 / 2 / 0 |
+| 5. Reader's account judged correct | 18 | 18 | 17 | 18 |
+| Model cost per run | $0.04 | $0.07 | $0.34 | $0.23 |
+| Wall time per run, median | 19 s | 25 s | 46 s | 50 s |
+
+Versions to a correct answer, by day, as the mean of three runs:
+
+| Day | 1 | 2 | 3 | 4 | 5 | 6 |
+|---|---|---|---|---|---|---|
+| Elixir | 1.0 | 1.3 | 1.3 | 1.3 | 1.0 | 1.0 |
+| Gleam | 2.0 | 2.3 | 2.0 | 1.7 | 1.7 | 2.0 |
+| B# cold | 2.0 | 1.3 | 2.3 | 1.3 | 2.0 | 4.0 |
+| B# primed | 1.0 | 2.0 | 3.3 | 1.3 | 2.3 | 3.7 |
+
+![Six panels comparing the four arms: attempts, first-time compiles, compiler-caught and run-found faults, cost and time](../prototypes/131-agents-head-to-head/results/agents-head-to-head.svg)
+
+**What it shows.**
+
+- **Every arm solved every day. These tasks do not separate the languages on correctness.** All
+  72 runs gave both right answers on the first submission. In all 72 runs, only one version ran
+  to completion and answered wrong. With this model, Days 1–6 are below the difficulty where a
+  language could cost a wrong answer. The arms differ only in how many attempts, how much money
+  and how much time each answer took.
+- **B# took more attempts than both other languages, so the bet does not hold on this run.**
+  Elixir averaged 1.2 versions to a correct answer, Gleam 1.9, B# cold 2.2 and B# primed 2.3.
+  Elixir compiled at the first attempt in 15 of 18 runs; both B# arms managed 6.
+- **B#'s checker does nearly all the catching (item 3), but what it catches is mostly the agent
+  not knowing B#, not bugs.** In the cold arm, 19 versions were refused at compile time and 1
+  crashed. Gleam is close to an even split: 9 refused and 8 crashed. The refusals the B# agents
+  hit, counted once per distinct message:
+
+  | | cold | primed |
+  |---|---|---|
+  | Exhaustiveness: a missing case, or a `_` the compiler would have named | 12 | 2 |
+  | A guard that calls a function | 0 | 11 |
+  | Syntax | 8 | 5 |
+  | Other type or form refusals | 5 | 7 |
+
+  The exhaustiveness refusals named cases the input never contains, such as `Product([])` for a
+  list that always has three items, or `Split([])`. One refused a pair of complementary guards,
+  `Max(a, b) when a >= b` and `Max(a, b) when a < b`, as non-exhaustive, because the checker does
+  not read guards. Each refusal was fixed by adding a `raise` clause or rewriting the head. None of
+  the refusals sampled was a fault that would have changed an answer.
+- **Priming changed which errors the agents made, not how many.** The primed arm made
+  exhaustiveness mistakes far less often (2 against 12), but it called functions in guards 11
+  times; the cold arm never did. The idiom sheet states that rule in its own list of rules. The
+  likely cause is that the sheet steers agents towards clause heads with guards, and that is where
+  the rule bites. Priming did lower cost ($0.23 against $0.34 per run) and readability improved
+  (16 one-pass reads against 12). It did not reduce attempts or first-time compiles.
+- **The missing corpus shows up as cost and time.** A B# run cost 6 to 9 times as much as an
+  Elixir run and took about two and a half times as long. Each B# agent read the 4,100-line
+  `LANGUAGE.md` in its prompt context. The pilot transcript shows the cold agent reading all of it
+  before writing a line.
+- **Readability does not count against B#.** The cold reader judged one pass enough for 16 of 18
+  primed solutions, more than Elixir's 14. Gleam scored highest, at 18 of 18. B# solutions were
+  longer than Elixir's (median 47 and 55 lines against 37) and shorter than Gleam's (69).
+- **Elixir's type checker caught nothing here.** No Elixir version produced a type warning, and
+  Elixir's three compile errors were ordinary syntax or undefined-name errors.
+
+**Limits of this run.**
+
+- One model, and three runs per cell.
+- Tasks easy enough that every arm reached the right answer.
+- A reader from the same model family as the writers.
+- The B# cold arm's docs are long and were written for implementers, not for programmers.
+
+A harder task set, where answers can come out wrong, is what would test the half of the bet that
+says the checker catches faults Elixir finds only at runtime. Here there were almost no such faults
+to catch.
+
 ## Decisions entry
 
 Not yet resolved.

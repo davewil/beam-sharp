@@ -1,0 +1,51 @@
+module Solution
+
+public int PartOne(string path)
+PartOne(path) -> Total(Blocks(path), false)
+
+public int PartTwo(string path)
+PartTwo(path) -> Total(Blocks(path), true)
+
+private list<string> Blocks(string path)
+Blocks(path) -> String.Split(Text(File.Read(path)), "\n\n")
+
+private string Text(binary b)
+Text(b) -> Utf8(ValidateAs<string>(b))
+
+private string Utf8(result<string, ValidationError> r)
+Utf8((:error, _)) -> raise :not_utf8
+Utf8(t)           -> t
+
+private int Total(list<string> blocks, bool rot)
+Total(blocks, rot) -> List.Fold(blocks, 0, (acc, b) => acc + CountBlock(b, rot))
+
+private int CountBlock(string block, bool rot)
+CountBlock(block, rot) ->
+    var lines = String.Split(block, "\n") |> List.Filter(l => l != "")
+    var pts = List.Fold(Enum.WithIndex(lines), [], (acc, li) => Row(li, acc))
+    var s = Set.FromList(pts)
+    List.Fold(pts, 0, (acc, p) => acc + List.Fold(pts, 0, (a2, q) => a2 + Square(s, p, q, rot)))
+
+private list<(int, int)> Row((string, int) li, list<(int, int)> acc)
+Row((line, y), acc) -> Scan(line, 0, y, acc)
+
+private list<(int, int)> Scan(binary s, int x, int y, list<(int, int)> acc)
+Scan(<<"#", rest>>, x, y, acc) -> Scan(rest, x + 1, y, [(x, y), ..acc])
+Scan(<<_:8, rest>>, x, y, acc) -> Scan(rest, x + 1, y, acc)
+Scan(_, x, y, acc)             -> acc
+
+private int Square(set<(int, int)> s, (int, int) p, (int, int) q, bool rot)
+Square(s, (px, py), (qx, qy), false) when qx > px and qy == py -> Corners(s, px, py, qx, qy)
+Square(s, (px, py), (qx, qy), true) when qx > px and qy >= py -> Corners(s, px, py, qx, qy)
+Square(s, p, q, rot) -> 0
+
+private int Corners(set<(int, int)> s, int px, int py, int qx, int qy)
+Corners(s, px, py, qx, qy) ->
+    var dx = qx - px
+    var dy = qy - py
+    var both = (Set.Has(s, (qx - dy, qy + dx)), Set.Has(s, (px - dy, py + dx)))
+    both switch {
+        (true, true)  => 1,
+        (true, false) => 0,
+        (false, _)    => 0
+    }

@@ -1,0 +1,148 @@
+module Solution
+
+type Dist = map<int, int>
+type Adj = map<int, list<int>>
+
+private string Text(result<string, ValidationError> r)
+Text((:error, _)) -> raise :not_text
+Text(t)           -> t
+
+private list<string> Lines(string path)
+Lines(path) -> String.Split(Text(ValidateAs<string>(File.Read(path))), "\n") |> List.Filter(l => l != "")
+
+private list<int> Nums(string s)
+Nums(s) -> [Int.FromString(p) for p in String.Split(s, ",")]
+
+// "a-b,c" -> (a, [b, c])
+private (int, list<int>) ParseLine(string line)
+ParseLine(line) -> Halves(String.Split(line, "-"))
+
+private (int, list<int>) Halves(list<string> parts)
+Halves([a, b]) -> (Int.FromString(a), Nums(b))
+Halves(_)      -> raise :bad_line
+
+private Adj AddEdge(Adj m, int a, int b)
+AddEdge(m, a, b) -> Map.Update(Map.Update(m, a, [b], l => [b, ..l]), b, [a], l => [a, ..l])
+
+private Adj AddLine(Adj m, (int, list<int>) entry)
+AddLine(m, (a, bs)) -> List.Fold(bs, m, (acc, b) => AddEdge(acc, a, b))
+
+private list<int> Uniq(list<int> xs)
+Uniq(xs) -> Set.ToList(Set.FromList(xs))
+
+private Adj BuildAdj(string path)
+BuildAdj(path) ->
+    var raw = List.Fold(Lines(path) |> List.Map(ParseLine/1), Map.FromList([]), AddLine/2)
+    Map.FromList([(k, Uniq(v)) for (k, v) in Map.ToList(raw)])
+
+// BFS from start giving the distance of every node
+private Dist Bfs(Adj adj, int start)
+Bfs(adj, start) -> Level(adj, [start], Map.Put(Map.FromList([]), start, 0), 0)
+
+private Dist Level(Adj adj, list<int> frontier, Dist dist, int d)
+Level(adj, [], dist, d) -> dist
+Level(adj, frontier, dist, d) ->
+    var (dist2, next) = List.Fold(frontier, (dist, []), (acc, n) => Expand(adj, acc, n, d + 1))
+    Level(adj, next, dist2, d + 1)
+
+private (Dist, list<int>) Expand(Adj adj, (Dist, list<int>) acc, int n, int d)
+Expand(adj, acc, n, d) -> List.Fold(Map.Get(adj, n), acc, (a, m) => Mark(a, m, d))
+
+private (Dist, list<int>) Mark((Dist, list<int>) acc, int m, int d)
+Mark((dist, next), m, d) -> Map.Has(dist, m) switch {
+    true  => (dist, next),
+    false => (Map.Put(dist, m, d), [m, ..next])
+}
+
+private list<int> Corners(Adj adj)
+Corners(adj) -> [k for (k, _) in List.Filter(Map.ToList(adj), ((k, v)) => List.Length(v) == 2)]
+
+private int MaxOf(list<int> xs)
+MaxOf(xs) -> List.Fold(xs, 0, (a, x) => Bigger(a, x))
+
+private int Bigger(int a, int b)
+Bigger(a, b) when a >= b -> a
+Bigger(a, b)             -> b
+
+private int First(list<int> xs)
+First([x, .._]) -> x
+First([])        -> raise :none
+
+// A corner at distance `want` from the origin corner
+private int CornerAt(list<int> corners, Dist d1, int want)
+CornerAt(corners, d1, want) -> First(List.Filter(corners, c => Map.Get(d1, c) == want))
+
+public int PartOne(string path)
+PartOne(path) ->
+    var adj = BuildAdj(path)
+    var corners = Corners(adj)
+    var c1 = First(corners)
+    var d1 = Bfs(adj, c1)
+    var m = MaxOf(Map.Values(d1))
+    var half = m / 2
+    var d2 = Bfs(adj, CornerAt(corners, d1, m))
+    var d3 = Bfs(adj, CornerAt(corners, d1, half))
+    First(List.Filter(Map.Keys(d1), k => Map.Get(d1, k) == half and Map.Get(d2, k) == half and Map.Get(d3, k) == half))
+
+private (int, int) Coord(Dist d1, Dist d3, int half, int id)
+Coord(d1, d3, half, id) ->
+    var a = Map.Get(d1, id)
+    var x = (a - Map.Get(d3, id) + half) / 2
+    (x, a - x)
+
+private (int, int, int) ParsePin(string line)
+ParsePin(line) -> Pin(ParseLine(line))
+
+private (int, int, int) Pin((int, list<int>) e)
+Pin((id, [x, y])) -> (id, x, y)
+Pin(_)            -> raise :bad_pin
+
+private (int, int, int, int) Orient(int i)
+Orient(0) -> (1, 0, 0, 1)
+Orient(1) -> (1, 0, 0, -1)
+Orient(2) -> (-1, 0, 0, 1)
+Orient(3) -> (-1, 0, 0, -1)
+Orient(4) -> (0, 1, 1, 0)
+Orient(5) -> (0, 1, -1, 0)
+Orient(6) -> (0, -1, 1, 0)
+Orient(_) -> (0, -1, -1, 0)
+
+private (int, int) Rot((int, int, int, int) m, (int, int) p)
+Rot((a, b, c, d), (x, y)) -> (a * x + b * y, c * x + d * y)
+
+private (int, int) Plus((int, int) p, (int, int) t)
+Plus((x, y), (u, v)) -> (x + u, y + v)
+
+private (int, int) Minus((int, int) p, (int, int) t)
+Minus((x, y), (u, v)) -> (x - u, y - v)
+
+// find orientation + translation mapping p1,p2,p3 to q1,q2,q3
+private ((int, int, int, int), (int, int)) Fit(int i, (int, int) p1, (int, int) p2, (int, int) p3, (int, int) q1, (int, int) q2, (int, int) q3)
+Fit(8, p1, p2, p3, q1, q2, q3) -> raise :no_orientation
+Fit(i, p1, p2, p3, q1, q2, q3) ->
+    var m = Orient(i)
+    var t = Minus(q1, Rot(m, p1))
+    (Plus(Rot(m, p2), t) == q2 and Plus(Rot(m, p3), t) == q3) switch {
+        true  => (m, t),
+        false => Fit(i + 1, p1, p2, p3, q1, q2, q3)
+    }
+
+public string PartTwo(string path, string pinsPath)
+PartTwo(path, pinsPath) ->
+    var adj = BuildAdj(path)
+    var corners = Corners(adj)
+    var d1 = Bfs(adj, First(corners))
+    var half = MaxOf(Map.Values(d1)) / 2
+    var d3 = Bfs(adj, CornerAt(corners, d1, half))
+    var pl = Lines(pinsPath)
+    Finish(adj, d1, d3, half, pl)
+
+private string Finish(Adj adj, Dist d1, Dist d3, int half, list<string> pl)
+Finish(adj, d1, d3, half, [l1, l2, l3, target]) ->
+    var (i1, x1, y1) = ParsePin(l1)
+    var (i2, x2, y2) = ParsePin(l2)
+    var (i3, x3, y3) = ParsePin(l3)
+    var (m, t) = Fit(0, Coord(d1, d3, half, i1), Coord(d1, d3, half, i2), Coord(d1, d3, half, i3), (x1, y1), (x2, y2), (x3, y3))
+    var (rx, ry) = Plus(Rot(m, Coord(d1, d3, half, Int.FromString(target))), t)
+    $"{rx},{ry}"
+Finish(_, _, _, _, _) -> raise :bad_pins

@@ -1,0 +1,104 @@
+module Solution
+
+type Button = (:app, int) | (:mul, int) | (:div, int) | (:rep, int, int) | :oct | :bksp
+
+public int PartOne(string path)
+
+PartOne(path) ->
+    var bs = Buttons(path)
+    var l0 = [0]
+    var l1 = Expand(l0, bs, 0)
+    var l2 = Expand(l1, bs, 0)
+    var l3 = Expand(l2, bs, 0)
+    var all = Set.FromList(List.Concat(l0, List.Concat(l1, List.Concat(l2, l3))))
+    List.Sum(Set.ToList(all))
+
+public int PartTwo(string path)
+
+PartTwo(path) ->
+    var bs = Buttons(path)
+    List.Sum(Set.ToList(Explore([0], bs, Set.FromList([0]))))
+
+private set<int> Explore(list<int> frontier, list<Button> bs, set<int> seen)
+
+Explore([], bs, seen) -> seen
+Explore(frontier, bs, seen) ->
+    var next = Expand(frontier, bs, 9999)
+    var fresh = Set.ToList(Set.FromList(List.Filter(next, v => IsNew(Set.Has(seen, v)))))
+    var seen2 = Set.Union(seen, Set.FromList(fresh))
+    Explore(fresh, bs, seen2)
+
+private bool IsNew(bool seen)
+
+IsNew(true) -> false
+IsNew(false) -> true
+
+private list<int> Expand(list<int> vs, list<Button> bs, int limit)
+
+Expand(vs, bs, limit) ->
+    List.Fold(vs, [], (acc, v) => List.Fold(bs, acc, (a, b) => [Clamp(Apply(b, v), v, limit), ..a]))
+
+private int Clamp(int r, int v, int limit)
+
+Clamp(r, v, 0) -> r
+Clamp(r, v, limit) when r > limit -> v
+Clamp(r, v, limit) -> r
+
+private int Apply(Button b, int v)
+
+Apply((:app, a), v) -> v * Pow(Len(a)) + a
+Apply((:mul, a), v) -> v * a
+Apply((:div, a), v) -> v / a
+Apply((:rep, a, b), v) -> Rep(v, a, b)
+Apply(:oct, v) -> Oct(v)
+Apply(:bksp, v) -> v / 10
+
+private int Len(int n)
+
+Len(n) when n < 10 -> 1
+Len(n) -> 1 + Len(n / 10)
+
+private int Pow(int n)
+
+Pow(0) -> 1
+Pow(n) -> 10 * Pow(n - 1)
+
+private int Oct(int n)
+
+Oct(n) when n < 8 -> n
+Oct(n) -> Oct(n / 8) * 10 + n % 8
+
+private int Rep(int v, int a, int b)
+
+Rep(v, a, b) when v < 10 -> Digit(v, a, b)
+Rep(v, a, b) -> Rep(v / 10, a, b) * Pow(Len(b)) + Digit(v % 10, a, b)
+
+private int Digit(int d, int a, int b)
+
+Digit(d, a, b) when d == a -> b
+Digit(d, a, b) -> d
+
+private list<Button> Buttons(string path)
+
+Buttons(path) ->
+    var text = Text(ValidateAs<string>(File.Read(path)))
+    var clean = String.Replace(String.Replace(String.Replace(text, "[", ""), "]", ""), "\n", "")
+    [Parse(t) for t in String.Split(clean, " ") when t != ""]
+
+private string Text(result<string, ValidationError> r)
+
+Text((:error, _)) -> raise :not_text
+Text(t) -> t
+
+private Button Parse(string t)
+
+Parse(t) -> ParseParts(t, String.Split(t, "->"), String.Split(t, "*"), String.Split(t, "/"))
+
+private Button ParseParts(string t, list<string> arrow, list<string> star, list<string> slash)
+
+ParseParts(_, [a, b], _, _) -> (:rep, Int.FromString(a), Int.FromString(b))
+ParseParts(_, _, ["", a], _) -> (:mul, Int.FromString(a))
+ParseParts(_, _, _, ["", a]) -> (:div, Int.FromString(a))
+ParseParts("oct", _, _, _) -> :oct
+ParseParts("bksp", _, _, _) -> :bksp
+ParseParts(t, _, _, _) -> (:app, Int.FromString(t))

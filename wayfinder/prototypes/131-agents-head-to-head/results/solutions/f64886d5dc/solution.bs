@@ -1,0 +1,77 @@
+module Solution
+
+using :binary {
+    list<term> bin_to_list(binary b)
+}
+
+public int PartOne(string path)
+PartOne(path) -> Solve(path, 1)
+
+public int PartTwo(string path)
+PartTwo(path) -> Solve(path, 2)
+
+private int Solve(string path, int part)
+Solve(path, part) ->
+    var lines = Lines(path)
+    var h = List.Length(lines)
+    var w = Width(lines)
+    var trees = [(r, c) for ((line, r)) in Enum.WithIndex(lines) for ((ch, c)) in Enum.WithIndex(Chars(line)) when ch == 35]
+    var set = Set.FromList([Key(r, c) for ((r, c)) in trees])
+    List.Sum([CountAt(set, h, w, r, c, part) for ((r, c)) in trees])
+
+private int Key(int r, int c)
+Key(r, c) -> r * 100000 + c
+
+private int Width(list<string> lines)
+Width([]) -> 0
+Width([l, ..rest]) -> List.Length(Chars(l))
+
+private list<int> Chars(string s)
+Chars(s) -> Bytes(s)
+
+private list<int> Bytes(string s)
+Bytes(s) -> Raw(ValidateAs<string>(s))
+
+private list<int> Raw(result<string, ValidationError> r)
+Raw((:error, _)) -> raise :bad
+Raw(t) -> Ints(ValidateAs<list<int>>(:binary.bin_to_list(t)))
+
+private list<int> Ints(result<list<int>, ValidationError> r)
+Ints((:error, _)) -> raise :bad
+Ints(t) -> t
+
+private int CountAt(set<int> set, int h, int w, int r, int c, int part)
+CountAt(set, h, w, r, c, part) ->
+    List.Sum([Check(set, r, c, dr, dc) for dr in List.Seq(1, h - 1 - r) for dc in Cols(w - 1 - c, part)])
+
+private list<int> Cols(int maxc, int part)
+Cols(maxc, 1) -> [0]
+Cols(maxc, p) -> List.Seq(0, maxc)
+
+private int Check(set<int> set, int r, int c, int dr, int dc)
+Check(set, r, c, dr, dc) -> Both(set, Key(r + dr, c + dc), Key(r + dr - dc, c + dc + dr), Key(r - dc, c + dr))
+
+private int Both(set<int> set, int k1, int k2, int k3)
+Both(set, k1, k2, k3) -> Set.Has(set, k1) switch {
+    true => Both2(set, k2, k3),
+    false => 0
+}
+
+private int Both2(set<int> set, int k2, int k3)
+Both2(set, k2, k3) -> Set.Has(set, k2) switch {
+    true => Both3(set, k3),
+    false => 0
+}
+
+private int Both3(set<int> set, int k3)
+Both3(set, k3) -> Set.Has(set, k3) switch {
+    true => 1,
+    false => 0
+}
+
+private list<string> Lines(string path)
+Lines(path) -> Split(ValidateAs<string>(File.Read(path)))
+
+private list<string> Split(result<string, ValidationError> checked)
+Split((:error, _)) -> raise :not_text
+Split(text) -> String.Split(text, "\n") |> List.Filter(l => l != "")

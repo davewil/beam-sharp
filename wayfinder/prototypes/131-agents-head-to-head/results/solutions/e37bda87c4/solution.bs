@@ -1,0 +1,58 @@
+module Solution
+
+public int PartOne(string path)
+PartOne(path) -> Lines(path) |> List.Map(l => Walk(0, Colors(l), 0)) |> List.Sum()
+
+public int PartTwo(string path)
+PartTwo(path) -> Lines(path) |> List.Map(l => Rearranged(Colors(l))) |> List.Sum()
+
+list<string> Lines(string path)
+Lines(path) -> Split(ValidateAs<string>(File.Read(path)))
+
+list<string> Split(result<string, ValidationError> checked)
+Split((:error, _)) -> raise :not_text
+Split(text) -> String.Split(text, "\n")
+
+list<int> Colors(string s)
+Colors(s) -> Digits(s)
+
+list<int> Digits(binary b) {
+    (<<"r", rest>>) -> [0, ..Digits(rest)],
+    (<<"o", rest>>) -> [1, ..Digits(rest)],
+    (<<"y", rest>>) -> [2, ..Digits(rest)],
+    (<<"g", rest>>) -> [3, ..Digits(rest)],
+    (<<"b", rest>>) -> [4, ..Digits(rest)],
+    (<<"v", rest>>) -> [5, ..Digits(rest)],
+    (<<_:8, rest>>) -> Digits(rest),
+    (_) -> []
+}
+
+int Dist(int from, int to)
+Dist(from, to) -> ((to - from + 6) % 6) switch {
+    0 => 6,
+    d => d
+}
+
+int Walk(int p, list<int> xs, int acc)
+Walk(p, [], acc) -> acc
+Walk(p, [i, ..t], acc) -> Walk(i, t, acc + Dist(p, i))
+
+int Rearranged(list<int> xs)
+Rearranged(xs) ->
+    var zero = Map.FromList([(0, 0), (1, 0), (2, 0), (3, 0), (4, 0), (5, 0)])
+    var counts = xs |> List.Fold(zero, (m, i) => Map.Put(m, i, Map.Get(m, i) + 1))
+    Greedy(0, counts, List.Length(xs), 0)
+
+int Greedy(int p, map<int, int> counts, int n, int acc)
+Greedy(p, counts, n, acc) when n <= 0 -> acc
+Greedy(p, counts, n, acc) ->
+    var k = Pick(p, counts, 0)
+    Greedy(k, Map.Put(counts, k, Map.Get(counts, k) - 1), n - 1, acc + Dist(p, k))
+
+int Pick(int p, map<int, int> counts, int j)
+Pick(p, counts, j) ->
+    var k = (p - j + 6) % 6
+    Map.Get(counts, k) switch {
+        0 => Pick(p, counts, j + 1),
+        _ => k
+    }

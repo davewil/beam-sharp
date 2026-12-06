@@ -1,0 +1,61 @@
+module Solution
+
+public int PartOne(string path)
+PartOne(path) -> Solve(path, false)
+
+public int PartTwo(string path)
+PartTwo(path) -> Solve(path, true)
+
+private int Solve(string path, bool rotated)
+Solve(path, rotated) ->
+    var lines = Lines(path)
+    var groups = Groups(lines, [], [])
+    List.Sum([CountGrid(g, rotated) for g in groups])
+
+private list<string> Lines(string path)
+Lines(path) -> Split(ValidateAs<string>(File.Read(path)))
+
+private list<string> Split(result<string, ValidationError> checked)
+Split((:error, _)) -> raise :not_text
+Split(text) -> String.Split(text, "\n")
+
+// split lines into groups of non-empty lines separated by blank lines
+private list<list<string>> Groups(list<string> lines, list<string> cur, list<list<string>> acc)
+Groups([], cur, acc) -> Close(cur, acc) |> List.Reverse()
+Groups(["", ..rest], cur, acc) -> Groups(rest, [], Close(cur, acc))
+Groups([l, ..rest], cur, acc) -> Groups(rest, [l, ..cur], acc)
+
+private list<list<string>> Close(list<string> cur, list<list<string>> acc)
+Close([], acc) -> acc
+Close(cur, acc) -> [List.Reverse(cur), ..acc]
+
+private list<int> Cols(binary s, int c, list<int> acc)
+Cols(<<"#", rest>>, c, acc) -> Cols(rest, c + 1, [c, ..acc])
+Cols(<<".", rest>>, c, acc) -> Cols(rest, c + 1, acc)
+Cols(<<_:8, rest>>, c, acc) -> Cols(rest, c + 1, acc)
+Cols(_, c, acc) -> acc
+
+private int CountGrid(list<string> rows, bool rotated)
+CountGrid(rows, rotated) ->
+    var trees = [(r, c) for (line, r) in Enum.WithIndex(rows) for c in Cols(line, 0, [])]
+    var s = Set.FromList(trees)
+    List.Sum([Check(s, x, y, qx, qy, rotated) for (x, y) in trees for (qx, qy) in trees when qx > x and qy >= y])
+
+private int Check(set<(int, int)> s, int x, int y, int qx, int qy, bool rotated)
+Check(s, x, y, qx, qy, rotated) -> (qy - y, rotated) switch {
+    (0, _) => Corners(s, x, y, qx, qy),
+    (_, true) => Corners(s, x, y, qx, qy),
+    _ => 0
+}
+
+private int Corners(set<(int, int)> s, int x, int y, int qx, int qy)
+Corners(s, x, y, qx, qy) ->
+    var dx = qx - x
+    var dy = qy - y
+    // perpendicular w = (-dy, dx)
+    Both(Set.Has(s, (x - dy, y + dx)), Set.Has(s, (qx - dy, qy + dx)))
+
+private int Both(bool a, bool b)
+Both(true, true) -> 1
+Both(true, false) -> 0
+Both(false, _) -> 0

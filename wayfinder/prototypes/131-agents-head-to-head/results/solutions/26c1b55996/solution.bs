@@ -1,0 +1,82 @@
+module Solution
+
+public int PartOne(string path)
+PartOne(path) -> List.Sum([Travel(Letters(l), 0, 0) for l in Lines(path)])
+
+public int PartTwo(string path)
+PartTwo(path) -> List.Sum([Best(Counts(Letters(l)), 0, 0) for l in Lines(path)])
+
+private list<string> Lines(string path)
+Lines(path) -> String.Split(Text(File.Read(path)), "\n") |> List.Filter(l => l != "")
+
+private string Text(binary b)
+Text(b) -> Utf8(ValidateAs<string>(b))
+
+private string Utf8(result<string, ValidationError> r)
+Utf8((:error, _)) -> raise :not_utf8
+Utf8(t)           -> t
+
+private list<string> Letters(string line)
+Letters(line) ->
+    line
+    |> String.Replace("r", ",r")
+    |> String.Replace("o", ",o")
+    |> String.Replace("y", ",y")
+    |> String.Replace("g", ",g")
+    |> String.Replace("b", ",b")
+    |> String.Replace("v", ",v")
+    |> String.Split(",")
+    |> List.Filter(l => l != "")
+
+private int Idx(string c)
+Idx("r") -> 0
+Idx("o") -> 1
+Idx("y") -> 2
+Idx("g") -> 3
+Idx("b") -> 4
+Idx("v") -> 5
+Idx(_)   -> raise :bad_color
+
+private int Dist(int cur, int target)
+Dist(cur, target) -> Fix((target - cur + 6) % 6)
+
+private int Fix(int d)
+Fix(0) -> 6
+Fix(d) -> d
+
+private int Travel(list<string> cs, int cur, int acc)
+Travel([], cur, acc) -> acc
+Travel([c, ..rest], cur, acc) ->
+    var t = Idx(c)
+    Travel(rest, t, acc + Dist(cur, t))
+
+private list<int> Counts(list<string> cs)
+Counts(cs) -> [List.Length(List.Filter(cs, c => Idx(c) == k)) for k in List.Seq(0, 5)]
+
+// counts per color index; pick the available color with the largest distance
+private int Best(list<int> counts, int cur, int acc)
+Best(counts, cur, acc) ->
+    var avail = [k for (n, k) in Enum.WithIndex(counts) when n > 0]
+    Step(counts, cur, acc, avail)
+
+private int Step(list<int> counts, int cur, int acc, list<int> avail)
+Step(counts, cur, acc, []) -> acc
+Step(counts, cur, acc, avail) ->
+    var k = Pick(avail, cur)
+    var next = [(n - Dec(i, k)) for (n, i) in Enum.WithIndex(counts)]
+    Best(next, k, acc + Dist(cur, k))
+
+private int Dec(int i, int k)
+Dec(i, k) when i == k -> 1
+Dec(i, k)             -> 0
+
+private int Pick(list<int> avail, int cur)
+Pick([x, ..rest], cur) -> List.Fold(rest, x, (b, k) => Better(b, k, cur))
+Pick([], cur) -> raise :empty
+
+private int Better(int b, int k, int cur)
+Better(b, k, cur) -> Cmp(Dist(cur, b), Dist(cur, k), b, k)
+
+private int Cmp(int db, int dk, int b, int k)
+Cmp(db, dk, b, k) when db >= dk -> b
+Cmp(db, dk, b, k)               -> k

@@ -1,0 +1,76 @@
+module Solution
+
+type Counts = map<int, int>
+
+private int Code(int c)
+Code(114) -> 0
+Code(111) -> 1
+Code(121) -> 2
+Code(103) -> 3
+Code(98)  -> 4
+Code(118) -> 5
+Code(_)   -> -1
+
+private list<int> Codes(binary b, list<int> acc)
+Codes(<<c:8, rest>>, acc) -> Codes(rest, Keep(Code(c), acc))
+Codes(_, acc) -> acc
+
+private list<int> Keep(int code, list<int> acc)
+Keep(code, acc) when code < 0 -> acc
+Keep(code, acc) when code >= 0 -> [code, ..acc]
+
+private list<int> Program(string line)
+Program(line) -> List.Reverse(Codes(line, []))
+
+private list<string> Lines(string path)
+Lines(path) -> Split(ValidateAs<string>(File.Read(path)))
+
+private list<string> Split(result<string, ValidationError> checked)
+Split((:error, _)) -> raise :not_text
+Split(text) -> String.Split(text, "\n")
+
+private int Dist(int from, int to)
+Dist(from, to) -> (to - from + 5) % 6 + 1
+
+private int Walk(list<int> prog, int pos, int total)
+Walk([], pos, total) -> total
+Walk([c, ..rest], pos, total) -> Walk(rest, c, total + Dist(pos, c))
+
+private int One(string line)
+One(line) -> Walk(Program(line), 0, 0)
+
+public int PartOne(string path)
+PartOne(path) -> List.Sum(List.Map(Lines(path), (l) => One(l)))
+
+private Counts Count(list<int> prog, Counts m)
+Count([], m) -> m
+Count([c, ..rest], m) -> Count(rest, Map.Put(m, c, Has(m, c) + 1))
+
+private int Has(Counts m, int c)
+Has(m, c) -> Map.?Get(m, c) switch {
+    :nothing => 0,
+    n => n
+}
+
+private int Pick(Counts m, int pos, int k)
+Pick(m, pos, k) when k <= 1 -> (pos + 1) % 6
+Pick(m, pos, k) when k > 1 -> Chosen(m, pos, k, (pos + k) % 6, Has(m, (pos + k) % 6))
+
+private int Chosen(Counts m, int pos, int k, int c, int n)
+Chosen(m, pos, k, c, 0) -> Pick(m, pos, k - 1)
+Chosen(m, pos, k, c, n) -> c
+
+private int Greedy(Counts m, int pos, int left, int total)
+Greedy(m, pos, 0, total) -> total
+Greedy(m, pos, left, total) when left < 0 -> total
+Greedy(m, pos, left, total) when left > 0 ->
+    var c = Pick(m, pos, 6)
+    Greedy(Map.Put(m, c, Has(m, c) - 1), c, left - 1, total + Dist(pos, c))
+
+private int Two(string line)
+Two(line) ->
+    var prog = Program(line)
+    Greedy(Count(prog, Map.FromList([])), 0, List.Length(prog), 0)
+
+public int PartTwo(string path)
+PartTwo(path) -> List.Sum(List.Map(Lines(path), (l) => Two(l)))

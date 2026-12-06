@@ -1,0 +1,50 @@
+module Solution
+
+public int PartOne(string path)
+PartOne(path) -> Walk(File.Read(path), 0, 0)
+
+private int Index(int c)
+Index(114) -> 0
+Index(111) -> 1
+Index(121) -> 2
+Index(103) -> 3
+Index(98)  -> 4
+Index(118) -> 5
+Index(_)   -> -1
+
+private int Dist(int p, int i)
+Dist(p, i) when (i - p + 6) % 6 == 0 -> 6
+Dist(p, i) -> (i - p + 6) % 6
+
+private int Walk(binary b, int pos, int acc)
+Walk(<<c:8, rest>>, pos, acc) -> Step(Index(c), rest, pos, acc)
+Walk(_, pos, acc) -> acc
+
+private int Step(int idx, binary rest, int pos, int acc)
+Step(idx, rest, pos, acc) when idx < 0 -> Walk(rest, pos, acc)
+Step(idx, rest, pos, acc) -> Walk(rest, idx, acc + Dist(pos, idx))
+
+private int CountOf(binary b, int ch, int acc)
+CountOf(<<c:8, rest>>, ch, acc) when c == ch -> CountOf(rest, ch, acc + 1)
+CountOf(<<c:8, rest>>, ch, acc) -> CountOf(rest, ch, acc)
+CountOf(_, ch, acc) -> acc
+
+public int PartTwo(string path)
+PartTwo(path) ->
+    var data = File.Read(path)
+    var counts = [CountOf(data, ch, 0) for ch in [114, 111, 121, 103, 98, 118]]
+    Greedy(counts, 0, 0)
+
+private int Greedy(list<int> counts, int pos, int acc)
+Greedy(counts, pos, acc) ->
+    var cands = [(Dist(pos, k), k) for (c, k) in Enum.WithIndex(counts) when c > 0]
+    Pick(Enum.SortBy(cands, ((d, k)) => 0 - d), counts, pos, acc)
+
+private int Pick(list<(int, int)> sorted, list<int> counts, int pos, int acc)
+Pick([], counts, pos, acc) -> acc
+Pick([(d, j), ..rest], counts, pos, acc) ->
+    Greedy([Dec(c, k, j) for (c, k) in Enum.WithIndex(counts)], j, acc + d)
+
+private int Dec(int c, int k, int j)
+Dec(c, k, j) when k == j -> c - 1
+Dec(c, k, j) -> c

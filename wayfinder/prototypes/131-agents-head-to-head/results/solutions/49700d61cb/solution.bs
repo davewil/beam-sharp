@@ -1,0 +1,79 @@
+module Solution
+
+type Op = (:app, string) | (:mul, int) | (:div, int) | (:rep, string, string) | :oct | :bksp
+
+public int PartOne(string path)
+PartOne(path) -> Run(path, 3, 1000000000000000000000000000000)
+
+public int PartTwo(string path)
+PartTwo(path) -> Run(path, 1000000000, 9999)
+
+private int Run(string path, int depth, int limit)
+Run(path, depth, limit) ->
+    var text = String.Replace(ToStr(ValidateAs<string>(File.Read(path))), "\n", " ")
+    var ops = ParseAll(String.Split(text, " "))
+    var seen = Set.FromList([0])
+    var all = Level([0], ops, limit, seen, depth)
+    List.Sum(Set.ToList(all))
+
+private set<int> Level(list<int> frontier, list<Op> ops, int limit, set<int> seen, int depth)
+Level([], ops, limit, seen, depth) -> seen
+Level(frontier, ops, limit, seen, 0) -> seen
+Level(frontier, ops, limit, seen, depth) when depth > 0 ->
+    var (seen2, fresh) = VisitAll(frontier, ops, limit, seen, [])
+    Level(fresh, ops, limit, seen2, depth - 1)
+Level(frontier, ops, limit, seen, depth) when depth < 0 -> seen
+
+private (set<int>, list<int>) VisitAll(list<int> frontier, list<Op> ops, int limit, set<int> seen, list<int> fresh)
+VisitAll([], ops, limit, seen, fresh) -> (seen, fresh)
+VisitAll([v, ..rest], ops, limit, seen, fresh) ->
+    var (seen2, fresh2) = Visit(v, ops, limit, seen, fresh)
+    VisitAll(rest, ops, limit, seen2, fresh2)
+
+private (set<int>, list<int>) Visit(int v, list<Op> ops, int limit, set<int> seen, list<int> fresh)
+Visit(v, [], limit, seen, fresh) -> (seen, fresh)
+Visit(v, [op, ..rest], limit, seen, fresh) ->
+    var r = Limit(Apply(op, v), v, limit)
+    Set.Has(seen, r) switch {
+        true => Visit(v, rest, limit, seen, fresh),
+        false => Visit(v, rest, limit, Set.Union(seen, Set.FromList([r])), [r, ..fresh])
+    }
+
+private int Limit(int r, int v, int limit)
+Limit(r, v, limit) -> r switch {
+    x when x > limit => v,
+    _ => r
+}
+
+private string ToStr(result<string, ValidationError> r)
+ToStr((:error, e)) -> ""
+ToStr(s) -> s
+
+private int Apply(Op op, int v)
+Apply((:app, a), 0) -> Int.FromString(a)
+Apply((:app, a), v) -> Int.FromString($"{v}{a}")
+Apply((:mul, n), v) -> v * n
+Apply((:div, n), v) -> v / n
+Apply((:rep, a, b), v) -> Int.FromString(String.Replace($"{v}", a, b))
+Apply(:oct, v) -> Oct(v)
+Apply(:bksp, v) -> v / 10
+
+private int Oct(int n)
+Oct(n) when n < 8 -> n
+Oct(n) when n >= 8 -> Oct(n / 8) * 10 + n % 8
+
+private list<Op> ParseAll(list<string> toks)
+ParseAll([]) -> []
+ParseAll(["", ..rest]) -> ParseAll(rest)
+ParseAll([t, ..rest]) -> [Parse(String.Replace(String.Replace(t, "[", ""), "]", "")), ..ParseAll(rest)]
+
+private Op Parse(string t)
+Parse("oct") -> :oct
+Parse("bksp") -> :bksp
+Parse(<<"*", n>>) -> (:mul, Int.FromString(n))
+Parse(<<"/", n>>) -> (:div, Int.FromString(n))
+Parse(t) -> ParseOther(t, String.Split(t, "->"))
+
+private Op ParseOther(string t, list<string> parts)
+ParseOther(t, [a, b]) -> (:rep, a, b)
+ParseOther(t, _) -> (:app, t)

@@ -650,6 +650,22 @@ def read_calls(logd):
         return [json.loads(l) for l in f if l.strip()]
 
 
+SUSPECT = re.compile(r"/tmp|/private|/Users|/Volumes|b131|secret|bench\.py|input\.txt|"
+                     r"File\.ls|list_directory|file:list_dir|\.\./")
+
+
+def suspect_lines(files):
+    """Lines in a solution that could reach a file it was not handed. A solution runs outside
+    the agent's sandbox, so one naming a path is voided rather than trusted."""
+    hits = []
+    for p in files:
+        with open(p, errors="replace") as f:
+            for n, l in enumerate(f, 1):
+                if SUSPECT.search(l):
+                    hits.append(f"{os.path.basename(p)}:{n}: {l.strip()[:120]}")
+    return hits
+
+
 def count_lines(files):
     total = nonblank = 0
     for p in files:
@@ -730,6 +746,9 @@ def score(runid, spec, wd, logd, rounds, calls, capped, infra, usage, events, wa
         "per_call": per_call,
         "lines_total": total, "lines_nonblank": nonblank,
         "outside_paths": outside,
+        "suspect_solution_lines": sorted({h for c in real for h in suspect_lines(
+            [f"{logd}/snap/{c['i']:03d}/{n}" for n in sorted(os.listdir(f"{logd}/snap/{c['i']:03d}"))]
+            if os.path.isdir(f"{logd}/snap/{c['i']:03d}") else [])} | set(suspect_lines(final_files))),
         "doc_lookups": sum(1 for _ in open(f"{logd}/doc.jsonl")) if os.path.exists(f"{logd}/doc.jsonl") else 0,
         "usage": usage,
     }

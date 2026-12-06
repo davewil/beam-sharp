@@ -1,0 +1,128 @@
+module Solution
+
+public int PartOne(string path)
+PartOne(path) -> MiddleId(Layout(Load(path)))
+
+public string PartTwo(string path, string pinsPath)
+PartTwo(path, pinsPath) -> Place(Layout(Load(path)), LoadPins(pinsPath), LoadTarget(pinsPath))
+
+private string Text(string path)
+Text(path) -> Utf8(ValidateAs<string>(File.Read(path)))
+
+private string Utf8(result<string, ValidationError> r)
+Utf8((:error, _)) -> raise :not_utf8
+Utf8(t) -> t
+
+private list<string> Lines(string path)
+Lines(path) -> String.Split(Text(path), "\n") |> List.Filter(l => l != "" and l != "\r")
+
+private list<int> Nums(string s)
+Nums(s) -> [Int.FromString(p) for p in String.Split(s, ",")]
+
+private (int, list<int>) ParseLine(string line)
+ParseLine(line) -> Pair(String.Split(line, "-"))
+
+private (int, list<int>) Pair(list<string> parts)
+Pair([a, b]) -> (Int.FromString(a), Nums(b))
+Pair(_) -> raise :bad_line
+
+private map<int, list<int>> Load(string path)
+Load(path) -> List.Fold(Lines(path), Map.FromList([]), AddLine/2)
+
+private map<int, list<int>> AddLine(map<int, list<int>> g, string line)
+AddLine(g, line) -> AddEdges(g, ParseLine(line))
+
+private map<int, list<int>> AddEdges(map<int, list<int>> g, (int, list<int>) e)
+AddEdges(g, (a, bs)) -> List.Fold(bs, g, (m, b) => Link(Link(m, a, b), b, a))
+
+private map<int, list<int>> Link(map<int, list<int>> g, int a, int b)
+Link(g, a, b) -> Map.Update(g, a, [b], l => [b, ..l])
+
+private map<int, int> Bfs(map<int, list<int>> g, list<int> frontier, map<int, int> dist, int d)
+Bfs(_, [], dist, _) -> dist
+Bfs(g, frontier, dist, d) ->
+    var dist2 = List.Fold(frontier, dist, (m, k) => Map.Put(m, k, d))
+    var next = Set.ToList(Set.FromList(List.Flatten([List.Filter(Map.Get(g, k), n => Map.Has(dist2, n) == false) for k in frontier])))
+    Bfs(g, next, dist2, d + 1)
+
+private map<int, int> From(map<int, list<int>> g, int start)
+From(g, start) -> Bfs(g, [start], Map.FromList([]), 0)
+
+private int MaxOf(list<int> xs)
+MaxOf([x, ..rest]) -> List.Fold(rest, x, (a, b) => (a >= b) switch { true => a, false => b })
+MaxOf([]) -> raise :empty
+
+private int First(list<int> xs)
+First([x, ..]) -> x
+First([]) -> raise :none
+
+// id -> (x, y) in a frame with a corner at (0,0)
+private map<int, (int, int)> Layout(map<int, list<int>> g)
+Layout(g) -> LayoutFrom(g, List.Sort(List.Filter(Map.Keys(g), k => List.Length(Map.Get(g, k)) == 2)))
+
+private map<int, (int, int)> LayoutFrom(map<int, list<int>> g, list<int> corners)
+LayoutFrom(g, [a, ..rest]) ->
+    var da = From(g, a)
+    var n1 = MaxOf(Map.Values(da)) / 2
+    var c = First(List.Filter(rest, k => Map.Get(da, k) == n1))
+    var dc = From(g, c)
+    Map.FromList([(k, ((Map.Get(da, k) - Map.Get(dc, k) + n1) / 2, (Map.Get(da, k) + Map.Get(dc, k) - n1) / 2)) for k in Map.Keys(g)])
+LayoutFrom(_, []) -> raise :no_corner
+
+private int MiddleId(map<int, (int, int)> lay)
+MiddleId(lay) ->
+    var side = MaxOf([x for (k, (x, y)) in Map.ToList(lay)])
+    First([k for (k, (x, y)) in Map.ToList(lay) when x * 2 == side and y * 2 == side])
+
+private list<(int, int, int)> LoadPins(string path)
+LoadPins(path) -> [Pin(ParseLine(l)) for l in List.Filter(Lines(path), l => List.Length(String.Split(l, "-")) == 2)]
+
+private int LoadTarget(string path)
+LoadTarget(path) -> First([Int.FromString(l) for l in List.Filter(Lines(path), l => List.Length(String.Split(l, "-")) == 1)])
+
+private (int, int, int) Pin((int, list<int>) p)
+Pin((id, [x, y])) -> (id, x, y)
+Pin(_) -> raise :bad_pin
+
+private (int, int) Tf(int t, (int, int) p)
+Tf(t, (x, y)) -> t switch {
+    0 => (x, y),
+    1 => (0 - x, y),
+    2 => (x, 0 - y),
+    3 => (0 - x, 0 - y),
+    4 => (y, x),
+    5 => (0 - y, x),
+    6 => (y, 0 - x),
+    _ => (0 - y, 0 - x)
+}
+
+private (int, int) Shift((int, int) p, int dx, int dy)
+Shift((x, y), dx, dy) -> (x + dx, y + dy)
+
+private bool Fits(map<int, (int, int)> lay, int t, int dx, int dy, (int, int, int) pin)
+Fits(lay, t, dx, dy, (id, px, py)) -> Shift(Tf(t, Map.Get(lay, id)), dx, dy) == (px, py)
+
+private string Place(map<int, (int, int)> lay, list<(int, int, int)> pins, int target)
+Place(lay, [first, ..rest], target) -> Try(lay, first, rest, target, 0)
+Place(_, [], _) -> raise :no_pins
+
+private string Try(map<int, (int, int)> lay, (int, int, int) first, list<(int, int, int)> rest, int target, int t)
+Try(_, _, _, _, 8) -> raise :no_orientation
+Try(lay, (id, px, py), rest, target, t) ->
+    var tp = Tf(t, Map.Get(lay, id))
+    var dx = px - First2(tp)
+    var dy = py - Second(tp)
+    TryCheck(lay, (id, px, py), rest, target, t, dx, dy, List.Filter(rest, p => Fits(lay, t, dx, dy, p) == false))
+
+private int First2((int, int) p)
+First2((x, _)) -> x
+
+private int Second((int, int) p)
+Second((_, y)) -> y
+
+private string TryCheck(map<int, (int, int)> lay, (int, int, int) first, list<(int, int, int)> rest, int target, int t, int dx, int dy, list<(int, int, int)> bad)
+TryCheck(lay, _, _, target, t, dx, dy, []) -> Show(Shift(Tf(t, Map.Get(lay, target)), dx, dy))
+TryCheck(lay, first, rest, target, t, _, _, _) -> Try(lay, first, rest, target, t + 1)
+
+private string Show((int, int) p)
+Show((x, y)) -> $"{x},{y}"

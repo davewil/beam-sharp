@@ -1,0 +1,45 @@
+module Solution
+
+public int PartOne(string path)
+PartOne(path) -> Product(Ranked(path, true))
+
+public int PartTwo(string path)
+PartTwo(path) -> Product(Ranked(path, false))
+
+int Product(list<(int, int)> xs)
+Product([(a, _), (b, _), (c, _), ..]) -> a * b * c
+Product(_) -> 0
+
+list<(int, int)> Ranked(string path, bool most)
+Ranked(path, most) -> Order(Map.ToList(Counts(Ids(path))), most)
+
+list<(int, int)> Order(list<(int, int)> xs, bool most)
+Order(xs, true)  -> Enum.SortBy(xs, Down)
+Order(xs, false) -> Enum.SortBy(xs, Up)
+
+int Down((int, int) e)
+Down((_, n)) -> 0 - n
+
+int Up((int, int) e)
+Up((_, n)) -> n
+
+map<int, int> Counts(list<int> ids)
+Counts(ids) -> List.Fold(ids, Map.FromList([]), (acc, id) => Bump(acc, id))
+
+map<int, int> Bump(map<int, int> m, int id)
+Bump(m, id) -> Map.?Get(m, id) switch {
+    :nothing => Map.Put(m, id, 1),
+    n        => Map.Put(m, id, n + 1)
+}
+
+list<int> Ids(string path)
+Ids(path) -> Parse(Split(ValidateAs<string>(File.Read(path))))
+
+list<string> Split(result<string, ValidationError> checked)
+Split((:error, _)) -> raise :not_text
+Split(text) -> String.Split(text, "\n")
+
+list<int> Parse(list<string> lines)
+Parse([]) -> []
+Parse(["", ..t]) -> Parse(t)
+Parse([l, ..t]) -> [Int.FromString(l), ..Parse(t)]

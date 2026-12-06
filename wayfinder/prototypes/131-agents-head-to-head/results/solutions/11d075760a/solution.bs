@@ -1,0 +1,97 @@
+module Solution
+
+type Button = (:app, int) | (:mul, int) | (:div, int) | (:rep, int, int) | :oct | :bksp
+
+public int PartOne(string path)
+PartOne(path) -> List.Sum(Set.ToList(Rounds(Set.FromList([0]), Buttons(path), 3, 1000000000000000000000000)))
+
+public int PartTwo(string path)
+PartTwo(path) -> List.Sum(Set.ToList(Fix(Set.FromList([0]), Buttons(path), 9999)))
+
+private set<int> Rounds(set<int> r, list<Button> bs, int n, int limit)
+Rounds(r, _, 0, _) -> r
+Rounds(r, bs, n, limit) -> Rounds(Set.Union(r, Expand(r, bs, limit)), bs, n - 1, limit)
+
+private set<int> Fix(set<int> r, list<Button> bs, int limit)
+Fix(r, bs, limit) -> Settle(r, Set.Union(r, Expand(r, bs, limit)), bs, limit)
+
+private set<int> Settle(set<int> r, set<int> next, list<Button> bs, int limit)
+Settle(r, next, bs, limit) -> Decide(r, next, Set.Size(r), Set.Size(next), bs, limit)
+
+private set<int> Decide(set<int> r, set<int> next, int a, int b, list<Button> bs, int limit)
+Decide(r, _, a, b, _, _) when a == b -> r
+Decide(_, next, _, _, bs, limit) -> Fix(next, bs, limit)
+
+private set<int> Expand(set<int> r, list<Button> bs, int limit)
+Expand(r, bs, limit) -> Set.FromList(List.Flatten([[Step(v, b, limit) for b in bs] for v in Set.ToList(r)]))
+
+private int Step(int v, Button b, int limit)
+Step(v, b, limit) -> Check(Apply(b, v), v, limit)
+
+private int Check(int r, int v, int limit)
+Check(r, v, limit) when r > limit -> v
+Check(r, _, _) -> r
+
+private int Apply(Button b, int v)
+Apply((:app, a), 0) -> a
+Apply((:app, a), v) -> v * Pow10(Len(a)) + a
+Apply((:mul, a), v) -> v * a
+Apply((:div, a), v) -> v / a
+Apply((:rep, a, b), v) -> Rep(v, a, b)
+Apply(:oct, v) -> Oct(v)
+Apply(:bksp, v) -> v / 10
+
+private int Len(int n)
+Len(n) when n < 10 -> 1
+Len(n) -> 1 + Len(n / 10)
+
+private int Pow10(int k)
+Pow10(0) -> 1
+Pow10(k) -> 10 * Pow10(k - 1)
+
+private int Oct(int v)
+Oct(v) when v < 8 -> v
+Oct(v) -> Oct(v / 8) * 10 + v % 8
+
+private int Rep(int v, int a, int b)
+Rep(v, a, b) when v < 10 -> RepDigit(v, a, b)
+Rep(v, a, b) -> Join(Rep(v / 10, a, b), RepDigit(v % 10, a, b))
+
+private int Join(int hi, int lo)
+Join(hi, lo) -> hi * Pow10(Len(lo)) + lo
+
+private int RepDigit(int d, int a, int b)
+RepDigit(d, a, b) when d == a -> b
+RepDigit(d, _, _) -> d
+
+private list<Button> Buttons(string path)
+Buttons(path) -> [Parse(Strip(t)) for t in String.Split(FirstLine(Text(File.Read(path))), " ") when t != ""]
+
+private string FirstLine(string s)
+FirstLine(s) -> First(String.Split(s, "\n"))
+
+private string First(list<string> ls)
+First([l, ..rest]) -> l
+First([]) -> raise :empty
+
+private string Strip(string t)
+Strip(t) -> String.Replace(String.Replace(t, "[", ""), "]", "")
+
+private Button Parse(string s)
+Parse(<<"*", n>>) -> (:mul, Int.FromString(n))
+Parse(<<"/", n>>) -> (:div, Int.FromString(n))
+Parse("oct") -> :oct
+Parse("bksp") -> :bksp
+Parse(s) -> ParseNum(String.Split(s, "->"))
+
+private Button ParseNum(list<string> ps)
+ParseNum([a, b]) -> (:rep, Int.FromString(a), Int.FromString(b))
+ParseNum([a]) -> (:app, Int.FromString(a))
+ParseNum(_) -> raise :bad_button
+
+private string Text(binary b)
+Text(b) -> Utf8(ValidateAs<string>(b))
+
+private string Utf8(result<string, ValidationError> r)
+Utf8((:error, _)) -> raise :not_utf8
+Utf8(t) -> t

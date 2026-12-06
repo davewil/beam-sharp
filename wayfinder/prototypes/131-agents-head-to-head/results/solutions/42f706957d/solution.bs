@@ -1,0 +1,158 @@
+module Solution
+
+type Graph = map<int, list<int>>
+type Pt = (int, int)
+type Frame =(map<int, int>, map<int, int>, int)
+
+public int PartOne(string path)
+PartOne(path) -> Centre(Frame(Load(path)))
+
+public string PartTwo(string path, string pinsPath)
+PartTwo(path, pinsPath) -> Finish(Frame(Load(path)), PinLines(Lines(pinsPath)))
+
+// ---------- input ----------
+
+list<string> Lines(string path)
+Lines(path) -> Split(ValidateAs<string>(File.Read(path)))
+
+list<string> Split(result<string, ValidationError> checked)
+Split((:error, _)) -> raise :not_text
+Split(text) -> [l for l in String.Split(String.Replace(text, "\r", ""), "\n") when l != ""]
+
+Graph Load(string path)
+Load(path) -> Dedupe(Lines(path) |> List.Fold(Map.FromList([]), (acc, line) => AddAll(acc, Edges(line))))
+
+list<(int, int)> Edges(string line)
+Edges(line) -> Fan(String.Split(line, "-"))
+
+list<(int, int)> Fan(list<string> parts)
+Fan([a, rest]) -> [(x, y) for b in String.Split(rest, ",") for (x, y) in Both(Int.FromString(a), Int.FromString(b))]
+Fan(_) -> []
+
+list<(int, int)> Both(int a, int b)
+Both(a, b) -> [(a, b), (b, a)]
+
+Graph AddAll(Graph g, list<(int, int)> es)
+AddAll(g, es) -> es |> List.Fold(g, (acc, e) => Add(acc, e))
+
+Graph Add(Graph g, (int, int) e)
+Add(g, (a, b)) -> Map.?Get(g, a) switch {
+    :nothing => Map.Put(g, a, [b]),
+    xs       => Map.Put(g, a, [b, ..xs])
+}
+
+Graph Dedupe(Graph g)
+Dedupe(g) -> Map.FromList([(k, Set.ToList(Set.FromList(v))) for (k, v) in Map.ToList(g)])
+
+// ---------- distances ----------
+
+map<int, int> Dist(Graph g, int start)
+Dist(g, start) -> Bfs(g, [start], 0, Map.FromList([]))
+
+map<int, int> Bfs(Graph g, list<int> frontier, int d, map<int, int> dist)
+Bfs(g, [], d, dist) -> dist
+Bfs(g, [h, ..t], d, dist) ->
+    var seen = [h, ..t] |> List.Fold(dist, (acc, n) => Map.Put(acc, n, d))
+    Bfs(g, Fresh(g, [h, ..t], seen), d + 1, seen)
+
+list<int> Fresh(Graph g, list<int> frontier, map<int, int> seen)
+Fresh(g, frontier, seen) -> Set.ToList(Set.FromList([c for n in frontier for m in Map.Get(g, n) for c in Unvisited(seen, m)]))
+
+list<int> Unvisited(map<int, int> seen, int m)
+Unvisited(seen, m) -> Map.Has(seen, m) switch {
+    true  => [],
+    false => [m]
+}
+
+// ---------- frame: corner A at the origin, corner B along x ----------
+
+Frame Frame(Graph g)
+Frame(g) -> FrameFrom(g, List.Sort([c for (k, v) in Map.ToList(g) for c in CornerOf(k, v)]))
+
+list<int> CornerOf(int k, list<int> v)
+CornerOf(k, [_, _]) -> [k]
+CornerOf(_, _) -> []
+
+Frame FrameFrom(Graph g, list<int> corners)
+FrameFrom(g, []) -> raise :no_corners
+FrameFrom(g, [a, ..others]) ->
+    var da = Dist(g, a)
+    var m = others |> List.Fold(0, (acc, c) => Bigger(acc, Map.Get(da, c)))
+    var n1 = m / 2
+    var b = First([c for c in others for x in AtDist(da, c, n1)])
+    (da, Dist(g, b), n1)
+
+int Bigger(int a, int b)
+Bigger(a, b) when a >= b -> a
+Bigger(a, b) -> b
+
+list<int> AtDist(map<int, int> da, int c, int n1)
+AtDist(da, c, n1) -> (Map.Get(da, c) == n1) switch {
+    true  => [c],
+    false => []
+}
+
+int First(list<int> xs)
+First([]) -> raise :empty
+First([x, ..rest]) -> x
+
+Pt Local(Frame f, int id)
+Local((da, db, n1), id) ->
+    var a = Map.Get(da, id)
+    var b = Map.Get(db, id)
+    var x = (a - b + n1) / 2
+    (x, a - x)
+
+// ---------- part one ----------
+
+int Centre(Frame f)
+Centre((da, db, n1)) -> First([c for (k, a) in Map.ToList(da) for c in Pick(k, a, Map.Get(db, k), n1)])
+
+list<int> Pick(int k, int a, int b, int n1)
+Pick(k, a, b, n1) when a == n1 and b == n1 -> [k]
+Pick(_, _, _, _) -> []
+
+// ---------- part two ----------
+
+list<string> PinLines(list<string> ls)
+PinLines(ls) -> ls
+
+string Finish(Frame f, list<string> ls)
+Finish(f, ls) ->
+    var pins = List.Sort([(Int.FromString(a), Int.FromString(x), Int.FromString(y)) for l in ls for [a, rest] in [String.Split(l, "-")] for [x, y] in [String.Split(rest, ",")]])
+    var targets = [Int.FromString(l) for l in ls for [_] in [String.Split(l, "-")]]
+    Report(Solve(f, pins, First(targets)))
+
+string Report((int, int) p)
+Report((x, y)) -> $"{x},{y}"
+
+Pt Solve(Frame f, list<(int, int, int)> pins, int target)
+Solve(f, [(i1, x1, y1), (i2, x2, y2), (i3, x3, y3)], target) ->
+    var ps = [Local(f, i1), Local(f, i2), Local(f, i3)]
+    var qs = [(x1, y1), (x2, y2), (x3, y3)]
+    var ms = [(0, 1, 1), (0, 1, -1), (0, -1, 1), (0, -1, -1), (1, 1, 1), (1, 1, -1), (1, -1, 1), (1, -1, -1)]
+    FirstPair([r for m in ms for r in Place(m, ps, qs, Local(f, target))])
+Solve(_, _, _) -> raise :bad_pins
+
+Pt FirstPair(list<(int, int)> xs)
+FirstPair([]) -> raise :no_orientation
+FirstPair([x, ..rest]) -> x
+
+Pt Tx((int, int, int) m, (int, int) p)
+Tx((s, sx, sy), (x, y)) -> s switch {
+    0 => (sx * x, sy * y),
+    _ => (sx * y, sy * x)
+}
+
+Pt Shift((int, int) d, (int, int) p)
+Shift((dx, dy), (x, y)) -> (x + dx, y + dy)
+
+list<(int, int)> Place((int, int, int) m, list<(int, int)> ps, list<(int, int)> qs, (int, int) pt)
+Place(m, [p1, p2, p3], [(q1x, q1y), q2, q3], pt) ->
+    var (ax, ay) = Tx(m, p1)
+    var d = (q1x - ax, q1y - ay)
+    (Shift(d, Tx(m, p2)) == q2 and Shift(d, Tx(m, p3)) == q3) switch {
+        true  => [Shift(d, Tx(m, pt))],
+        false => []
+    }
+Place(_, _, _, _) -> []

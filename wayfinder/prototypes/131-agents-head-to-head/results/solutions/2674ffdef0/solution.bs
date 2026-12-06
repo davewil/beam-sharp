@@ -1,0 +1,48 @@
+module Solution
+
+public int PartOne(string path)
+PartOne(path) ->
+    var lines = String.Split(Text(File.Read(path)), "\n") |> List.Filter(l => l != "")
+    List.Sum([Cost(l) for l in lines])
+
+public int PartTwo(string path)
+PartTwo(path) ->
+    var all = String.Replace(Text(File.Read(path)), "\n", "")
+    Cost(all)
+
+private string Text(binary b)
+Text(b) -> Utf8(ValidateAs<string>(b))
+
+private string Utf8(result<string, ValidationError> r)
+Utf8((:error, _)) -> raise :not_utf8
+Utf8(t)           -> t
+
+private int Cost(binary s)
+Cost(s) ->
+    var cs = Bytes(s)
+    Find(cs, 1)
+
+private list<int> Bytes(binary b)
+Bytes(<<c:8, rest>>) -> [c, ..Bytes(rest)]
+Bytes(_)             -> []
+
+private int Find(list<int> cs, int p)
+Find(cs, p) -> Ok(cs, p, 0, Map.FromList([])) switch {
+    true  => p,
+    false => Find(cs, p + 1)
+}
+
+private int Next(int r, int p)
+Next(r, p) -> (r + 1) switch {
+    m when m >= p => 0,
+    m             => m
+}
+
+private bool Ok(list<int> cs, int p, int r, map<int, int> m)
+Ok([], p, r, m)        -> true
+Ok([63, ..t], p, r, m) -> Ok(t, p, Next(r, p), m)
+Ok([c, ..t], p, r, m)  -> Map.?Get(m, r) switch {
+    :nothing => Ok(t, p, Next(r, p), Map.Put(m, r, c)),
+    == c     => Ok(t, p, Next(r, p), m),
+    _        => false
+}

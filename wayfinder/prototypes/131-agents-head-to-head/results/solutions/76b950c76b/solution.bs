@@ -1,0 +1,70 @@
+module Solution
+
+type Button = (:app, int) | (:mul, int) | (:div, int) | (:rep, string, string) | :oct | :bksp
+
+public int PartOne(string path)
+PartOne(path) -> Run(path, 3, 1000000000000000000000000000000)
+
+public int PartTwo(string path)
+PartTwo(path) -> Run(path, 1000000, 9999)
+
+private int Run(string path, int maxDepth, int limit)
+Run(path, maxDepth, limit) ->
+    var buttons = Buttons(path)
+    var all = Explore([0], Set.FromList([0]), 0, maxDepth, buttons, limit)
+    List.Sum(Set.ToList(all))
+
+private list<Button> Buttons(string path)
+Buttons(path) ->
+    var text = String.Replace(Text(File.Read(path)), "\n", " ")
+    [Parse(Strip(t)) for t in String.Split(text, " ") when t != ""]
+
+private string Strip(string t)
+Strip(t) -> String.Replace(String.Replace(t, "[", ""), "]", "")
+
+private string Text(binary b)
+Text(b) -> Utf8(ValidateAs<string>(b))
+
+private string Utf8(result<string, ValidationError> r)
+Utf8((:error, _)) -> raise :not_utf8
+Utf8(t)           -> t
+
+private Button Parse(string t)
+Parse("oct") -> :oct
+Parse("bksp") -> :bksp
+Parse(<<"*", r>>) -> (:mul, Int.FromString(r))
+Parse(<<"/", r>>) -> (:div, Int.FromString(r))
+Parse(t) -> ParseRest(String.Split(t, "->"))
+
+private Button ParseRest(list<string> parts)
+ParseRest([a, b]) -> (:rep, a, b)
+ParseRest([a]) -> (:app, Int.FromString(a))
+ParseRest(_) -> raise :bad_button
+
+private set<int> Explore(list<int> frontier, set<int> seen, int depth, int maxDepth, list<Button> bs, int limit)
+Explore([], seen, depth, maxDepth, bs, limit) -> seen
+Explore(frontier, seen, depth, maxDepth, bs, limit) when depth >= maxDepth -> seen
+Explore(frontier, seen, depth, maxDepth, bs, limit) ->
+    var cands = List.Flatten([[Apply(b, v, limit) for b in bs] for v in frontier])
+    var fresh = List.Filter(Set.ToList(Set.FromList(cands)), n => Set.Has(seen, n) == false)
+    Explore(fresh, Set.Union(seen, Set.FromList(fresh)), depth + 1, maxDepth, bs, limit)
+
+private int Apply(Button b, int v, int limit)
+Apply((:app, a), v, limit) -> Clamp(Join(v, a), v, limit)
+Apply((:mul, a), v, limit) -> Clamp(v * a, v, limit)
+Apply((:div, a), v, limit) -> Clamp(v / a, v, limit)
+Apply((:rep, a, c), v, limit) -> Clamp(Int.FromString(String.Replace($"{v}", a, c)), v, limit)
+Apply(:oct, v, limit) -> Clamp(Oct(v, 1, 0), v, limit)
+Apply(:bksp, v, limit) -> v / 10
+
+private int Join(int v, int a)
+Join(0, a) -> a
+Join(v, a) -> Int.FromString($"{v}{a}")
+
+private int Clamp(int n, int v, int limit)
+Clamp(n, v, limit) when n > limit -> v
+Clamp(n, v, limit) -> n
+
+private int Oct(int n, int place, int acc)
+Oct(0, place, acc) -> acc
+Oct(n, place, acc) -> Oct(n / 8, place * 10, acc + (n % 8) * place)

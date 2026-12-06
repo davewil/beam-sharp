@@ -1,0 +1,52 @@
+module Solution
+
+type Pairs = list<(int, int)>
+type Scan = (int, Pairs)
+
+public int PartOne(string path)
+PartOne(path) -> Enum.Sum(Enum.Map(Lines(path), l => Solve(l)))
+
+public int PartTwo(string path)
+PartTwo(path) -> Solve(Joined(path))
+
+string Joined(string path)
+Joined(path) -> Text(path) |> String.Replace("\r", "") |> String.Replace("\n", "")
+
+list<string> Lines(string path)
+Lines(path) -> String.Split(String.Replace(Text(path), "\r", ""), "\n")
+
+string Text(string path)
+Text(path) -> Checked(ValidateAs<string>(File.Read(path)))
+
+string Checked(result<string, ValidationError> r)
+Checked((:error, _)) -> raise :not_text
+Checked(text) -> text
+
+Scan Known(binary b, int i, Pairs acc)
+Known(<<63:8, rest>>, i, acc) -> Known(rest, i + 1, acc)
+Known(<<c:8, rest>>, i, acc) -> Known(rest, i + 1, [(i, c), ..acc])
+Known(_, i, acc) -> (i, acc)
+
+int Solve(string line)
+Solve(line) -> Solved(Known(line, 0, []))
+
+int Solved(Scan k)
+Solved((n, pairs)) -> n switch {
+    0 => 0,
+    _ => Find(1, n, pairs)
+}
+
+int Find(int p, int n, Pairs pairs)
+Find(p, n, pairs) when p >= n -> n
+Find(p, n, pairs) -> Fits(p, pairs, Map.FromList([])) switch {
+    true  => p,
+    false => Find(p + 1, n, pairs)
+}
+
+bool Fits(int p, Pairs pairs, map<int, int> m)
+Fits(p, [], m) -> true
+Fits(p, [(i, c), ..t], m) -> Map.?Get(m, i % p) switch {
+    :nothing      => Fits(p, t, Map.Put(m, i % p, c)),
+    k when k == c => Fits(p, t, m),
+    _             => false
+}

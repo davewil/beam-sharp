@@ -1,0 +1,27 @@
+module Solution
+
+public int PartOne(string path)
+PartOne(path) -> Product(Ranked(path, -1))
+
+public int PartTwo(string path)
+PartTwo(path) -> Product(Ranked(path, 1))
+
+int Product(list<(int, int)> ranked)
+Product([(a, _), (b, _), (c, _), ..]) -> a * b * c
+Product(_) -> raise :too_few
+
+list<(int, int)> Ranked(string path, int sign)
+Ranked(path, sign) -> Enum.SortBy(Map.ToList(Counts(Numbers(path))), p => sign * Second(p))
+
+int Second((int, int) p)
+Second((_, n)) -> n
+
+map<int, int> Counts(list<int> xs)
+Counts(xs) -> xs |> List.Fold(Map.FromList([]), (acc, x) => Map.Update(acc, x, 1, c => c + 1))
+
+list<int> Numbers(string path)
+Numbers(path) -> Parse(ValidateAs<string>(File.Read(path)))
+
+list<int> Parse(result<string, ValidationError> checked)
+Parse((:error, _)) -> raise :not_text
+Parse(text) -> [Int.FromString(l) for l in String.Split(text, "\n") when l != ""]

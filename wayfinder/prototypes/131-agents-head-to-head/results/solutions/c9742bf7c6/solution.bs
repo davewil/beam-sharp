@@ -1,0 +1,62 @@
+module Solution
+
+private int Idx(int c)
+Idx(114) -> 0
+Idx(111) -> 1
+Idx(121) -> 2
+Idx(103) -> 3
+Idx(98)  -> 4
+Idx(118) -> 5
+Idx(_)   -> -1
+
+private int Dist(int from, int to)
+Dist(from, to) -> (to - from + 5) % 6 + 1
+
+private int Walk(binary b, int pos, int acc)
+Walk(<<c:8, rest>>, pos, acc) -> Idx(c) switch {
+    -1 => Walk(rest, pos, acc),
+    k  => Walk(rest, k, acc + Dist(pos, k))
+}
+Walk(_, pos, acc) -> acc
+
+private list<int> Inc(list<int> xs, int k)
+Inc([x, ..t], 0) -> [x + 1, ..t]
+Inc([x, ..t], k) -> [x, ..Inc(t, k - 1)]
+Inc([], k)       -> []
+
+private list<int> Dec(list<int> xs, int k)
+Dec([x, ..t], 0) -> [x - 1, ..t]
+Dec([x, ..t], k) -> [x, ..Dec(t, k - 1)]
+Dec([], k)       -> []
+
+private int At(list<int> xs, int k)
+At([x, ..t], 0) -> x
+At([x, ..t], k) -> At(t, k - 1)
+At([], k)       -> 0
+
+private list<int> Count(binary b, list<int> acc)
+Count(<<c:8, rest>>, acc) -> Idx(c) switch {
+    -1 => Count(rest, acc),
+    k  => Count(rest, Inc(acc, k))
+}
+Count(_, acc) -> acc
+
+private int Pick(int pos, int j, list<int> counts)
+Pick(pos, j, counts) -> At(counts, (pos - j + 6) % 6) switch {
+    0 => Pick(pos, j + 1, counts),
+    _ => (pos - j + 6) % 6
+}
+
+private int Go(int pos, list<int> counts, int remaining, int total)
+Go(pos, counts, 0, total) -> total
+Go(pos, counts, remaining, total) ->
+    var k = Pick(pos, 0, counts)
+    Go(k, Dec(counts, k), remaining - 1, total + Dist(pos, k))
+
+public int PartOne(string path)
+PartOne(path) -> Walk(File.Read(path), 0, 0)
+
+public int PartTwo(string path)
+PartTwo(path) ->
+    var counts = Count(File.Read(path), [0, 0, 0, 0, 0, 0])
+    Go(0, counts, List.Sum(counts), 0)

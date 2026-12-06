@@ -14,6 +14,7 @@ written up in the ticket.
 | `results/runs/<id>.json` | One scored run: arm, day, repetition, model, settings, every check and run call, and the readability read. |
 | `results/solutions/<id>/` | The agent's final solution for that run. |
 | `results/summary.json` | The per-arm aggregate that `bench.py table` writes. |
+| `results/agents-head-to-head.svg` | The chart in the ticket, drawn from `summary.json` by `harness/chart.py`. |
 
 Puzzle text, example inputs and real inputs are not in the repository. `setup` copies them from
 the gitignored `aoc/2026/DayNN/` of a checkout that holds them.
@@ -60,6 +61,11 @@ the gitignored `aoc/2026/DayNN/` of a checkout that holds them.
 
    A capped run counts as a failure. A run that ends on an API or harness error is recorded as
    `infra_error` and rerun. It is never scored as a failure.
+7. An agent's program runs outside the agent's sandbox, because `./run` executes it as the
+   harness user. Every snapshot is therefore scanned for anything that could reach a file it was
+   not handed: absolute paths, `..`, `b131`, `secret`, `input.txt`, or a directory listing.
+   `suspect_solution_lines` records the hits, and a run with any hit is void. In this run, no
+   solution had a hit.
 
 ## The scores (ticket 131's five items)
 
@@ -88,6 +94,7 @@ python3 harness/bench.py setup --aoc /path/to/checkout/aoc/2026 --repo . --bsc c
 python3 /tmp/b131/h/bench.py run-all --jobs 4      # resumable: a run with a result file is skipped
 python3 /tmp/b131/h/bench.py read-all --jobs 4
 python3 /tmp/b131/h/bench.py table
+python3 harness/chart.py
 ```
 
 The toolchains are pinned in `bench.py`: Erlang/OTP 28.5, Elixir 1.20.1, and Gleam 1.18.1 from

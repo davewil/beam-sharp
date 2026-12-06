@@ -1,0 +1,64 @@
+module Solution
+
+type Btn = (:app, string) | (:mul, int) | (:div, int) | (:rep, string, string) | :oct | :bksp
+
+public int PartOne(string path)
+PartOne(path) -> Run(Buttons(path), 3, 1000000000000000000000000)
+
+public int PartTwo(string path)
+PartTwo(path) -> Run(Buttons(path), 1000000, 9999)
+
+int Run(list<Btn> btns, int rounds, int limit)
+Run(btns, rounds, limit) -> Enum.Sum(Set.ToList(Loop(btns, [0], Set.FromList([0]), rounds, limit)))
+
+set<int> Loop(list<Btn> btns, list<int> frontier, set<int> seen, int rounds, int limit)
+Loop(btns, [], seen, rounds, limit) -> seen
+Loop(btns, frontier, seen, 0, limit) -> seen
+Loop(btns, frontier, seen, rounds, limit) ->
+    var cands = Set.ToList(Set.FromList(List.Flatten(Enum.Map(frontier, v => Presses(btns, v, limit)))))
+    var fresh = List.Filter(cands, c => Set.Has(seen, c) == false)
+    Loop(btns, fresh, Set.Union(seen, Set.FromList(fresh)), rounds - 1, limit)
+
+list<int> Presses(list<Btn> btns, int v, int limit)
+Presses(btns, v, limit) -> List.Filter(Enum.Map(btns, b => Press(b, v)), x => x <= limit)
+
+int Press(Btn b, int v)
+Press((:app, a), 0) -> Int.FromString(a)
+Press((:app, a), v) -> Int.FromString($"{v}{a}")
+Press((:mul, n), v) -> v * n
+Press((:div, n), v) -> v / n
+Press((:rep, a, b), v) -> Int.FromString(String.Replace($"{v}", a, b))
+Press(:oct, v) -> Oct(v, 1)
+Press(:bksp, v) -> v / 10
+
+int Oct(int v, int place)
+Oct(0, place) -> 0
+Oct(v, place) -> Oct(v / 8, place * 10) + (v % 8) * place
+
+list<Btn> Buttons(string path)
+Buttons(path) -> FirstLine(ValidateAs<string>(File.Read(path)))
+
+list<Btn> FirstLine(result<string, ValidationError> text)
+FirstLine((:error, _)) -> raise :not_text
+FirstLine(text) -> Toks(String.Split(String.Replace(String.Replace(String.Replace(text, "\r", ""), "[", ""), "]", ""), "\n"))
+
+list<Btn> Toks(list<string> lines)
+Toks([first, ..rest]) -> Words(String.Split(first, " "))
+Toks([]) -> []
+
+list<Btn> Words(list<string> ws)
+Words([]) -> []
+Words(["", ..rest]) -> Words(rest)
+Words([w, ..rest]) -> [Parse(w), ..Words(rest)]
+
+Btn Parse(string w)
+Parse("oct") -> :oct
+Parse("bksp") -> :bksp
+Parse(<<"*", n>>) -> (:mul, Int.FromString(n))
+Parse(<<"/", n>>) -> (:div, Int.FromString(n))
+Parse(w) -> Split(String.Split(w, "->"))
+
+Btn Split(list<string> parts)
+Split([a, b]) -> (:rep, a, b)
+Split([a, ..rest]) -> (:app, a)
+Split([]) -> (:app, "0")

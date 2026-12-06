@@ -1,0 +1,27 @@
+module Solution
+
+public int PartOne(string path)
+PartOne(path) -> Ids(path) |> Pairs() |> List.Sort() |> List.Reverse() |> Prod3()
+
+public int PartTwo(string path)
+PartTwo(path) -> Ids(path) |> Pairs() |> List.Sort() |> Prod3()
+
+private list<(int, int)> Pairs(list<int> ids)
+Pairs(ids) -> Enum.Map(Tally(ids), (id, n) => (n, id))
+
+private map<int, int> Tally(list<int> ids)
+Tally(ids) -> List.Fold(ids, Map.FromList([]), (m, id) => Map.Update(m, id, 1, n => n + 1))
+
+private int Prod3(list<(int, int)> ps)
+Prod3([(_, a), (_, b), (_, c), .._]) -> a * b * c
+Prod3(_) -> raise :too_few
+
+private list<int> Ids(string path)
+Ids(path) -> String.Split(Text(File.Read(path)), "\n") |> List.Filter(l => l != "") |> List.Map(l => Int.FromString(l))
+
+private string Text(binary b)
+Text(b) -> Utf8(ValidateAs<string>(b))
+
+private string Utf8(result<string, ValidationError> r)
+Utf8((:error, _)) -> raise :not_utf8
+Utf8(t)           -> t
