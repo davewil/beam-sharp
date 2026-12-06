@@ -291,7 +291,12 @@ compiles(Root, Dir) ->
     end.
 
 %% Single-segment module names exercise the default source root.
-every_aoc_program_still_compiles_test() ->
+%% One subprocess per directory needs more than eunit's default 5 s timeout
+%% once `aoc/` holds a full year's modules alongside 2019, 2025 and bench.
+every_aoc_program_still_compiles_test_() ->
+    {timeout, 120, fun every_aoc_program_still_compiles/0}.
+
+every_aoc_program_still_compiles() ->
     Aoc = filename:dirname(project_root()) ++ "/aoc",
     Dirs = bsc:module_dirs(Aoc),
     ?assert(length(Dirs) >= 3),
