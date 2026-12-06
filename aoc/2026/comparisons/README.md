@@ -6,19 +6,25 @@ benchmarked in-process.
 
 ## What is compared (and fairness rules)
 
-- **Same algorithm across all five languages.** Each implementation follows the exact approach of
+- **Same algorithm across all five languages.** Each implementation follows the algorithm of
   the B# solutions in [`../Day01/`](../Day01/day01.bs)–[`../Day06/`](../Day06/day06.bs) — for
   example, Day 3 enumerates row/all pairs against a set, Day 4 checks `size(asked) == size(used)`
   without early-exit shortcuts, Day 5 runs breadth-first search with the 4-digit cap, and Day 6
   peels rings and solves Part 2 via two corner BFS passes plus all eight dihedral transforms.
+  Within that algorithm each port is written idiomatically, so a port may hoist or fuse a step the
+  B# version repeats; where that moves a number, the analysis below says so (Day 1, Day 3).
 - **No startup or compile time inside the timings.** B# (`bsc`), Elixir (`elixirc`), and Go
   (`go build`) are compiled ahead of time; TypeScript is strictly type-checked (`tsc --noEmit`) and
   loaded once on Node v26 before timing begins; Python imports happen before timing begins.
+- **Each timing is one whole part.** Every language times the same call, `part(path)`: reading the
+  input file, parsing it and solving, after two untimed warm-up calls. Reading and parsing are
+  inside every number, in every language.
 - **Every answer is checked first.** [`run.sh`](run.sh) fails if any of the five languages disagrees
   on any of the 12 answers.
 - **Clean BEAM heaps.** Following [`../../bench/fib/fibbench.erl`](../../bench/fib/fibbench.erl),
   every timed B# and Elixir iteration runs in a fresh BEAM process so garbage from one run never
-  spills into the next.
+  spills into the next (an Erlang process inside one VM, not a new VM). Go, Python and
+  TypeScript have no equivalent: their iterations share one heap.
 - **Reproducible synthetic inputs (real inputs supported too).** Because real AoC 2026 inputs are
   not committed to this repository, [`gen_inputs.py`](gen_inputs.py) generates seeded inputs
   matching the exact formats and scales of Days 1–6. Pass `--real` to [`run.sh`](run.sh) to
@@ -145,7 +151,7 @@ Across all 12 workloads combined, B# tracks idiomatic Elixir within 7–9% on th
 runtime, and beats or ties Elixir on **Day 2 P2**, **Day 4 P1**, and **Day 6 P1**:
 
 - **Day 2 P2 (B# beats Elixir: 0.84×):** B#'s `Enum.SortBy` lowers to a Schwartzian transform over
-  `lists:keysort/2` ([`bs_emit.erl`](../../../compiler/src/bs_emit.erl#L2223-L2226)), calling the
+  `lists:keysort/2` ([`bs_emit.erl`](../../../compiler/src/bs_emit.erl), the `Enum.SortBy` row), calling the
   key lambda $O(N)$ times. Before that optimisation (when `Enum.SortBy` used `lists:sort/2` calling
   the key $O(N \log N)$ times), B# was 1.63× slower than Elixir here (`1.22 ms` → `0.66 ms` min, a
   1.85× speedup).

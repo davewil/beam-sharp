@@ -100,15 +100,18 @@ the collection is a map, and what `Enum.SortBy` over a map returns. The row this
 - [Is sorting by a key written `Enum.SortBy`?](issues/124-where-sort-by-lives.md)
   — **sorting by a key is `Enum.SortBy`, and the sort is stable: `List.SortBy` is refused as an
   operation `List` does not have, `Enum` is a reserved qualifier, and elements with the same key
-  keep the order they came in (the row compares keys with `=<`, under which `lists:sort/2` keeps
-  equal elements in order).** This amends ticket
+  keep the order they came in.** This amends ticket
   [96](issues/96-standard-environment-breadth.md), whose Q1 and Q2 programs, roster and
   decisions entry wrote `List.SortBy` while its Q5 put one `Enum` over `list` and `map`. The
-  OTP function is unchanged, `lists:sort/2` over a comparison of the two keys, and `List.Sort`
+  row lowers to OTP's stable sort (see the last sentence of this entry), and `List.Sort`
   stays under `List`. Raised 2026-12-03 ahead of building the row; resolved the same day by
   David in one round of two questions. Not asked, because they exist only under this yes: what
   the key function receives when the collection is a map, and what `Enum.SortBy` over a map
   returns. Built — F78 ([ENG-453](https://linear.app/davewil/issue/ENG-453), in part), 2026-12-03.
   The row's key was built without the kind Q1's delta gives it, `{'Enum', 'SortBy', 2}`, and
   David kept that on 2026-12-04: the kind joins the key when the first row over a map is built.
+  The lowering changed on 2026-12-06 and the decision did not: built first as `lists:sort/2`
+  over a comparison of the keys with `=<`, the row is now `lists:keysort/2` over `{Key(X), X}`
+  pairs, which OTP documents as stable, and the key is computed once per element. One
+  consequence: the key now runs on a list of one element, which the comparison never did.
 ```

@@ -78,8 +78,8 @@ sort_by_of_nothing_or_one_is_itself_test() ->
     ?assertEqual("[7]", value(run(by_square(), "Go '[7]'"))).
 
 %% F78.2 — elements with the same key keep the order they came in (ticket
-%% 124 Q2). `a` and `c` are both 5 and `a` came first. Compared with `<`
-%% where the row uses OTP's stable `lists:keysort/2`, it answers b, c, a.
+%% 124 Q2). `a` and `c` are both 5 and `a` came first, so a sort that is
+%% not stable could answer b, c, a.
 sort_by_keeps_equal_keys_in_the_order_they_came_test() ->
     ?assertEqual("[\"b\", \"a\", \"c\"]", value(run(cheapest(), "Cheapest 1"))).
 
@@ -204,7 +204,7 @@ sort_by_adds_nothing_to_an_argument_already_refused_test() ->
 
 %% F78.7 — the row is OTP's `lists:keysort/2` (Schwartzian transform, O(N) key
 %% evaluations, guaranteed stable), and no `Enum` ships.
-the_row_calls_otps_lists_sort_test() ->
+the_row_calls_otps_lists_keysort_test() ->
     {Root, Out} = compile_set_([caller(by_square())]),
     ok_rc(Out),
     Is = imports(Root, "P"),

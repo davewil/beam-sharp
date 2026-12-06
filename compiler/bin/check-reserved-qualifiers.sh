@@ -966,7 +966,9 @@ if [ "${1:-}" = "--self-test" ]; then
 
   ## judge_set. `Set` carries what is its own: master before F83, a `Set`
   ## written in B# and shipped, a `Has` that always answers, one that hands
-  ## OTP its arguments in B#'s order, and a set named as the map it is.
+  ## OTP its arguments in B#'s order, a set named as the map it is, and
+  ## F84's rows: a `Union` that keeps only its left set, a `Size` that counts
+  ## what was written rather than what is held, and a `ToList` that drops one.
   S_VALUE='([:true, :false], 3, ["a", "b", "c"])'
   S_CALLS="erlang:get_module_info/1 erlang:get_module_info/2 lists:sort/1 maps:from_keys/2 maps:keys/1 maps:merge/2"
   S_BARE="error: \`Set\` is a reserved qualifier, so no module may be called it"
@@ -993,7 +995,7 @@ if [ "${1:-}" = "--self-test" ]; then
   sstub s_through_sets  "$S_VALUE"  "$S_CALLS sets:is_element/2" \
                                                 "$S_BARE"  "7"     "$S_SHADOW"  "$S_NAMED"
   ## A `Set` written in B# and shipped, which ticket 96 Q6's terms rule out.
-  sstub s_shipped       "$S_VALUE"  "Set:FromList/1 Set:Has/2 erlang:get_module_info/1 erlang:get_module_info/2" \
+  sstub s_shipped       "$S_VALUE"  "Set:FromList/1 Set:Has/2 Set:Size/1 Set:ToList/1 Set:Union/2 erlang:get_module_info/1 erlang:get_module_info/2" \
                                                 "$S_BARE"  "7"     "$S_SHADOW"  "$S_NAMED"
   ## `Has` answering for anything.
   sstub s_has_always    '([:true, :true], 3, ["a", "b", "c"])' "$S_CALLS" "$S_BARE" "7"  "$S_SHADOW"  "$S_NAMED"
@@ -1004,7 +1006,14 @@ if [ "${1:-}" = "--self-test" ]; then
                         "error: Go returns a value its signature does not declare
   not covered by the declared return type:
     map<string, []>"
-  for bad in s_no_rows s_through_sets s_shipped s_has_always s_unswapped s_named_a_map; do
+  ## `Union` answering its left set: `c` is lost and the count is two.
+  sstub s_union_left    '([:true, :false], 2, ["a", "b"])' "$S_CALLS" "$S_BARE" "7" "$S_SHADOW" "$S_NAMED"
+  ## `Size` counting both lists as written, so the shared `b` counts twice.
+  sstub s_size_with_dups '([:true, :false], 4, ["a", "b", "c"])' "$S_CALLS" "$S_BARE" "7" "$S_SHADOW" "$S_NAMED"
+  ## `ToList` losing an element the set holds.
+  sstub s_to_list_short '([:true, :false], 3, ["a", "b"])' "$S_CALLS" "$S_BARE" "7" "$S_SHADOW" "$S_NAMED"
+  for bad in s_no_rows s_through_sets s_shipped s_has_always s_unswapped s_named_a_map \
+             s_union_left s_size_with_dups s_to_list_short; do
     if [ -z "$(judge_set "$W/$bad")" ]; then
       echo "  x SELF-TEST: '$bad' produced no complaint - the gate cannot see it"; fail=1
     else
@@ -1018,7 +1027,7 @@ if [ "${1:-}" = "--self-test" ]; then
   fi
 
   [ "$fail" -eq 0 ] || { echo "self-test FAILED"; exit 1; }
-  echo "self-test passed: sixty-one defects seen, all six correct forms accepted"
+  echo "self-test passed: sixty-four defects seen, all six correct forms accepted"
   exit 0
 fi
 

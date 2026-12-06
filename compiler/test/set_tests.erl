@@ -227,7 +227,7 @@ union_combines_two_sets_test() ->
     ?assertEqual("3", value(run(Piped, "Go '[\"a\",\"b\"]' '[\"b\",\"c\"]'"))).
 
 %% F84.4 — `Set.ToList` and `Set.Union` keep element types.
-size_to_list_union_keep_element_types_test() ->
+to_list_and_union_keep_element_types_test() ->
     ToList = compile("public list<int> Go(list<string> names)\n"
                      "Go(names) -> Set.ToList(Set.FromList(names))\n"),
     bad_rc(ToList),
