@@ -1,7 +1,7 @@
 # 131 — Do agents write B# faster to a correct answer than Elixir or Gleam?
 
 Type: research
-Status: open — [ENG-1147](https://linear.app/davewil/issue/ENG-1147)
+Status: claimed — [ENG-1147](https://linear.app/davewil/issue/ENG-1147)
 Blocked by: —
 
 ## Why this is raised
