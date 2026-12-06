@@ -37,9 +37,11 @@ PartTwo(path) -> List.Sum(CountsTurned(path))
 private int Squares(list<string> rows)
 Squares(rows) -> Closed(Trees(rows), Edges(rows))
 
-// Every two trees in one row, as `(row, left column, right column)`.
+// Every two trees in one row, as `(row, left column, right column)`. Each
+// row's columns are read once: a generator's list is worked out again for
+// every value of the generators before it.
 private list<(int, int, int)> Edges(list<string> rows)
-Edges(rows) -> [(r, a, b) for (row, r) in Enum.WithIndex(rows) for int a in Cols(row) for int b in Cols(row) when b > a]
+Edges(rows) -> [(r, a, b) for (cols, r) in Enum.WithIndex(List.Map(rows, Cols/1)) for int a in cols for int b in cols when b > a]
 
 // How many of those edges have a tree below each end, as far down as the edge
 // is long. A `when` takes no function call, so the edges go through a filter.
@@ -50,16 +52,30 @@ private bool Below(set<(int, int)> trees, (int, int, int) edge)
 Below(trees, (r, a, b)) -> Set.Has(trees, (r + b - a, a)) and Set.Has(trees, (r + b - a, b))
 
 private int SquaresTurned(list<string> rows)
-SquaresTurned(rows) -> ClosedTurned(Trees(rows), Sides(Spots(rows)))
+SquaresTurned(rows) -> CountTurned(Trees(rows), Spots(rows))
 
 // Every two trees where the second is to the right of the first and not above
-// it, as `(row, column, down, across)`: where the first is, and the step from
-// it to the second.
-private list<(int, int, int, int)> Sides(list<(int, int)> spots)
-Sides(spots) -> [(r, c, r2 - r, c2 - c) for (r, c) in spots for (r2, c2) in spots when c2 > c when r2 >= r]
+// it are a side, and each side with trees at its other two corners is a
+// square. They are counted as they are found: a `when` takes no function
+// call, so a comprehension would have to list every side before a filter
+// could look its corners up.
+private int CountTurned(set<(int, int)> trees, list<(int, int)> spots)
+CountTurned(trees, spots) -> List.Fold(spots, 0, (n, first) => n + From(trees, spots, first))
 
-private int ClosedTurned(set<(int, int)> trees, list<(int, int, int, int)> sides)
-ClosedTurned(trees, sides) -> sides |> List.Filter(s => Turned(trees, s)) |> List.Length()
+// How many squares have a side from `(r, c)` to another tree.
+private int From(set<(int, int)> trees, list<(int, int)> spots, (int, int) first)
+From(trees, spots, (r, c)) -> List.Fold(spots, 0, (n, (r2, c2)) => n + Side(trees, (r, c, r2 - r, c2 - c)))
+
+// One side, as `(row, column, down, across)`: where its first tree is, and the
+// step to its second. It counts when the step goes right and not up, and the
+// other two corners hold trees.
+private int Side(set<(int, int)> trees, (int, int, int, int) side)
+Side(trees, (r, c, down, across)) when across > 0 and down >= 0 -> One(Turned(trees, (r, c, down, across)))
+Side(_, _) -> 0
+
+private int One(bool hit)
+One(true)  -> 1
+One(false) -> 0
 
 // A quarter turn of the step `(down, across)` is `(across, -down)`, and the
 // other two corners are that far from each end of the side. With `down` at 0

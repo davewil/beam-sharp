@@ -101,7 +101,8 @@ Day 1's part two added no row: it is the same ranking read from the other end, a
 
 Day 3's part two added none either. It is part one's rule with one condition loosened: any two
 trees are a side, where part one took two in one row. The pairs come from one list of positions,
-and the comprehension that takes them has two `when`s in a row.
+and the comprehension that takes them has two `when`s in a row. Since 2026-12-06 the pairs are not
+listed first: part two counts them in a `List.Fold`, as the next note says.
 
 **What the puzzles did not need to leave the language for**, since a tally of gaps says nothing
 about this.
@@ -133,7 +134,14 @@ about this.
   size, were each run once on a made-up grid, and neither needed anything more. Since
   2026-12-06 the clause heads give one `bool` to a position and the columns that hold a tree
   come from numbering that list, `for (true, c) in Enum.WithIndex(Marks(row))`; and the map is
-  a set, as the next note says.
+  a set, as the next note says. Later the same day a benchmark against an Elixir port on the real
+  input found two costs in the B# source, and both were taken out. A generator's list is worked
+  out again for every value of the generators before it, so `for int a in Cols(row) for int b in
+  Cols(row)` read each row once for every tree in it; the columns of every row are now worked out
+  once and numbered. And part two listed every side before a filter looked its corners up, because
+  a `when` cannot call a function, and that holds for `Set.Has` too (compiled and refused); it now
+  counts the squares in a fold. Part one went from about 11 ms to 2 and part two from 48 to 22,
+  both on an Apple M4, compile excluded.
 - **Day 3's map of `true` was not a row above**, because the solution could avoid it. The trees'
   positions were the keys of a `map<(int, int), bool>`, every value `true`, and the map was
   only asked `Map.Has`. The same positions as a list, asked with `List.Contains`, give both
