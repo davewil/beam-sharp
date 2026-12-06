@@ -40,6 +40,7 @@ Linear and not built. A gap goes in the table below only when a solution could n
 | `dayNN.bs` | `PartOne` and `PartTwo`, each taking the path of an input | yes |
 | `dayNN_test.bs` | `PartOne_test` and `PartTwo_test`, each taking no arguments and naming the example it reads | yes |
 | `puzzle.md`, `input.txt`, `example.txt`, `example2.txt` | the puzzle text, your input, the worked example, and part two's when it has its own | no |
+| `pins.txt` | Day 6 only: the numbers part two's text gives to go with your input, copied out by hand | no |
 
 ## Results
 
@@ -52,6 +53,8 @@ A puzzle is **solved** only when the site accepted the answer. `puzzle.md` carri
 | Day 2 | **solved**, both parts: the site accepted 3895 and 6337 |
 | Day 3 | **solved**, both parts: the site accepted 300 and 1219 |
 | Day 4 | **solved**, both parts: the site accepted 7928 and 1844 |
+| Day 5 | **solved**, both parts: the site accepted 14771 and 43203833 |
+| Day 6 | **solved**, both parts: the site accepted 943 and `43,58` |
 
 ## What each puzzle needed that B# does not have
 
@@ -65,9 +68,9 @@ built in is Linear's, and is not kept here.
 | sort by something other than the value itself | Day 1, Day 2 | Day 1: each `(id, count)` swapped to `(count, id)`, then `List.Sort` and `List.Reverse`. Day 2: each colour turned into its sort key, sorted, and turned back | built over a list — [F78](../../compiler/features/F78-enum-sort-by.md), `Enum.SortBy`, and the days have not moved to it. Equal keys keep their order: [ticket 124](../../wayfinder/issues/124-where-sort-by-lives.md), which amends [ticket 96](../../wayfinder/issues/96-standard-environment-breadth.md)'s `List.SortBy`. [ENG-453](https://linear.app/davewil/issue/ENG-453) |
 | a line of text to an `int` | Day 1, through `Input` | none since 2026-12-03: `Input.Ints` calls `Int.FromString` | built — [F77](../../compiler/features/F77-int-from-string.md), the plain form, [ENG-462](https://linear.app/davewil/issue/ENG-462). On text that is not a number it raises `(:badarg, text)`: [ticket 123](../../wayfinder/issues/123-what-a-failed-conversion-raises.md). Before that, `:erlang.binary_to_integer` |
 | read a file | Day 1, Day 2 and Day 3, through `Input` | none since 2026-12-03: `Input` calls `File.Read` | built — [F79](../../compiler/features/F79-file-read.md), [ENG-1128](https://linear.app/davewil/issue/ENG-1128). A file that cannot be read raises `(reason, path)`: [ticket 127](../../wayfinder/issues/127-is-a-standard-operation-ever-written-in-b-sharp.md). Before that, `using :file` |
-| say what a test expected, and crash when it got something else | Day 1, Day 2, Day 3, Day 4, through `Check` | `Check.Equal` and `Check.Each`, which `raise` what was wanted and what was got: `(:expected, want, :got, got)`, or `(:expected_count, m, :got, n)` for two lists of different lengths | [Ticket 24](../../wayfinder/issues/24-testing-story.md) §7's example calls `Assert` and `Fail`. Neither exists: a call to either is refused as one to a function nothing declares, and no ticket says what they are (grepped 2026-12-03). [ENG-1130](https://linear.app/davewil/issue/ENG-1130) |
-| hand a day's tests to a runner | Day 1, Day 2, Day 3, Day 4 | `aoc/bin/day.sh`: `bsc -o`, then `erl -eval` calling `eunit:test/1` | not a gap in the language. Ticket 24 says any BEAM runner runs a B# test, and EUnit does: [ticket 121](../../wayfinder/issues/121-who-finds-a-modules-tests.md), withdrawn, has the transcripts. `bsc` has no command for the step between. [ENG-1131](https://linear.app/davewil/issue/ENG-1131) |
-| number the items of a list | Day 3, Day 4 | Day 3: two helpers. `Numbered` zips the rows with `List.Seq(0, List.Length(rows) - 1)`, and `Cols` carries a count through its clause heads as it walks a row's bytes. Day 4: `Readable` carries a count the same way as it walks a barcode's bytes | decided, and not built: [ticket 126](../../wayfinder/issues/126-numbering-a-lists-items.md) says it is `Enum.WithIndex`, the item first and its place second, counting from 0. No ticket named one before it. Grepped the same three that day for `WithIndex`, `with_index`, `Indexed` and `Enumerate`, and [ticket 96](../../wayfinder/issues/96-standard-environment-breadth.md)'s roster and [ticket 118](../../wayfinder/issues/118-the-list-and-map-rows-that-need-a-decision.md) have no row for it. `List.Indexed` and `List.WithIndex`, two guesses at a name, are each refused with *`List` has no operation of that name*. [ENG-1133](https://linear.app/davewil/issue/ENG-1133) |
+| say what a test expected, and crash when it got something else | Day 1 to Day 6, through `Check` | `Check.Equal` and `Check.Each`, which `raise` what was wanted and what was got: `(:expected, want, :got, got)`, or `(:expected_count, m, :got, n)` for two lists of different lengths | [Ticket 24](../../wayfinder/issues/24-testing-story.md) §7's example calls `Assert` and `Fail`. Neither exists: a call to either is refused as one to a function nothing declares, and no ticket says what they are (grepped 2026-12-03). [ENG-1130](https://linear.app/davewil/issue/ENG-1130) |
+| hand a day's tests to a runner | Day 1 to Day 6 | `aoc/bin/day.sh`: `bsc -o`, then `erl -eval` calling `eunit:test/1` | not a gap in the language. Ticket 24 says any BEAM runner runs a B# test, and EUnit does: [ticket 121](../../wayfinder/issues/121-who-finds-a-modules-tests.md), withdrawn, has the transcripts. `bsc` has no command for the step between. [ENG-1131](https://linear.app/davewil/issue/ENG-1131) |
+| number the items of a list | Day 3, Day 4 | Day 3: two helpers. `Numbered` zips the rows with `List.Seq(0, List.Length(rows) - 1)`, and `Cols` carries a count through its clause heads as it walks a row's bytes. Day 4: `Readable` carries a count the same way as it walks a barcode's bytes | built over a list on 2026-12-05 — [F80](../../compiler/features/F80-enum-with-index.md), `Enum.WithIndex`, and Days 3 and 4 have not moved to it. [Ticket 126](../../wayfinder/issues/126-numbering-a-lists-items.md) decided it is `Enum.WithIndex`, the item first and its place second, counting from 0. No ticket named one before it: `wayfinder/issues/`, `research/` and `prototypes/` were grepped on 2026-12-03 for `WithIndex`, `with_index`, `Indexed` and `Enumerate`, and [ticket 96](../../wayfinder/issues/96-standard-environment-breadth.md)'s roster and [ticket 118](../../wayfinder/issues/118-the-list-and-map-rows-that-need-a-decision.md) have no row for it. `List.Indexed` and `List.WithIndex`, two guesses at a name, are each refused with *`List` has no operation of that name*. [ENG-1133](https://linear.app/davewil/issue/ENG-1133) |
 
 **Gaps the puzzles have closed.** A row moves here when the workaround has left the solution.
 
@@ -85,9 +88,9 @@ through it. The days still sort the way the table says.
 
 **A dictionary is not in this table.** Day 1's tally is `Map.Update(tally, id, 1, n => n + 1)`
 over a `map<int, int>`, read back with `Map.ToList`, and both are built
-([F75](../../compiler/features/F75-list-and-map-rows.md)). Reading one key, `Map.Get`, is decided
-([ENG-324](https://linear.app/davewil/issue/ENG-324)) and was refused by the compiler built at `e2da295`.
-No puzzle has needed it.
+([F75](../../compiler/features/F75-list-and-map-rows.md)). Reading one key, `Map.Get`, was refused by the compiler built at
+`e2da295` and built on 2026-12-05 ([F81](../../compiler/features/F81-the-second-form.md),
+[ENG-324](https://linear.app/davewil/issue/ENG-324)). Day 6 is the first puzzle to call it.
 
 Day 1's part two added no row: it is the same ranking read from the other end, and cost one line.
 
@@ -126,7 +129,9 @@ about this.
   answers, and part two then takes 2.3 seconds where the map takes 0.2 (measured 2026-12-03 on
   the real input, compile included). A set would say what the map is for. [Ticket 125](../../wayfinder/issues/125-is-there-a-set.md)
   decided on 2026-12-03 that B# has one, and left undecided what it is at run time and what its
-  operations are called. It is not built: [ENG-1132](https://linear.app/davewil/issue/ENG-1132).
+  operations are called. Building one from a list and asking whether it holds a value were built on 2026-12-05
+  ([F83](../../compiler/features/F83-a-set.md), [ticket 128](../../wayfinder/issues/128-what-a-set-is.md)),
+  and Day 3 has not moved to them: [ENG-1132](https://linear.app/davewil/issue/ENG-1132).
 - **Day 4**: everything apart from the numbering and what every day's tests go through. It is the first day to call `File.Read`
   itself: part two wants the file as one barcode with its lines joined, and the clause heads that
   read a barcode's bytes step over a newline, so nothing is joined. A colour
@@ -142,6 +147,35 @@ about this.
   reason Day 3's is not. How many different `(instruction, colour)` pairs there are is
   `Map.Size(Map.FromList([... , true) ...]))`. Sorting the pairs and walking them is the way
   without a map; it was not written or run. It is a second use for the set that ticket 125 decided on.
+- **Day 5**: everything apart from what every day's tests go through. A button is a union of
+  tagged tuples and two atoms, `type Button = (:append, string) | (:times, int) | ... | :oct |
+  :bksp`, and what a press does is one clause to a kind of button, with the screen showing 0 a
+  clause of its own. A button's name is read by clause heads on its text: two whole names, two
+  that begin with a sign and bind the number after it, and a last one that splits at the arrow
+  and takes the one piece or the two in a list pattern. A number becomes text in a template,
+  `$"{shown}{digits}"`, and text a number with `Int.FromString`; swapping digits is
+  `String.Replace` between the two. Part two goes on until a round reaches nothing new, as two
+  functions that call each other, and a press that would show a fifth digit is undone by two
+  guarded clauses. Both parts compiled and passed on the first run.
+- **Day 6**: everything apart from what every day's tests go through. It is the first day to use
+  a set and to read one key of a map, both built the day before: the lights still in the grid are
+  a `set<int>` asked with `Set.Has`, and a light's neighbours are `Map.Get(wired, light)`. A
+  light with four neighbours is a list pattern of four, `[a, b, c, d]`, and the corners are picked
+  out by a pattern in a comprehension's generator, `for (light, [_, _]) in Map.ToList(wired)`.
+  The nearest corner is taken with `Enum.SortBy`. A way round the grid is a tuple of six numbers
+  under a name of its own, `type Way`. One line was refused on the way: a `when` that called a
+  function, which [ticket 114](../../wayfinder/issues/114-comprehensions-revisited.md) decided,
+  so whether the pinned lights fit is a `List.Filter`. The pinned lights and their places are
+  the puzzle's and are read from a file that is not committed, `pins.txt` beside the input, and
+  `example2.txt` for the test.
+- **Days 5 and 6 cut a list down to each of its values once with a set**:
+  `Map.Keys(Set.FromList(xs))`. A set is a map underneath
+  ([ticket 128](../../wayfinder/issues/128-what-a-set-is.md)), and the `Map` operations take one:
+  `Map.Keys` reads its values back, `Map.Size` counts them, and `Map.Merge` joins two, which is how
+  Day 5 keeps the numbers seen so far. Each was compiled and run on 2026-12-06. Both days were
+  first written with a map of `true` for this, on the belief that a set could only be built and
+  asked; the cold review of the two days found that false. Days 3 and 4 still keep theirs in a map
+  of `true` and could move the same way. `Set` has no operation of its own for any of the three.
 
 ## Before any puzzle: what the tooling needed
 
@@ -246,7 +280,7 @@ and `List.SortBy` do under theirs.
 ## The 2026 inputs and puzzle text are not in this repository
 
 Advent of Code asks that a posted repository include neither the puzzle text nor your inputs, and
-this one is public. `puzzle.md`, `input.txt` and `example*.txt` under any `aoc/YEAR/DayNN/` are
+this one is public. `puzzle.md`, `input.txt`, `example*.txt` and `pins.txt` under any `aoc/YEAR/DayNN/` are
 ignored. A solution's comments say what the code does and do not quote the puzzle. A test carries
 the answers the puzzle gives for its worked example, and nothing else of the example (David,
 2026-12-03: keep them). The session cookie `fetch.sh` uses is kept in `~/.config/adventofcode/`,
