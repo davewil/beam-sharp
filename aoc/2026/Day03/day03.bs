@@ -39,15 +39,15 @@ Squares(rows) -> Closed(Trees(rows), Edges(rows))
 
 // Every two trees in one row, as `(row, left column, right column)`.
 private list<(int, int, int)> Edges(list<string> rows)
-Edges(rows) -> [(r, a, b) for (r, row) in Numbered(rows) for int a in Cols(row, 0) for int b in Cols(row, 0) when b > a]
+Edges(rows) -> [(r, a, b) for (row, r) in Enum.WithIndex(rows) for int a in Cols(row) for int b in Cols(row) when b > a]
 
 // How many of those edges have a tree below each end, as far down as the edge
 // is long. A `when` takes no function call, so the edges go through a filter.
-private int Closed(map<(int, int), bool> trees, list<(int, int, int)> edges)
+private int Closed(set<(int, int)> trees, list<(int, int, int)> edges)
 Closed(trees, edges) -> edges |> List.Filter(e => Below(trees, e)) |> List.Length()
 
-private bool Below(map<(int, int), bool> trees, (int, int, int) edge)
-Below(trees, (r, a, b)) -> Map.Has(trees, (r + b - a, a)) and Map.Has(trees, (r + b - a, b))
+private bool Below(set<(int, int)> trees, (int, int, int) edge)
+Below(trees, (r, a, b)) -> Set.Has(trees, (r + b - a, a)) and Set.Has(trees, (r + b - a, b))
 
 private int SquaresTurned(list<string> rows)
 SquaresTurned(rows) -> ClosedTurned(Trees(rows), Sides(Spots(rows)))
@@ -58,35 +58,34 @@ SquaresTurned(rows) -> ClosedTurned(Trees(rows), Sides(Spots(rows)))
 private list<(int, int, int, int)> Sides(list<(int, int)> spots)
 Sides(spots) -> [(r, c, r2 - r, c2 - c) for (r, c) in spots for (r2, c2) in spots when c2 > c when r2 >= r]
 
-private int ClosedTurned(map<(int, int), bool> trees, list<(int, int, int, int)> sides)
+private int ClosedTurned(set<(int, int)> trees, list<(int, int, int, int)> sides)
 ClosedTurned(trees, sides) -> sides |> List.Filter(s => Turned(trees, s)) |> List.Length()
 
 // A quarter turn of the step `(down, across)` is `(across, -down)`, and the
 // other two corners are that far from each end of the side. With `down` at 0
 // they are the two straight below, which is part one.
-private bool Turned(map<(int, int), bool> trees, (int, int, int, int) side)
-Turned(trees, (r, c, down, across)) -> Map.Has(trees, (r + across, c - down)) and Map.Has(trees, (r + down + across, c + across - down))
+private bool Turned(set<(int, int)> trees, (int, int, int, int) side)
+Turned(trees, (r, c, down, across)) -> Set.Has(trees, (r + across, c - down)) and Set.Has(trees, (r + down + across, c + across - down))
 
-// Where the trees are, as `(row, column)`, to look a position up in. Only the
-// keys are read: every value is `true`.
-private map<(int, int), bool> Trees(list<string> rows)
-Trees(rows) -> Map.FromList([((r, c), true) for (r, c) in Spots(rows)])
+// Where the trees are, as `(row, column)`, to look a position up in.
+private set<(int, int)> Trees(list<string> rows)
+Trees(rows) -> Set.FromList(Spots(rows))
 
 // The same positions as a list, to take two from.
 private list<(int, int)> Spots(list<string> rows)
-Spots(rows) -> [(r, c) for (r, row) in Numbered(rows) for int c in Cols(row, 0)]
+Spots(rows) -> [(r, c) for (row, r) in Enum.WithIndex(rows) for int c in Cols(row)]
 
-// The columns of one row that hold a tree, counting from `at`.
+// The columns of one row that hold a tree, counting from 0.
+private list<int> Cols(string row)
+Cols(row) -> [c for (true, c) in Enum.WithIndex(Marks(row))]
+
+// A row as one mark to a position: whether a tree stands there.
 //
 // A binary's residual is always open, so the last clause is required. It
 // raises, so a character that is neither stops the run and is not skipped.
-private list<int> Cols(binary row, int at) {
-    (<<"#", rest>>, at) -> [at, ..Cols(rest, at + 1)],
-    (<<".", rest>>, at) -> Cols(rest, at + 1),
-    ("", _)             -> [],
-    (_, _)              -> raise :not_a_map_row
+private list<bool> Marks(binary row) {
+    (<<"#", rest>>) -> [true, ..Marks(rest)],
+    (<<".", rest>>) -> [false, ..Marks(rest)],
+    ("")            -> [],
+    (_)             -> raise :not_a_map_row
 }
-
-// Each row with its number, counting from 0.
-private list<(int, string)> Numbered(list<string> rows)
-Numbered(rows) -> List.Zip(List.Seq(0, List.Length(rows) - 1), rows)

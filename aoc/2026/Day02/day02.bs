@@ -64,12 +64,5 @@ Gap(at, to) -> (to - at + 5) % 6 + 1
 // steps back one colour at a time, using up each as it reaches it, and never
 // comes round to a colour it has left. That order is a sort, by how many
 // steps behind red a colour is.
-//
-// There is no way yet to name the part to sort by, so each colour is turned
-// into its steps behind red, sorted, and turned back.
 private list<int> BestOrder(list<int> colours)
-BestOrder(colours) ->
-    colours
-    |> List.Map(c => (6 - c) % 6)
-    |> List.Sort()
-    |> List.Map(k => (6 - k) % 6)
+BestOrder(colours) -> Enum.SortBy(colours, colour => (6 - colour) % 6)
