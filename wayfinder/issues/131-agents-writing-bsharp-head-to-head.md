@@ -42,6 +42,21 @@ Same agent, same tasks, written blind in three languages, scored the same way.
 - **Run** each task several times per language, with the model and settings recorded, because one
   run per cell is noise.
 
+**The training-data gap is a variable, not noise** (David, 2026-12-06). Models have seen a great
+deal of Elixir, some Gleam and no B#, so a cold B# run measures the language and the missing
+corpus together. B# therefore runs in two arms:
+
+- **B# cold:** the documentation above and nothing else.
+- **B# primed:** the same, plus context that stands in for the corpus the models never saw:
+  `compiler/examples/` and a sheet mapping the C# idiom an agent reaches for to the B# form that
+  replaces it (a loop to clause heads or a comprehension, `switch` to clause heads, a `foreach`
+  accumulator to `List.Fold`).
+
+Cold against primed measures how much of B#'s cost is unfamiliarity, and how much of it context
+can buy back. Primed against Elixir measures the language itself. If priming closes most of the
+gap, the primer is worth shipping as tooling beside `bsc`, because it is the B# corpus an agent
+loads instead of having been trained on one.
+
 **What decides it:** if B# needs fewer runs to a correct answer than both others, and item 3 shows
 the checker doing the catching, the bet holds and the language work continues as it is. If not,
 item 3 says where to look first: B#'s diagnostics, or the friction the AoC solutions already met
