@@ -223,19 +223,21 @@ if [ "${1:-}" = "--self-test" ]; then
     # and every other row kept. Three fixtures still round-trip each time, so
     # 7b is red only because `Sized` is among them and 7c only because
     # `Marked` is.
-    for one in "sized unknown_reserved_operation declared" "marked no_second_form takes"; do
-        set -- $one
-        fresh "$CTL/$1"
-        sed -i.bak "s/^\\(integer_list($2, $3)  *\\)-> true;\$/\\1-> false;/" "$CTL/$1/bs_diag.erl"
-        rm -f "$CTL/$1/bs_diag.erl.bak"
-        if [ "$(grep -c '^integer_list(.*-> false;' "$CTL/$1/bs_diag.erl")" -ne 1 ]; then
-            echo "SELF-TEST FAILED: the control for $2 could not build its defect — the row"
-            echo "                  is no longer spelled \`integer_list($2, $3) -> true;\`"
+    while read -r dir tag key; do
+        fresh "$CTL/$dir"
+        sed -i.bak "s/^\\(integer_list($tag, $key)  *\\)-> true;\$/\\1-> false;/" "$CTL/$dir/bs_diag.erl"
+        rm -f "$CTL/$dir/bs_diag.erl.bak"
+        if [ "$(grep -c '^integer_list(.*-> false;' "$CTL/$dir/bs_diag.erl")" -ne 1 ]; then
+            echo "SELF-TEST FAILED: the control for $tag could not build its defect — the row"
+            echo "                  is no longer spelled \`integer_list($tag, $key) -> true;\`"
             st_fail=1
         fi
-        expect "the JSON channel does not round-trip the term" "$CTL/$1" \
-            "an encoder that sends the arities under $2 as text"
-    done
+        expect "the JSON channel does not round-trip the term" "$CTL/$dir" \
+            "an encoder that sends the arities under $tag as text"
+    done <<'CONTROLS'
+sized unknown_reserved_operation declared
+marked no_second_form takes
+CONTROLS
 
     # CONTROL 8 — a string left as integers: the conversion that is the whole
     # of this feature's compiler delta, removed. `json:encode` on the raw
