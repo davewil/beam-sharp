@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate deterministic, realistic-scale synthetic inputs for AoC 2026 Days 1-6.
+"""Generate deterministic, realistic-scale synthetic inputs for AoC 2026 Days 1-7.
 
 Real AoC 2026 inputs are not committed to this public repository (per AoC's rule).
 This generator creates seeded inputs matching the exact formats and scales of the
@@ -149,9 +149,131 @@ def gen_day06(out_dir: Path) -> None:
     (d / "pins.txt").write_text("\n".join(pin_lines) + "\n", encoding="utf-8")
 
 
+def gen_day07(out_dir: Path) -> None:
+    """Day 7: ~800 place instructions over ~600 names, asking for SHOVEL and X.
+
+    Every placed name is given made-up whole coordinates first, and each line is
+    written to agree with them, so the instructions are consistent by
+    construction. The mix follows the shapes the solver must handle: names placed
+    at two numbers, at an offset from another, or halfway between two others;
+    lines written backwards (a known name defined from a new one); knots, where
+    two names are each halfway between the other and something else, so only
+    solving the lines together places them; decoys that place nothing; a
+    midpoint that is no whole place and is never asked for; and repeated lines.
+    """
+    rng = random.Random(202607)
+    letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    used: set[str] = {"SHOVEL", "X"}
+
+    def fresh() -> str:
+        while True:
+            name = "".join(rng.choice(letters) for _ in range(rng.randint(2, 6)))
+            if name not in used:
+                used.add(name)
+                return name
+
+    def signed(v: int) -> str:
+        return f"+{v}" if v >= 0 else str(v)
+
+    at: dict[str, tuple[int, int]] = {}
+    lines: list[str] = []
+
+    def same_parity(a: tuple[int, int], b: tuple[int, int]) -> bool:
+        return (a[0] - b[0]) % 2 == 0 and (a[1] - b[1]) % 2 == 0
+
+    def pair_with_parity() -> tuple[str, str]:
+        names = list(at)
+        while True:
+            a, b = rng.sample(names, 2)
+            if same_parity(at[a], at[b]):
+                return a, b
+
+    # Anchors.
+    for _ in range(120):
+        n = fresh()
+        at[n] = (rng.randint(0, 20000), rng.randint(0, 20000))
+        lines.append(f"{n} is at {at[n][0]},{at[n][1]}")
+
+    def knot() -> None:
+        # A + B = 2M and 2A = B + P: neither line alone places A or B.
+        p = rng.choice(list(at))
+        while True:
+            b = (at[p][0] + 2 * rng.randint(-300, 300), at[p][1] + 2 * rng.randint(-300, 300))
+            a = ((b[0] + at[p][0]) // 2, (b[1] + at[p][1]) // 2)
+            if same_parity(a, b):
+                break
+        na, nb, nm = fresh(), fresh(), fresh()
+        at[na], at[nb], at[nm] = a, b, ((a[0] + b[0]) // 2, (a[1] + b[1]) // 2)
+        q = rng.choice([n for n in at if n not in (na, nb, nm)])
+        lines.append(f"{nm} is between {na} and {nb}")
+        lines.append(f"{na} is between {nb} and {p}")
+        dx, dy = at[nm][0] - at[q][0], at[nm][1] - at[q][1]
+        lines.append(f"{nm} is {signed(dx)},{signed(dy)} from {q}")
+
+    def grow() -> None:
+        roll = rng.random()
+        if roll < 0.12:
+            knot()
+        elif roll < 0.55:
+            a, b = pair_with_parity()
+            n = fresh()
+            at[n] = ((at[a][0] + at[b][0]) // 2, (at[a][1] + at[b][1]) // 2)
+            lines.append(f"{n} is between {a} and {b}")
+        elif roll < 0.62:
+            # Backwards: a known name is halfway between a new one and another.
+            m, b = rng.sample(list(at), 2)
+            n = fresh()
+            at[n] = (2 * at[m][0] - at[b][0], 2 * at[m][1] - at[b][1])
+            lines.append(f"{m} is between {n} and {b}")
+        elif roll < 0.72:
+            # Backwards: a known name is an offset from a new one.
+            m = rng.choice(list(at))
+            dx, dy = rng.randint(-350, 350), rng.randint(-350, 350)
+            n = fresh()
+            at[n] = (at[m][0] - dx, at[m][1] - dy)
+            lines.append(f"{m} is {signed(dx)},{signed(dy)} from {n}")
+        else:
+            m = rng.choice(list(at))
+            dx, dy = rng.randint(-350, 350), rng.randint(-350, 350)
+            n = fresh()
+            at[n] = (at[m][0] + dx, at[m][1] + dy)
+            lines.append(f"{n} is {signed(dx)},{signed(dy)} from {m}")
+
+    while len(lines) < 700:
+        grow()
+
+    # What is asked for hangs off the last places built, so it sits deep.
+    late = list(at)[-60:]
+    for target in ("SHOVEL", "X"):
+        while True:
+            a, b = rng.sample(late, 2)
+            if same_parity(at[a], at[b]):
+                break
+        at[target] = ((at[a][0] + at[b][0]) // 2, (at[a][1] + at[b][1]) // 2)
+        lines.append(f"{target} is between {a} and {b}")
+
+    # Decoys: offsets between names nothing places.
+    for _ in range(40):
+        lines.append(f"{fresh()} is {signed(rng.randint(-200, 200))},{signed(rng.randint(-200, 200))} from {fresh()}")
+    # Midpoints that are no whole place, which nobody asks for.
+    for _ in range(20):
+        while True:
+            a, b = rng.sample(list(at), 2)
+            if not same_parity(at[a], at[b]):
+                break
+        lines.append(f"{fresh()} is between {a} and {b}")
+    # Lines said twice.
+    lines.extend(rng.sample(lines, 30))
+
+    rng.shuffle(lines)
+    d = out_dir / "Day07"
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "input.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Generate synthetic AoC 2026 inputs.")
-    parser.add_argument("out_dir", type=Path, help="Output directory for Day01..Day06")
+    parser.add_argument("out_dir", type=Path, help="Output directory for Day01..Day07")
     args = parser.parse_args()
     args.out_dir.mkdir(parents=True, exist_ok=True)
     gen_day01(args.out_dir)
@@ -160,6 +282,7 @@ def main() -> None:
     gen_day04(args.out_dir)
     gen_day05(args.out_dir)
     gen_day06(args.out_dir)
+    gen_day07(args.out_dir)
 
 
 if __name__ == "__main__":

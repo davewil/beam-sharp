@@ -1,51 +1,55 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="760" height="498" font-family="-apple-system,Helvetica,Arial,sans-serif" font-size="13">
-<rect width="760" height="498" fill="#fff"/>
-<text x="20" y="28" font-size="16" font-weight="600" fill="#1a1a1a">B# time ÷ Elixir time, same OTP 28.5 (real inputs, Apple M4, median of 15)</text>
-<text x="20" y="48" fill="#555">1.0 = level with Elixir. Log scale. Grey label: B# median time for that part.</text>
-<line x1="209.5" y1="62" x2="209.5" y2="474" stroke="#333" stroke-width="1.5"/>
-<text x="209.5" y="490" text-anchor="middle" fill="#555">1×</text>
-<line x1="332.1" y1="62" x2="332.1" y2="474" stroke="#e3e3e3" stroke-width="1"/>
-<text x="332.1" y="490" text-anchor="middle" fill="#555">2×</text>
-<line x1="454.7" y1="62" x2="454.7" y2="474" stroke="#e3e3e3" stroke-width="1"/>
-<text x="454.7" y="490" text-anchor="middle" fill="#555">4×</text>
-<line x1="577.4" y1="62" x2="577.4" y2="474" stroke="#e3e3e3" stroke-width="1"/>
-<text x="577.4" y="490" text-anchor="middle" fill="#555">8×</text>
-<line x1="700.0" y1="62" x2="700.0" y2="474" stroke="#e3e3e3" stroke-width="1"/>
-<text x="700.0" y="490" text-anchor="middle" fill="#555">16×</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="578" font-family="-apple-system,Helvetica,Arial,sans-serif" font-size="13">
+<rect width="760" height="578" fill="#fff"/>
+<text x="20" y="28" font-size="16" font-weight="600" fill="#1a1a1a">B# time ÷ Elixir time, both on OTP 28.5 (real inputs, Apple M4, median of 15)</text>
+<text x="20" y="48" fill="#555">1× = level with Elixir; left of it B# is faster. Log scale. Grey label: B# median time for that part.</text>
+<line x1="210.0" y1="62" x2="210.0" y2="538" stroke="#e3e3e3" stroke-width="1"/>
+<text x="210.0" y="554" text-anchor="middle" fill="#555">0.8×</text>
+<line x1="318.1" y1="62" x2="318.1" y2="538" stroke="#333" stroke-width="1.5"/>
+<text x="318.1" y="554" text-anchor="middle" fill="#555">1×</text>
+<line x1="514.5" y1="62" x2="514.5" y2="538" stroke="#e3e3e3" stroke-width="1"/>
+<text x="514.5" y="554" text-anchor="middle" fill="#555">1.5×</text>
+<line x1="653.8" y1="62" x2="653.8" y2="538" stroke="#e3e3e3" stroke-width="1"/>
+<text x="653.8" y="554" text-anchor="middle" fill="#555">2×</text>
 <text x="160" y="85" text-anchor="end" fill="#1a1a1a">Day 1 part one</text>
-<rect x="209.5" y="73" width="113.9" height="18" rx="3" fill="#3b6fd8"><title>Day 1 part one: 1.90× Elixir, B# 0.75 ms</title></rect>
-<text x="329.4" y="86" fill="#1a1a1a">1.90×  <tspan fill="#777">(0.75 ms)</tspan></text>
+<rect x="318.1" y="73" width="310.8" height="18" rx="3" fill="#3b6fd8"><title>Day 1 part one: 1.90× Elixir, B# 0.76 ms</title></rect>
+<text x="634.9" y="86" fill="#1a1a1a">1.90×  <tspan fill="#777">(0.76 ms)</tspan></text>
 <text x="160" y="119" text-anchor="end" fill="#1a1a1a">Day 1 part two</text>
-<rect x="209.5" y="107" width="113.2" height="18" rx="3" fill="#3b6fd8"><title>Day 1 part two: 1.90× Elixir, B# 0.73 ms</title></rect>
-<text x="328.7" y="120" fill="#1a1a1a">1.90×  <tspan fill="#777">(0.73 ms)</tspan></text>
+<rect x="318.1" y="107" width="280.4" height="18" rx="3" fill="#3b6fd8"><title>Day 1 part two: 1.78× Elixir, B# 0.76 ms</title></rect>
+<text x="604.5" y="120" fill="#1a1a1a">1.78×  <tspan fill="#777">(0.76 ms)</tspan></text>
 <text x="160" y="153" text-anchor="end" fill="#1a1a1a">Day 2 part one</text>
-<rect x="209.5" y="141" width="36.0" height="18" rx="3" fill="#3b6fd8"><title>Day 2 part one: 1.23× Elixir, B# 0.04 ms</title></rect>
-<text x="251.5" y="154" fill="#1a1a1a">1.23×  <tspan fill="#777">(0.04 ms)</tspan></text>
+<rect x="318.1" y="141" width="124.9" height="18" rx="3" fill="#3b6fd8"><title>Day 2 part one: 1.29× Elixir, B# 0.04 ms</title></rect>
+<text x="449.0" y="154" fill="#1a1a1a">1.29×  <tspan fill="#777">(0.04 ms)</tspan></text>
 <text x="160" y="187" text-anchor="end" fill="#1a1a1a">Day 2 part two</text>
-<rect x="209.5" y="175" width="2.0" height="18" rx="3" fill="#3b6fd8"><title>Day 2 part two: 1.00× Elixir, B# 0.12 ms</title></rect>
-<text x="215.5" y="188" fill="#1a1a1a">1.00×  <tspan fill="#777">(0.12 ms)</tspan></text>
+<rect x="318.1" y="175" width="24.2" height="18" rx="3" fill="#3b6fd8"><title>Day 2 part two: 1.05× Elixir, B# 0.12 ms</title></rect>
+<text x="348.3" y="188" fill="#1a1a1a">1.05×  <tspan fill="#777">(0.12 ms)</tspan></text>
 <text x="160" y="221" text-anchor="end" fill="#1a1a1a">Day 3 part one</text>
-<rect x="209.5" y="209" width="434.0" height="18" rx="3" fill="#3b6fd8"><title>Day 3 part one: 11.62× Elixir, B# 9.66 ms</title></rect>
-<text x="649.5" y="222" fill="#1a1a1a">11.62×  <tspan fill="#777">(9.66 ms)</tspan></text>
+<rect x="318.1" y="209" width="102.5" height="18" rx="3" fill="#3b6fd8"><title>Day 3 part one: 1.24× Elixir, B# 1.06 ms</title></rect>
+<text x="426.6" y="222" fill="#1a1a1a">1.24×  <tspan fill="#777">(1.06 ms)</tspan></text>
 <text x="160" y="255" text-anchor="end" fill="#1a1a1a">Day 3 part two</text>
-<rect x="209.5" y="243" width="174.2" height="18" rx="3" fill="#3b6fd8"><title>Day 3 part two: 2.68× Elixir, B# 48.85 ms</title></rect>
-<text x="389.6" y="256" fill="#1a1a1a">2.68×  <tspan fill="#777">(48.85 ms)</tspan></text>
+<rect x="318.1" y="243" width="11.2" height="18" rx="3" fill="#3b6fd8"><title>Day 3 part two: 1.02× Elixir, B# 21.57 ms</title></rect>
+<text x="335.3" y="256" fill="#1a1a1a">1.02×  <tspan fill="#777">(21.57 ms)</tspan></text>
 <text x="160" y="289" text-anchor="end" fill="#1a1a1a">Day 4 part one</text>
-<rect x="209.5" y="277" width="47.5" height="18" rx="3" fill="#3b6fd8"><title>Day 4 part one: 1.31× Elixir, B# 1.77 ms</title></rect>
-<text x="263.0" y="290" fill="#1a1a1a">1.31×  <tspan fill="#777">(1.77 ms)</tspan></text>
+<rect x="312.9" y="277" width="5.1" height="18" rx="3" fill="#3b6fd8"><title>Day 4 part one: 0.99× Elixir, B# 1.88 ms</title></rect>
+<text x="324.1" y="290" fill="#1a1a1a">0.99×  <tspan fill="#777">(1.88 ms)</tspan></text>
 <text x="160" y="323" text-anchor="end" fill="#1a1a1a">Day 4 part two</text>
-<rect x="209.5" y="311" width="2.0" height="18" rx="3" fill="#3b6fd8"><title>Day 4 part two: 1.01× Elixir, B# 2080.14 ms</title></rect>
-<text x="217.2" y="324" fill="#1a1a1a">1.01×  <tspan fill="#777">(2,080.14 ms)</tspan></text>
+<rect x="318.1" y="311" width="14.7" height="18" rx="3" fill="#3b6fd8"><title>Day 4 part two: 1.03× Elixir, B# 2,314.59 ms</title></rect>
+<text x="338.7" y="324" fill="#1a1a1a">1.03×  <tspan fill="#777">(2,314.59 ms)</tspan></text>
 <text x="160" y="357" text-anchor="end" fill="#1a1a1a">Day 5 part one</text>
-<rect x="209.5" y="345" width="5.2" height="18" rx="3" fill="#3b6fd8"><title>Day 5 part one: 1.03× Elixir, B# 0.07 ms</title></rect>
-<text x="220.7" y="358" fill="#1a1a1a">1.03×  <tspan fill="#777">(0.07 ms)</tspan></text>
+<rect x="318.1" y="345" width="212.3" height="18" rx="3" fill="#3b6fd8"><title>Day 5 part one: 1.55× Elixir, B# 0.19 ms</title></rect>
+<text x="536.4" y="358" fill="#1a1a1a">1.55×  <tspan fill="#777">(0.19 ms)</tspan></text>
 <text x="160" y="391" text-anchor="end" fill="#1a1a1a">Day 5 part two</text>
-<rect x="209.5" y="379" width="29.6" height="18" rx="3" fill="#3b6fd8"><title>Day 5 part two: 1.18× Elixir, B# 16.77 ms</title></rect>
-<text x="245.1" y="392" fill="#1a1a1a">1.18×  <tspan fill="#777">(16.77 ms)</tspan></text>
+<rect x="318.1" y="379" width="77.1" height="18" rx="3" fill="#3b6fd8"><title>Day 5 part two: 1.17× Elixir, B# 17.19 ms</title></rect>
+<text x="401.2" y="392" fill="#1a1a1a">1.17×  <tspan fill="#777">(17.19 ms)</tspan></text>
 <text x="160" y="425" text-anchor="end" fill="#1a1a1a">Day 6 part one</text>
-<rect x="209.5" y="413" width="27.3" height="18" rx="3" fill="#3b6fd8"><title>Day 6 part one: 1.17× Elixir, B# 4.96 ms</title></rect>
-<text x="242.8" y="426" fill="#1a1a1a">1.17×  <tspan fill="#777">(4.96 ms)</tspan></text>
+<rect x="318.1" y="413" width="48.9" height="18" rx="3" fill="#3b6fd8"><title>Day 6 part one: 1.11× Elixir, B# 5.04 ms</title></rect>
+<text x="373.0" y="426" fill="#1a1a1a">1.11×  <tspan fill="#777">(5.04 ms)</tspan></text>
 <text x="160" y="459" text-anchor="end" fill="#1a1a1a">Day 6 part two</text>
-<rect x="209.5" y="447" width="39.4" height="18" rx="3" fill="#3b6fd8"><title>Day 6 part two: 1.25× Elixir, B# 4.91 ms</title></rect>
-<text x="254.9" y="460" fill="#1a1a1a">1.25×  <tspan fill="#777">(4.91 ms)</tspan></text>
+<rect x="318.1" y="447" width="90.5" height="18" rx="3" fill="#3b6fd8"><title>Day 6 part two: 1.21× Elixir, B# 5.09 ms</title></rect>
+<text x="414.6" y="460" fill="#1a1a1a">1.21×  <tspan fill="#777">(5.09 ms)</tspan></text>
+<text x="160" y="493" text-anchor="end" fill="#1a1a1a">Day 7 part one</text>
+<rect x="290.5" y="481" width="27.6" height="18" rx="3" fill="#3b6fd8"><title>Day 7 part one: 0.94× Elixir, B# 31.04 ms</title></rect>
+<text x="324.1" y="494" fill="#1a1a1a">0.94×  <tspan fill="#777">(31.04 ms)</tspan></text>
+<text x="160" y="527" text-anchor="end" fill="#1a1a1a">Day 7 part two</text>
+<rect x="266.9" y="515" width="51.2" height="18" rx="3" fill="#3b6fd8"><title>Day 7 part two: 0.90× Elixir, B# 32.27 ms</title></rect>
+<text x="324.1" y="528" fill="#1a1a1a">0.90×  <tspan fill="#777">(32.27 ms)</tspan></text>
 </svg>

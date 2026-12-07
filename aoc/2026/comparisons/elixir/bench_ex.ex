@@ -1,4 +1,4 @@
-# In-process BEAM benchmark harness for AoC 2026 Elixir solutions (Days 1-6).
+# In-process BEAM benchmark harness for AoC 2026 Elixir solutions (Days 1-7).
 # Each timed run executes in a fresh process so heap garbage never spills over.
 
 defmodule Comp.Bench do
@@ -14,7 +14,9 @@ defmodule Comp.Bench do
     {5, 1, Comp.Day05, :part_one},
     {5, 2, Comp.Day05, :part_two},
     {6, 1, Comp.Day06, :part_one},
-    {6, 2, Comp.Day06, :part_two}
+    {6, 2, Comp.Day06, :part_two},
+    {7, 1, Comp.Day07, :part_one},
+    {7, 2, Comp.Day07, :part_two}
   ]
 
   def main([input_dir, runs_str]) do

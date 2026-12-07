@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""In-process benchmark harness for AoC 2026 Python solutions (Days 1-6)."""
+"""In-process benchmark harness for AoC 2026 Python solutions (Days 1-7)."""
 
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ import day03
 import day04
 import day05
 import day06
+import day07
 
 TASKS = [
     (1, 1, day01.part_one),
@@ -28,6 +29,8 @@ TASKS = [
     (5, 2, day05.part_two),
     (6, 1, day06.part_one),
     (6, 2, day06.part_two),
+    (7, 1, day07.part_one),
+    (7, 2, day07.part_two),
 ]
 
 

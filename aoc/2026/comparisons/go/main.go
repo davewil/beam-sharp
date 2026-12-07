@@ -57,6 +57,8 @@ func main() {
 		{5, 2, wrapInt(day05PartTwo)},
 		{6, 1, wrapInt(day06PartOne)},
 		{6, 2, day06PartTwo},
+		{7, 1, day07PartOne},
+		{7, 2, day07PartTwo},
 	}
 
 	results := make([]benchEntry, 0, len(tasks))

@@ -1,4 +1,4 @@
-// In-process benchmark harness for AoC 2026 TypeScript solutions (Days 1-6).
+// In-process benchmark harness for AoC 2026 TypeScript solutions (Days 1-7).
 
 import { argv, hrtime } from "node:process";
 import * as day01 from "./day01.ts";
@@ -7,6 +7,7 @@ import * as day03 from "./day03.ts";
 import * as day04 from "./day04.ts";
 import * as day05 from "./day05.ts";
 import * as day06 from "./day06.ts";
+import * as day07 from "./day07.ts";
 
 interface Task {
   readonly day: number;
@@ -27,6 +28,8 @@ const TASKS: readonly Task[] = [
   { day: 5, part: 2, fn: day05.partTwo },
   { day: 6, part: 1, fn: day06.partOne },
   { day: 6, part: 2, fn: day06.partTwo },
+  { day: 7, part: 1, fn: day07.partOne },
+  { day: 7, part: 2, fn: day07.partTwo },
 ];
 
 const [, , inputDir, runsStr] = argv;

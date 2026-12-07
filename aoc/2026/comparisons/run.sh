@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build, verify, and benchmark all five AoC 2026 Day 1-6 implementations:
+# Build, verify, and benchmark all five AoC 2026 Day 1-7 implementations:
 #   B#, Elixir, Go, Python, and TypeScript.
 #
 # Usage:
@@ -37,7 +37,7 @@ trap 'rm -rf "$TMPD"' EXIT
 
 if [ "$USE_REAL" -eq 1 ]; then
   INPUT_DIR="$AOC_DIR"
-  for d in 01 02 03 04 05 06; do
+  for d in 01 02 03 04 05 06 07; do
     if [ ! -s "$INPUT_DIR/Day$d/input.txt" ]; then
       echo "Missing real input: $INPUT_DIR/Day$d/input.txt" >&2
       exit 1
@@ -60,16 +60,16 @@ echo "==> Inputs: $INPUT_LABEL"
 echo "==> Runs per part: $RUNS (+ 2 warmup runs)"
 
 # 1. Build B#
-echo "==> Compiling B# (Days 1-6 + harness)..."
+echo "==> Compiling B# (Days 1-7 + harness)..."
 BS_EBIN="$TMPD/bs_ebin"
 mkdir -p "$BS_EBIN"
-for d in Day01 Day02 Day03 Day04 Day05 Day06; do
+for d in Day01 Day02 Day03 Day04 Day05 Day06 Day07; do
   "$BSC" --src-root "$AOC_DIR" -o "$BS_EBIN" "$AOC_DIR/$d"
 done
 erlc -o "$BS_EBIN" "$COMP_DIR/bsharp/bench_bs.erl"
 
 # 2. Build Elixir
-echo "==> Compiling Elixir (Days 1-6 + harness)..."
+echo "==> Compiling Elixir (Days 1-7 + harness)..."
 EX_EBIN="$TMPD/ex_ebin"
 mkdir -p "$EX_EBIN"
 elixirc --ignore-module-conflict -o "$EX_EBIN" \
@@ -79,10 +79,11 @@ elixirc --ignore-module-conflict -o "$EX_EBIN" \
   "$COMP_DIR"/elixir/day04.ex \
   "$COMP_DIR"/elixir/day05.ex \
   "$COMP_DIR"/elixir/day06.ex \
+  "$COMP_DIR"/elixir/day07.ex \
   "$COMP_DIR"/elixir/bench_ex.ex >/dev/null
 
 # 3. Build Go
-echo "==> Compiling Go (Days 1-6 + harness)..."
+echo "==> Compiling Go (Days 1-7 + harness)..."
 GO_BIN="$TMPD/go_bench"
 (cd "$COMP_DIR/go" && GOCACHE="$TMPD/gocache" go build -o "$GO_BIN" .)
 
@@ -136,7 +137,7 @@ if mismatches:
         print(f"  Day {day:02d} Part {part}: {answers}", file=sys.stderr)
     sys.exit(1)
 
-print("\nAll 5 languages agree on all 12 answers:")
+print(f"\nAll 5 languages agree on all {len(grid)} answers:")
 for (day, part), by_lang in sorted(grid.items()):
     ans = by_lang["B#"]["answer"]
     print(f"  Day {day:02d} P{part}: {ans}")

@@ -1,4 +1,4 @@
-%%% In-process BEAM benchmark harness for AoC 2026 B# solutions (Days 1-6).
+%%% In-process BEAM benchmark harness for AoC 2026 B# solutions (Days 1-7).
 %%% Each timed run executes in a fresh process so heap garbage from one run
 %%% never spills into the next.
 -module(bench_bs).
@@ -19,7 +19,9 @@ main([InputDirArg, RunsArg]) ->
         {5, 1, 'Day05', 'PartOne'},
         {5, 2, 'Day05', 'PartTwo'},
         {6, 1, 'Day06', 'PartOne'},
-        {6, 2, 'Day06', 'PartTwo'}
+        {6, 2, 'Day06', 'PartTwo'},
+        {7, 1, 'Day07', 'PartOne'},
+        {7, 2, 'Day07', 'PartTwo'}
     ],
     Entries = [bench_one(InputDir, Day, Part, Mod, Fun, Runs)
                || {Day, Part, Mod, Fun} <- Tasks],
