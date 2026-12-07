@@ -1823,8 +1823,8 @@ The language's **name** is also open. `beam-sharp` is a working title.
 
 ## Appendix: the construct index
 
-**The corpus gate names 66 capabilities and fails by name when one has no example to look
-at.** All 66 are below, in the gate's own wording, so the two lists can be diffed by machine
+**The corpus gate names 67 capabilities and fails by name when one has no example to look
+at.** All 67 are below, in the gate's own wording, so the two lists can be diffed by machine
 — `compiler/bin/check-tour.sh` does exactly that, and this table is red the day the compiler
 grows a capability the tour has not met.
 
