@@ -150,7 +150,7 @@ def gen_day06(out_dir: Path) -> None:
 
 
 def gen_day07(out_dir: Path) -> None:
-    """Day 7: ~800 place instructions over ~600 names, asking for SHOVEL and X.
+    """Day 7: ~800 place instructions over ~800 names, asking for SHOVEL and X.
 
     Every placed name is given made-up whole coordinates first, and each line is
     written to agree with them, so the instructions are consistent by

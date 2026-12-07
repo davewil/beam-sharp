@@ -42,7 +42,7 @@ benchmarked in-process.
 | Day 4 | 100 barcodes × 200 chars = 20,000 positions (~12% readable, global period 180) | P1: `6501`, P2: `180` |
 | Day 5 | 8 buttons covering all 6 button kinds (`append`, `*`, `/`, `swap`, `oct`, `bksp`) | P1: `6861`, P2: `42337525` |
 | Day 6 | 61×61 light grid (3,721 lights, shuffled IDs) + 3 asymmetric pins | P1: `1274`, P2: `38,48` |
-| Day 7 | 792 place instructions (392 midpoints, 124 anchors) with knots, backward lines, decoys and repeats | P1: `12918,7123`, P2: `16143,9748` |
+| Day 7 | 792 place instructions (392 midpoint lines, 124 anchor lines; 30 lines are repeats) with knots, backward lines and decoys | P1: `12918,7123`, P2: `16143,9748` |
 
 ---
 
@@ -194,9 +194,9 @@ runtime, and beats or ties Elixir on **Day 2 P2**, **Day 4 P1**, and **Day 6 P1*
 The tables above use the synthetic inputs on an x86_64 laptop. This section is the same
 [`run.sh`](run.sh) run with `--runs 15` against the real puzzle inputs, which are gitignored and not
 in this repository. They were passed with `--inputs`, because the clean checkout the run was made
-from has no inputs; `--real` does the same from a checkout that holds them. All five languages gave the same answer to all fourteen
-parts; `run.sh` compares them once every harness has run, and fails the run if any differ. Every
-day was measured again in this one run, not only Day 7.
+from has no inputs; `--real` does the same from a checkout that holds them. All five languages gave
+the same answer to all fourteen parts; `run.sh` compares them once every harness has run, and fails
+the run if any differ. Every day was measured again in this one run, not only Day 7.
 
 ![B# time divided by Elixir time for each of the fourteen parts, real inputs on an Apple M4](bsharp-vs-elixir-m4.svg)
 
@@ -267,8 +267,8 @@ language. Each table gives the median and the minimum of 15 timed calls.
   against 117.1 ms in Elixir by median, and 113.1 against 108.5 ms (1.04×) by minimum. Before Day
   3 was rewritten, the eleven parts other than Day 4 part two were about 2× Elixir, and Day 3 made
   most of that.
-- **Day 3 is 1.24× and 1.02× Elixir now (median), down from 11.6× and 2.7× in the earlier M4
-  run.** The earlier B#
+- **Day 3 is 1.24× and 1.02× Elixir now (median), down from 11.6× and 2.7× in the earlier M4 run.**
+  The earlier B#
   [`day03.bs`](../Day03/day03.bs) read each row again for every tree in it, and built every
   candidate pair before filtering them, because a `when` may not call a function; the Elixir port
   did neither. On 2026-12-06 the B# source was changed to work out each row's columns once and to

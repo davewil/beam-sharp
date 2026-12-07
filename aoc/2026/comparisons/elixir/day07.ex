@@ -108,7 +108,9 @@ defmodule Comp.Day07 do
   end
 
   defp numbers(text) do
-    [x, y] = String.split(text, ",")
-    {String.to_integer(x), String.to_integer(y)}
+    case String.split(text, ",") do
+      [x, y] -> {String.to_integer(x), String.to_integer(y)}
+      _ -> raise "not_two_numbers"
+    end
   end
 end

@@ -77,7 +77,7 @@ def _solved(rows: list[Row]) -> dict[str, Row]:
         n = min(coeffs, default=None)
         if n is None:
             if x != 0 or y != 0:
-                raise ValueError(("contradiction", x, y))
+                raise ValueError(f"contradiction {x},{y}")
             continue
         for k, r in kept.items():
             if n in r[0]:
@@ -88,15 +88,15 @@ def _solved(rows: list[Row]) -> dict[str, Row]:
 
 def _whole(k: int, c: int) -> int:
     if k % c != 0:
-        raise ValueError(("not_whole", k, c))
+        raise ValueError(f"not_whole {k}/{c}")
     return k // c
 
 
-def find(lines: list[str], name: str) -> tuple[int, int]:
+def _find(lines: list[str], name: str) -> tuple[int, int]:
     kept = _solved([_read(line.split(" ")) for line in lines])
     row = kept.get(name)
     if row is None or len(row[0]) != 1:
-        raise ValueError(("cannot_place", name))
+        raise ValueError(f"cannot_place {name}")
     coeffs, x, y = row
     return _whole(x, coeffs[name]), _whole(y, coeffs[name])
 
@@ -106,8 +106,8 @@ def _written(place: tuple[int, int]) -> str:
 
 
 def part_one(path: str) -> str:
-    return _written(find(_lines(path), "SHOVEL"))
+    return _written(_find(_lines(path), "SHOVEL"))
 
 
 def part_two(path: str) -> str:
-    return _written(find(_lines(path), "X"))
+    return _written(_find(_lines(path), "X"))

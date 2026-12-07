@@ -1,3 +1,5 @@
+package main
+
 // Advent of Code 2026, Day 7 — Go comparison implementation.
 //
 // The same method as the B# solution: every line is an equation over the
@@ -6,7 +8,6 @@
 // it, which is the name B# keeps it for while a row holds 32 names or fewer
 // (BEAM key order); on the real input no row holds more than 9. The largest
 // intermediate value there needs 22 bits, so int is wide enough.
-package main
 
 import (
 	"fmt"
@@ -118,23 +119,22 @@ func day07Cancel(row, by day07Row, n string) day07Row {
 	return day07Row{c, x, y}
 }
 
-// The smallest name in coeffs that wanted accepts, or "" if none.
-func day07Smallest(coeffs map[string]int, wanted func(string) bool) string {
-	first := ""
+// The smallest name in coeffs that wanted accepts; ok is false if none is.
+func day07Smallest(coeffs map[string]int, wanted func(string) bool) (first string, ok bool) {
 	for n := range coeffs {
-		if wanted(n) && (first == "" || n < first) {
-			first = n
+		if wanted(n) && (!ok || n < first) {
+			first, ok = n, true
 		}
 	}
-	return first
+	return first, ok
 }
 
 func day07Solved(rows []day07Row) map[string]day07Row {
 	kept := make(map[string]day07Row)
 	for _, row := range rows {
 		for {
-			n := day07Smallest(row.coeffs, func(k string) bool { _, ok := kept[k]; return ok })
-			if n == "" {
+			n, ok := day07Smallest(row.coeffs, func(k string) bool { _, ok := kept[k]; return ok })
+			if !ok {
 				break
 			}
 			row = day07Cancel(row, kept[n], n)
@@ -145,7 +145,7 @@ func day07Solved(rows []day07Row) map[string]day07Row {
 			}
 			continue
 		}
-		n := day07Smallest(row.coeffs, func(string) bool { return true })
+		n, _ := day07Smallest(row.coeffs, func(string) bool { return true })
 		for k, r := range kept {
 			if _, ok := r.coeffs[n]; ok {
 				kept[k] = day07Cancel(r, row, n)
