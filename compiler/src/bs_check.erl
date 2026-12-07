@@ -1888,13 +1888,25 @@ guard_row(_) ->
 guard_row_names() ->
     [qualified_name(Mod, Fun) || {Mod, Fun, _} <- maps:keys(guard_rows())].
 
-%% The errors an admitted call's typing keeps are the ones about a row: its
-%% arguments and its arity. Anything else under it reads as it does beside it.
-row_error({error, _, _, {arg_not_accepted, Callee, _, _, _}}) ->
-    lists:member(Callee, guard_row_names());
-row_error({error, _, _, {unknown_reserved_operation, Q, Op, _, _}}) ->
-    lists:member(qualified_name(Q, Op), guard_row_names());
+%% Typing an admitted call keeps every error under it, as a body would, save
+%% one: a BEAM guard BIF needs no `using` in a guard (F41), so `:erlang.abs`
+%% reads the same inside `Set.Has` as beside it.
+row_error({error, _, _, {unknown_callee, Shown, Got}}) ->
+    not guard_bif_name(Shown, Got);
+row_error({error, _, _, {Tag, Shown, Got, _}}) when Tag =:= arity_mismatch;
+                                                    Tag =:= arity_not_declared ->
+    not guard_bif_name(Shown, Got);
+row_error({error, _, _, _}) ->
+    true;
 row_error(_) ->
+    false.
+
+guard_bif_name(Shown, Arity) when is_atom(Shown) ->
+    case atom_to_list(Shown) of
+        ":erlang." ++ Fun -> erl_internal:guard_bif(list_to_atom(Fun), Arity);
+        _                 -> false
+    end;
+guard_bif_name(_, _) ->
     false.
 
 %% Only operations the checker admitted reach the emitter, so a missing row

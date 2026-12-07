@@ -43,7 +43,13 @@
 # `is_map_key` over a list fails the guard quietly instead of refusing. P14
 # hands an admitted call a user function, in a comprehension's `when`: the walk
 # stops at the call it admits, so without a second look `Big` went unrefused
-# and the comprehension compiled and ran.
+# and the comprehension compiled and ran. P15 is `Set.Has(s)`: a wrong arity is
+# the row's own arity error, not advice to move the call into the body. P16 is
+# an undeclared guard BIF inside `Set.Has`, which must read as it does beside
+# it — compiled and run — and not as the body's `nothing declares`. P17 looks a
+# tuple up in a `set<int>`, in a comprehension's `when`: a body refuses a lookup
+# that can never succeed, and a guard that kept only some of the admitted call's
+# errors answered 0 instead.
 
 set -euo pipefail
 
@@ -110,12 +116,22 @@ judge() {
   refused 13 "Check hands Set.Has an argument it does not accept"
   # P14: an admitted call does not admit what it is handed.
   refused 14 "Count calls Big in a guard"
+  # P15: a wrong arity is the row's arity error.
+  refused 15 "In calls Set.Has/1, and \`Set.Has\` takes 2 arguments"
+  # P16: a guard BIF inside an admitted call compiles and runs.
+  p="$(cat "$dir/P16.out")"
+  case "$p" in
+    ":three") ;;
+    *) echo "P16: a guard BIF inside Set.Has did not compile and run (got '$p', wanted exactly ':three') — beside Set.Has it does" ;;
+  esac
+  # P17: a lookup that can never succeed is refused in a guard as in a body.
+  refused 17 "Count has Set.Has look for (int, int) in a collection whose keys are int"
 }
 
 probe() {
   local dir="$1"
   mkdir -p "$dir/P1" "$dir/P2" "$dir/P3/Helper" "$dir/P4" "$dir/P5" "$dir/P6" "$dir/P7" "$dir/P8" \
-           "$dir/P9" "$dir/P10" "$dir/P11" "$dir/P12" "$dir/P13" "$dir/P14"
+           "$dir/P9" "$dir/P10" "$dir/P11" "$dir/P12" "$dir/P13" "$dir/P14" "$dir/P15" "$dir/P16" "$dir/P17"
   # P1 — a local call in a clause guard (63b).
   printf 'module P1\n\npublic atom IsAdmin(int u)\nIsAdmin(1) -> :yes\nIsAdmin(_) -> :no\n\npublic atom Check(int u)\nCheck(u) when IsAdmin(u) == :yes -> :admin\nCheck(_) -> :ordinary\n' > "$dir/P1/p1.bs"
   # P2 — the same call in a switch-arm guard.
@@ -145,8 +161,14 @@ probe() {
   printf 'module P13\n\npublic atom Check(list<int> xs)\nCheck(xs) when Set.Has(xs, 1) -> :seen\nCheck(_) -> :unseen\n' > "$dir/P13/p13.bs"
   # P14 — NESTED: a user call inside an admitted one, in a comprehension when.
   printf 'module P14\n\npublic int Check(list<int> xs)\nCheck(xs) -> Count(Set.FromList(xs), xs)\n\nprivate int Count(set<int> s, list<int> xs)\nCount(s, xs) -> List.Length([x for x in xs when Set.Has(s, Big(x))])\n\nprivate int Big(int n)\nBig(n) -> n * 10\n' > "$dir/P14/p14.bs"
+  # P15 — ARITY: Set.Has with one argument.
+  printf 'module P15\n\npublic atom Check(list<int> xs)\nCheck(xs) -> In(Set.FromList(xs))\n\nprivate atom In(set<int> s)\nIn(s) when Set.Has(s) -> :three\nIn(_) -> :none\n' > "$dir/P15/p15.bs"
+  # P16 — BIF: an undeclared guard BIF inside Set.Has. Compiles and runs.
+  printf 'module P16\n\npublic atom Check(list<int> xs)\nCheck(xs) -> In(Set.FromList(xs), -3)\n\nprivate atom In(set<int> s, int n)\nIn(s, n) when Set.Has(s, :erlang.abs(n)) -> :three\nIn(_, _) -> :none\n' > "$dir/P16/p16.bs"
+  # P17 — NEVER FOUND: a tuple sought in a set<int>, in a comprehension when.
+  printf 'module P17\n\npublic int Check(list<int> xs)\nCheck(xs) -> Count(Set.FromList(xs), xs)\n\nprivate int Count(set<int> s, list<int> xs)\nCount(s, xs) -> List.Length([x for x in xs when Set.Has(s, (x, x))])\n' > "$dir/P17/p17.bs"
   local n
-  for n in 1 2 3 4 5 6 12 13; do
+  for n in 1 2 3 4 5 6 12 13 15; do
     "$BSC" --src-root "$dir" "$dir/P$n" > "$dir/P$n.out" 2>&1 || true
   done
   "$BSC" --src-root "$dir" "$dir/P7" Check '"abcd"' > "$dir/P7.out" 2>&1 || true
@@ -155,10 +177,12 @@ probe() {
   "$BSC" --src-root "$dir" "$dir/P10" Check '[1, 2, 3]' > "$dir/P10.out" 2>&1 || true
   "$BSC" --src-root "$dir" "$dir/P11" Check '[1, 2, 3, 7]' > "$dir/P11.out" 2>&1 || true
   "$BSC" --src-root "$dir" "$dir/P14" Check '[1, 2, 3]' > "$dir/P14.out" 2>&1 || true
+  "$BSC" --src-root "$dir" "$dir/P16" Check '[1, 2, 3]' > "$dir/P16.out" 2>&1 || true
+  "$BSC" --src-root "$dir" "$dir/P17" Check '[1, 2, 3]' > "$dir/P17.out" 2>&1 || true
 }
 
 # ---------------------------------------------------------------------------
-# --self-test — twelve defects and one correct form. A check that fires on
+# --self-test — fifteen defects and one correct form. A check that fires on
 # everything passes the red half and is worthless, so the green half is not
 # optional.
 #
@@ -176,6 +200,9 @@ probe() {
 #   get_admitted Map.Get admitted along with the five, so it runs
 #   untyped      Set.Has over a list compiles, and the guard quietly fails
 #   nested       an admitted call's arguments go unwalked: P14 compiles and runs
+#   arity_moved  a wrong arity is told to move the call into the body (P15)
+#   bif_split    a guard BIF is refused inside Set.Has, accepted beside it (P16)
+#   never_found  a lookup that can never succeed compiles and answers 0 (P17)
 # ---------------------------------------------------------------------------
 if [ "${1:-}" = "--self-test" ]; then
   W="$(mktemp -d)"; trap 'rm -rf "$W"' EXIT
@@ -218,6 +245,16 @@ $BODY"
     Check([n, ..]) -> ..."
   NEST="p14.bs:7:60: error: Count calls Big in a guard
 $BODY"
+  ARITY="p15.bs:7:15: error: In calls Set.Has/1, and \`Set.Has\` takes 2 arguments
+  the operations under a reserved qualifier are the compiler's own,
+  so the arity is fixed rather than overloadable."
+  MOVED="p15.bs:7:15: error: In calls Set.Has in a guard
+$BODY"
+  UNDECL="p16.bs:7:26: error: In calls :erlang.abs/1, which nothing declares
+  every function has a signature. Write one, or fix the name."
+  NEVER="p17.bs:7:52: error: Count has Set.Has look for (int, int) in a collection whose keys are int
+  argument 2 can never equal one of them, so the answer is fixed
+  before the program runs."
   STD9="p9.bs:7:15: error: In calls Set.Has in a guard
 $BODY"
   STD10="p10.bs:8:15: error: Pick calls Set.Has in a guard
@@ -235,23 +272,28 @@ $BODY"
     printf '%s' "${10}" > "$W/$1/P9.out"; printf '%s' "${11}" > "$W/$1/P10.out"
     printf '%s' "${12}" > "$W/$1/P11.out"; printf '%s' "${13}" > "$W/$1/P12.out"
     printf '%s' "${14}" > "$W/$1/P13.out"; printf '%s' "${15}" > "$W/$1/P14.out"
+    printf '%s' "${16}" > "$W/$1/P15.out"; printf '%s' "${17}" > "$W/$1/P16.out"
+    printf '%s' "${18}" > "$W/$1/P17.out"
   }
   F85_GOOD=(":three" ":stocked" "2" "$GET" "$ARG" "$NEST")
-  stub good        "$LOCAL" "$ARM"  "$QUAL" "$FOREIGN" "$PIPE" "$INST" ":long" ":admin" "${F85_GOOD[@]}"
-  stub leak        "$RAW1"  "$RAW2" "$RAW3" "$RAW4"    "$RAW5" "$RAW6" ":long" ":admin" "${F85_GOOD[@]}"
-  stub silent      ":admin" ":admin" ":admin" ":long"  ":admin" ":one" ":long" ":admin" "${F85_GOOD[@]}"
-  stub wrong       "$SWITCH" "$SWITCH" "$SWITCH" "$SWITCH" "$SWITCH" "$SWITCH" ":long" ":admin" "${F85_GOOD[@]}"
-  stub half        "$LOCAL" "$RAW2" "$QUAL" "$FOREIGN" "$PIPE" "$INST" ":long" ":admin" "${F85_GOOD[@]}"
-  stub bif_refused "$LOCAL" "$ARM"  "$QUAL" "$FOREIGN" "$PIPE" "$INST" "$BIFNO" ":admin" "${F85_GOOD[@]}"
-  stub cry_wolf    "$LOCAL" "$ARM"  "$QUAL" "$FOREIGN" "$PIPE" "$INST" ":long" "$CTLNO" "${F85_GOOD[@]}"
-  stub std_refused "$LOCAL" "$ARM"  "$QUAL" "$FOREIGN" "$PIPE" "$INST" ":long" ":admin" "$STD9" "$STD10" "$STD11" "$GET" "$ARG" "$NEST"
-  stub is_key_leak "$LOCAL" "$ARM"  "$QUAL" "$FOREIGN" "$PIPE" "$INST" ":long" ":admin" "$LEAK9" "$LEAK10" "2" "$GET" "$ARG" "$NEST"
-  stub arm_missed  "$LOCAL" "$ARM"  "$QUAL" "$FOREIGN" "$PIPE" "$INST" ":long" ":admin" ":three" "$STD10" "2" "$GET" "$ARG" "$NEST"
-  stub get_admitted "$LOCAL" "$ARM" "$QUAL" "$FOREIGN" "$PIPE" "$INST" ":long" ":admin" ":three" ":stocked" "2" "" "$ARG" "$NEST"
-  stub untyped     "$LOCAL" "$ARM"  "$QUAL" "$FOREIGN" "$PIPE" "$INST" ":long" ":admin" ":three" ":stocked" "2" "$GET" "" "$NEST"
-  stub nested      "$LOCAL" "$ARM"  "$QUAL" "$FOREIGN" "$PIPE" "$INST" ":long" ":admin" ":three" ":stocked" "2" "$GET" "$ARG" "0"
+  stub good        "$LOCAL" "$ARM"  "$QUAL" "$FOREIGN" "$PIPE" "$INST" ":long" ":admin" "${F85_GOOD[@]}" "$ARITY" ":three" "$NEVER"
+  stub leak        "$RAW1"  "$RAW2" "$RAW3" "$RAW4"    "$RAW5" "$RAW6" ":long" ":admin" "${F85_GOOD[@]}" "$ARITY" ":three" "$NEVER"
+  stub silent      ":admin" ":admin" ":admin" ":long"  ":admin" ":one" ":long" ":admin" "${F85_GOOD[@]}" "$ARITY" ":three" "$NEVER"
+  stub wrong       "$SWITCH" "$SWITCH" "$SWITCH" "$SWITCH" "$SWITCH" "$SWITCH" ":long" ":admin" "${F85_GOOD[@]}" "$ARITY" ":three" "$NEVER"
+  stub half        "$LOCAL" "$RAW2" "$QUAL" "$FOREIGN" "$PIPE" "$INST" ":long" ":admin" "${F85_GOOD[@]}" "$ARITY" ":three" "$NEVER"
+  stub bif_refused "$LOCAL" "$ARM"  "$QUAL" "$FOREIGN" "$PIPE" "$INST" "$BIFNO" ":admin" "${F85_GOOD[@]}" "$ARITY" ":three" "$NEVER"
+  stub cry_wolf    "$LOCAL" "$ARM"  "$QUAL" "$FOREIGN" "$PIPE" "$INST" ":long" "$CTLNO" "${F85_GOOD[@]}" "$ARITY" ":three" "$NEVER"
+  stub std_refused "$LOCAL" "$ARM"  "$QUAL" "$FOREIGN" "$PIPE" "$INST" ":long" ":admin" "$STD9" "$STD10" "$STD11" "$GET" "$ARG" "$NEST" "$ARITY" ":three" "$NEVER"
+  stub is_key_leak "$LOCAL" "$ARM"  "$QUAL" "$FOREIGN" "$PIPE" "$INST" ":long" ":admin" "$LEAK9" "$LEAK10" "2" "$GET" "$ARG" "$NEST" "$ARITY" ":three" "$NEVER"
+  stub arm_missed  "$LOCAL" "$ARM"  "$QUAL" "$FOREIGN" "$PIPE" "$INST" ":long" ":admin" ":three" "$STD10" "2" "$GET" "$ARG" "$NEST" "$ARITY" ":three" "$NEVER"
+  stub get_admitted "$LOCAL" "$ARM" "$QUAL" "$FOREIGN" "$PIPE" "$INST" ":long" ":admin" ":three" ":stocked" "2" "" "$ARG" "$NEST" "$ARITY" ":three" "$NEVER"
+  stub untyped     "$LOCAL" "$ARM"  "$QUAL" "$FOREIGN" "$PIPE" "$INST" ":long" ":admin" ":three" ":stocked" "2" "$GET" "" "$NEST" "$ARITY" ":three" "$NEVER"
+  stub arity_moved "$LOCAL" "$ARM"  "$QUAL" "$FOREIGN" "$PIPE" "$INST" ":long" ":admin" ":three" ":stocked" "2" "$GET" "$ARG" "$NEST" "$MOVED" ":three" "$NEVER"
+  stub bif_split   "$LOCAL" "$ARM"  "$QUAL" "$FOREIGN" "$PIPE" "$INST" ":long" ":admin" ":three" ":stocked" "2" "$GET" "$ARG" "$NEST" "$ARITY" "$UNDECL" "$NEVER"
+  stub never_found "$LOCAL" "$ARM"  "$QUAL" "$FOREIGN" "$PIPE" "$INST" ":long" ":admin" ":three" ":stocked" "2" "$GET" "$ARG" "$NEST" "$ARITY" ":three" "0"
+  stub nested      "$LOCAL" "$ARM"  "$QUAL" "$FOREIGN" "$PIPE" "$INST" ":long" ":admin" ":three" ":stocked" "2" "$GET" "$ARG" "0" "$ARITY" ":three" "$NEVER"
 
-  for bad in leak silent wrong half bif_refused cry_wolf std_refused is_key_leak arm_missed get_admitted untyped nested; do
+  for bad in leak silent wrong half bif_refused cry_wolf std_refused is_key_leak arm_missed get_admitted untyped nested arity_moved bif_split never_found; do
     if [ -z "$(judge "$W/$bad")" ]; then
       echo "  x SELF-TEST: '$bad' produced no complaint - the gate cannot see it"; fail=1
     else
@@ -264,7 +306,7 @@ $BODY"
     echo "  ok green on the correct form"
   fi
   [ "$fail" -eq 0 ] || { echo "self-test FAILED"; exit 1; }
-  echo "self-test passed: twelve defects seen, correct form accepted"
+  echo "self-test passed: fifteen defects seen, correct form accepted"
   exit 0
 fi
 

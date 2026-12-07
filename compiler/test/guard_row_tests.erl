@@ -223,6 +223,14 @@ the_wrong_argument_is_refused_in_every_position_test_() ->
                    errors(in_position(P, "Set.Has(xs, 1)")))
      || P <- positions()].
 
+%% F85.15 — every error a body gives about an admitted call is kept in a
+%% guard: a lookup that can never succeed is refused, not left to answer false.
+a_lookup_that_never_succeeds_is_refused_in_every_position_test_() ->
+    [?_assertMatch([{error, _, 'Pick', {sought_never_found, 'Set.Has', 2, _, _, _, _}}],
+                   [E || E = {error, _, _, {sought_never_found, _, _, _, _, _, _}}
+                             <- errors(in_position(P, "Set.Has(s, (n, n))"))])
+     || P <- positions()].
+
 a_guard_call_credits_nothing_in_an_arm_test() ->
     Src = "module Bare\n"
           "public atom Pick(set<int> s, int n)\n"
