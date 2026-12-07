@@ -1053,7 +1053,7 @@ expr({e_qcall, L, Mod, Fn, As}, C) ->
         true ->
             Key = row_key(Mod, Fn, length(As), L, C),
             Es = [expr(A, C) || A <- As],
-            case bs_check:standard_target(Key) of
+            case guard_target(Key, C) of
                 {TMod, TFn} ->
                     {call, L, {remote, L, {atom, L, TMod}, {atom, L, TFn}},
                      otp_args(Key, Es, L)};
@@ -2119,6 +2119,16 @@ row_key(Mod, Fn, Arity, L, C) ->
     case find_note(erows, L, C) of
         {ok, Key} -> Key;
         error     -> {Mod, Fn, Arity}
+    end.
+
+%% In a guard, or a comprehension's `when`, a row the checker admitted there
+%% (F85) is the BEAM guard function `bs_check:guard_rows/0` names: `Has` lowers
+%% to `maps:is_key/2` in a body, which `erlc` refuses in a guard. The argument
+%% order is the row's either way, since `is_map_key/2` takes the key first too.
+guard_target(Key, C) ->
+    case maps:get(in_guard, C, false) of
+        true  -> maps:get(Key, bs_check:guard_rows(), bs_check:standard_target(Key));
+        false -> bs_check:standard_target(Key)
     end.
 
 %% B#'s argument order where OTP's differs. `lists:foldl` and `lists:foldr`

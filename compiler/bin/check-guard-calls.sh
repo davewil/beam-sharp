@@ -31,6 +31,16 @@
 # comparison guard 63b used as its control. Both must compile AND RUN, with
 # their value asserted exactly — this repo has shipped a check that asserted
 # an absence against a run that never compiled.
+#
+# F85 (ticket 132): FIVE STANDARD OPERATIONS ARE ADMITTED. `Set.Has`, `Map.Has`,
+# `Set.Size`, `Map.Size` and `List.Length` compile to BEAM guard functions and
+# may run in a guard. P9-P11 put `Set.Has` in each guard position — a clause, a
+# switch arm, a comprehension's `when` — and must compile AND RUN: the check can
+# admit the call while the emitter still writes `maps:is_key`, which `erlc`
+# refuses in a guard, so only a run proves the pair. P12 is `Map.Get`, held by
+# the ticket and the plausible over-admission (`map_get` IS a guard function).
+# P13 hands `Set.Has` a list: a guard that is never typed would compile it, and
+# `is_map_key` over a list fails the guard quietly instead of refusing.
 
 set -euo pipefail
 
@@ -77,11 +87,30 @@ judge() {
     ":admin") ;;
     *) echo "P8: the comparison control did not compile and run (got '$p', wanted exactly ':admin') — the probes above measured nothing" ;;
   esac
+  # P9-P11: an admitted standard operation compiles and runs in each position.
+  admitted() {
+    local n="$1" want="$2" where="$3"
+    p="$(cat "$dir/P$n.out")"
+    case "$p" in
+      "$want") ;;
+      *"in a guard"*) echo "P$n: Set.Has in $where was REFUSED (got '$p') — ticket 132 admits it" ;;
+      *"$RELAY"*) echo "P$n: Set.Has in $where reached erlc as an illegal guard (got '$p') — the emitter must write is_map_key, not maps:is_key" ;;
+      *) echo "P$n: Set.Has in $where did not compile and run (got '$p', wanted exactly '$want')" ;;
+    esac
+  }
+  admitted 9 ":three" "a clause guard"
+  admitted 10 ":stocked" "a switch-arm guard"
+  admitted 11 "2" "a comprehension's when"
+  # P12: Map.Get stays refused — the held operation.
+  refused 12 "Check calls Map.Get in a guard"
+  # P13: an admitted call's argument is typed in the guard.
+  refused 13 "Check hands Set.Has an argument it does not accept"
 }
 
 probe() {
   local dir="$1"
-  mkdir -p "$dir/P1" "$dir/P2" "$dir/P3/Helper" "$dir/P4" "$dir/P5" "$dir/P6" "$dir/P7" "$dir/P8"
+  mkdir -p "$dir/P1" "$dir/P2" "$dir/P3/Helper" "$dir/P4" "$dir/P5" "$dir/P6" "$dir/P7" "$dir/P8" \
+           "$dir/P9" "$dir/P10" "$dir/P11" "$dir/P12" "$dir/P13"
   # P1 — a local call in a clause guard (63b).
   printf 'module P1\n\npublic atom IsAdmin(int u)\nIsAdmin(1) -> :yes\nIsAdmin(_) -> :no\n\npublic atom Check(int u)\nCheck(u) when IsAdmin(u) == :yes -> :admin\nCheck(_) -> :ordinary\n' > "$dir/P1/p1.bs"
   # P2 — the same call in a switch-arm guard.
@@ -99,12 +128,25 @@ probe() {
   printf 'module P7\n\nusing :erlang {\n    int byte_size(binary b)\n}\n\npublic atom Check(binary b)\nCheck(b) when :erlang.byte_size(b) > 2 -> :long\nCheck(_) -> :short\n' > "$dir/P7/p7.bs"
   # P8 — CONTROL: the comparison guard. Compiles and runs.
   printf 'module P8\n\npublic atom Check(int u)\nCheck(u) when u == 1 -> :admin\nCheck(_) -> :ordinary\n' > "$dir/P8/p8.bs"
+  # P9 — ADMITTED: Set.Has in a clause guard. Compiles and runs.
+  printf 'module P9\n\npublic atom Check(list<int> xs)\nCheck(xs) -> In(Set.FromList(xs))\n\nprivate atom In(set<int> s)\nIn(s) when Set.Has(s, 3) -> :three\nIn(_) -> :none\n' > "$dir/P9/p9.bs"
+  # P10 — ADMITTED: Set.Has in a switch-arm guard. Compiles and runs.
+  printf 'module P10\n\npublic atom Check(list<int> xs)\nCheck(xs) -> Pick(Set.FromList(xs), 3)\n\nprivate atom Pick(set<int> s, int n)\nPick(s, n) -> n switch {\n    i when Set.Has(s, i) => :stocked,\n    _ => :missing\n}\n' > "$dir/P10/p10.bs"
+  # P11 — ADMITTED: Set.Has in a comprehension when. Compiles and runs.
+  printf 'module P11\n\npublic int Check(list<int> xs)\nCheck(xs) -> Count(Set.FromList(xs), xs)\n\nprivate int Count(set<int> s, list<int> xs)\nCount(s, xs) -> List.Length([x for x in xs when Set.Has(s, x + 1)])\n' > "$dir/P11/p11.bs"
+  # P12 — HELD: Map.Get in a guard is refused.
+  printf 'module P12\n\npublic atom Check(map<string, int> m)\nCheck(m) when Map.Get(m, "tea") == 1 -> :cheap\nCheck(_) -> :dear\n' > "$dir/P12/p12.bs"
+  # P13 — TYPED: Set.Has handed a list is refused.
+  printf 'module P13\n\npublic atom Check(list<int> xs)\nCheck(xs) when Set.Has(xs, 1) -> :seen\nCheck(_) -> :unseen\n' > "$dir/P13/p13.bs"
   local n
-  for n in 1 2 3 4 5 6; do
+  for n in 1 2 3 4 5 6 12 13; do
     "$BSC" --src-root "$dir" "$dir/P$n" > "$dir/P$n.out" 2>&1 || true
   done
   "$BSC" --src-root "$dir" "$dir/P7" Check '"abcd"' > "$dir/P7.out" 2>&1 || true
   "$BSC" --src-root "$dir" "$dir/P8" Check 1 > "$dir/P8.out" 2>&1 || true
+  "$BSC" --src-root "$dir" "$dir/P9" Check '[1, 2, 3]' > "$dir/P9.out" 2>&1 || true
+  "$BSC" --src-root "$dir" "$dir/P10" Check '[1, 2, 3]' > "$dir/P10.out" 2>&1 || true
+  "$BSC" --src-root "$dir" "$dir/P11" Check '[1, 2, 3, 7]' > "$dir/P11.out" 2>&1 || true
 }
 
 # ---------------------------------------------------------------------------
@@ -119,6 +161,12 @@ probe() {
 #                defect a refusal wired only in the clause walk produces
 #   bif_refused  every foreign call refused, including the guard BIF (P7)
 #   cry_wolf     the comparison control is refused too
+#   std_refused  today's text before F85: Set.Has refused in every position
+#   is_key_leak  the check admits Set.Has but the emitter writes maps:is_key,
+#                so erlc's report reaches the author
+#   arm_missed   admitted in a clause and a comprehension, refused in the arm
+#   get_admitted Map.Get admitted along with the five, so it runs
+#   untyped      Set.Has over a list compiles, and the guard quietly fails
 # ---------------------------------------------------------------------------
 if [ "${1:-}" = "--self-test" ]; then
   W="$(mktemp -d)"; trap 'rm -rf "$W"' EXIT
@@ -151,22 +199,44 @@ $BODY"
   SWITCH="p1.bs:8:15: error: Check has a switch in a guard"
   BIFNO="p7.bs:8:15: error: Check calls :erlang.byte_size in a guard"
   CTLNO="p8.bs:4:15: error: Check calls u in a guard"
+  GET="p12.bs:4:15: error: Check calls Map.Get in a guard
+$BODY"
+  ARG="p13.bs:4:15: error: Check hands Set.Has an argument it does not accept
+  argument 1 is not covered by Set.Has's declared type:
+    list<int>"
+  STD9="p9.bs:7:12: error: In calls Set.Has in a guard
+$BODY"
+  STD10="p10.bs:8:12: error: Pick calls Set.Has in a guard
+$BODY"
+  STD11="p11.bs:7:48: error: Count calls Set.Has in a guard
+$BODY"
+  LEAK9="compile: p9.bs:7:12: illegal guard expression"
+  LEAK10="compile: p10.bs:8:12: illegal guard expression"
   stub() {
     mkdir -p "$W/$1"
     printf '%s' "$2" > "$W/$1/P1.out"; printf '%s' "$3" > "$W/$1/P2.out"
     printf '%s' "$4" > "$W/$1/P3.out"; printf '%s' "$5" > "$W/$1/P4.out"
     printf '%s' "$6" > "$W/$1/P5.out"; printf '%s' "$7" > "$W/$1/P6.out"
     printf '%s' "$8" > "$W/$1/P7.out"; printf '%s' "$9" > "$W/$1/P8.out"
+    printf '%s' "${10}" > "$W/$1/P9.out"; printf '%s' "${11}" > "$W/$1/P10.out"
+    printf '%s' "${12}" > "$W/$1/P11.out"; printf '%s' "${13}" > "$W/$1/P12.out"
+    printf '%s' "${14}" > "$W/$1/P13.out"
   }
-  stub good        "$LOCAL" "$ARM"  "$QUAL" "$FOREIGN" "$PIPE" "$INST" ":long" ":admin"
-  stub leak        "$RAW1"  "$RAW2" "$RAW3" "$RAW4"    "$RAW5" "$RAW6" ":long" ":admin"
-  stub silent      ":admin" ":admin" ":admin" ":long"  ":admin" ":one" ":long" ":admin"
-  stub wrong       "$SWITCH" "$SWITCH" "$SWITCH" "$SWITCH" "$SWITCH" "$SWITCH" ":long" ":admin"
-  stub half        "$LOCAL" "$RAW2" "$QUAL" "$FOREIGN" "$PIPE" "$INST" ":long" ":admin"
-  stub bif_refused "$LOCAL" "$ARM"  "$QUAL" "$FOREIGN" "$PIPE" "$INST" "$BIFNO" ":admin"
-  stub cry_wolf    "$LOCAL" "$ARM"  "$QUAL" "$FOREIGN" "$PIPE" "$INST" ":long" "$CTLNO"
+  NEW_OK=(":three" ":stocked" "2" "$GET" "$ARG")
+  stub good        "$LOCAL" "$ARM"  "$QUAL" "$FOREIGN" "$PIPE" "$INST" ":long" ":admin" "${NEW_OK[@]}"
+  stub leak        "$RAW1"  "$RAW2" "$RAW3" "$RAW4"    "$RAW5" "$RAW6" ":long" ":admin" "${NEW_OK[@]}"
+  stub silent      ":admin" ":admin" ":admin" ":long"  ":admin" ":one" ":long" ":admin" "${NEW_OK[@]}"
+  stub wrong       "$SWITCH" "$SWITCH" "$SWITCH" "$SWITCH" "$SWITCH" "$SWITCH" ":long" ":admin" "${NEW_OK[@]}"
+  stub half        "$LOCAL" "$RAW2" "$QUAL" "$FOREIGN" "$PIPE" "$INST" ":long" ":admin" "${NEW_OK[@]}"
+  stub bif_refused "$LOCAL" "$ARM"  "$QUAL" "$FOREIGN" "$PIPE" "$INST" "$BIFNO" ":admin" "${NEW_OK[@]}"
+  stub cry_wolf    "$LOCAL" "$ARM"  "$QUAL" "$FOREIGN" "$PIPE" "$INST" ":long" "$CTLNO" "${NEW_OK[@]}"
+  stub std_refused "$LOCAL" "$ARM"  "$QUAL" "$FOREIGN" "$PIPE" "$INST" ":long" ":admin" "$STD9" "$STD10" "$STD11" "$GET" "$ARG"
+  stub is_key_leak "$LOCAL" "$ARM"  "$QUAL" "$FOREIGN" "$PIPE" "$INST" ":long" ":admin" "$LEAK9" "$LEAK10" "2" "$GET" "$ARG"
+  stub arm_missed  "$LOCAL" "$ARM"  "$QUAL" "$FOREIGN" "$PIPE" "$INST" ":long" ":admin" ":three" "$STD10" "2" "$GET" "$ARG"
+  stub get_admitted "$LOCAL" "$ARM" "$QUAL" "$FOREIGN" "$PIPE" "$INST" ":long" ":admin" ":three" ":stocked" "2" ":dear" "$ARG"
+  stub untyped     "$LOCAL" "$ARM"  "$QUAL" "$FOREIGN" "$PIPE" "$INST" ":long" ":admin" ":three" ":stocked" "2" "$GET" ":unseen"
 
-  for bad in leak silent wrong half bif_refused cry_wolf; do
+  for bad in leak silent wrong half bif_refused cry_wolf std_refused is_key_leak arm_missed get_admitted untyped; do
     if [ -z "$(judge "$W/$bad")" ]; then
       echo "  x SELF-TEST: '$bad' produced no complaint - the gate cannot see it"; fail=1
     else
@@ -179,7 +249,7 @@ $BODY"
     echo "  ok green on the correct form"
   fi
   [ "$fail" -eq 0 ] || { echo "self-test FAILED"; exit 1; }
-  echo "self-test passed: six defects seen, correct form accepted"
+  echo "self-test passed: eleven defects seen, correct form accepted"
   exit 0
 fi
 
@@ -188,4 +258,4 @@ W="$(mktemp -d)"; trap 'rm -rf "$W"' EXIT
 probe "$W"
 out="$(judge "$W")"
 if [ -n "$out" ]; then echo "$out"; exit 1; fi
-echo "  ok         every call form in a guard is refused in B#'s voice; a guard BIF and a comparison still run"
+echo "  ok         every call form in a guard is refused in B#'s voice; a guard BIF, a comparison and the five admitted standard operations run"

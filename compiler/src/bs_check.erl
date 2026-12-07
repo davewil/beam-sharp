@@ -23,7 +23,8 @@
 -export([clause_accepts/2]).
 %% The emitter lowers each reserved call to its row's target and emits only
 %% operations admitted by the checker.
--export([reserved_qualifiers/0, reserved_table/0, standard_target/1, standard_order/1]).
+-export([reserved_qualifiers/0, reserved_table/0, standard_target/1, standard_order/1,
+         guard_rows/0]).
 %% The emitter builds `ParseAtom<T>` arms from the admitted member list.
 -export([parse_atom_members/1, built_obligations/0, codegen_obligations/0]).
 
@@ -1863,6 +1864,25 @@ declared_sig(Key) ->
         false -> none
     end.
 
+%% The standard operations a guard may use, and the BEAM guard function each one
+%% is in a guard. Each compiles to a guard function and cannot fail on a value
+%% of its declared type, so a guard using one behaves as a body would. `Has`
+%% needs the entry: its row lowers to `maps:is_key/2`, which is not a guard
+%% function. `Map.Get` is held (ticket 132): a missing key crashes a body and
+%% only fails a guard. The check and the emitter both read this table.
+%% Rationale: compiler/features/F85-a-standard-operation-in-a-guard.md.
+guard_rows() ->
+    #{{'Set', 'Has', 2}     => {erlang, is_map_key},
+      {'Map', 'Has', 2}     => {erlang, is_map_key},
+      {'Set', 'Size', 1}    => {erlang, map_size},
+      {'Map', 'Size', 1}    => {erlang, map_size},
+      {'List', 'Length', 1} => {erlang, length}}.
+
+guard_row({e_qcall, _, Mod, Fun, Args}) ->
+    is_map_key({Mod, Fun, length(Args)}, guard_rows());
+guard_row(_) ->
+    false.
+
 %% Only operations the checker admitted reach the emitter, so a missing row
 %% crashes here rather than as an unmatched `reserved_form/1`.
 standard_target(Key) ->
@@ -2832,10 +2852,19 @@ mixed_guard_diags({guard, Expr}, Scope, Ctx) ->
     %% `guard_diags/2` owns illegal-call errors. Typing such calls can raise,
     %% including on inaccessible qualified modules; suppress those raises.
     try type_of(Expr, Scope, Ctx) of
-        {_, Diags} -> [in_guard(D, Ctx) || D <- Diags, keep_from_guard(D)]
+        {_, Diags} ->
+            Kept = [in_guard(D, Ctx) || D <- Diags, keep_from_guard(D)],
+            Kept ++ [D || D <- guard_row_diags(Expr, Scope, Ctx), not lists:member(D, Kept)]
     catch
         _:_ -> []
     end.
+
+%% A standard operation admitted in a guard (F85) is typed here, and all its
+%% errors kept: a guard over the wrong argument would otherwise fail quietly,
+%% where the same call in a body is refused.
+guard_row_diags(Expr, Scope, Ctx) ->
+    lists:append([[D || D <- element(2, type_of(Call, Scope, Ctx)), element(1, D) =:= error]
+                  || Call <- subtrees_of([e_qcall], Expr), guard_row(Call)]).
 
 in_guard({ihole, L, Part}, Ctx) when Part =/= string ->
     {error, L, Ctx#ctx.fname, {interp_in_guard, Part}};
@@ -2949,8 +2978,11 @@ guard_call({e_lambda, L, _, _}) ->
     [{L, lambda_in_guard}];
 guard_call({e_inst, L, Name, _TypeArgs, _Args}) ->
     [{L, {call_in_guard, Name}}];
-guard_call({e_qcall, L, Mod, Fun, _Args}) ->
-    [{L, {call_in_guard, qualified_name(Mod, Fun)}}];
+guard_call(Call = {e_qcall, L, Mod, Fun, _Args}) ->
+    case guard_row(Call) of
+        true  -> [];
+        false -> [{L, {call_in_guard, qualified_name(Mod, Fun)}}]
+    end;
 guard_call({e_foreign_call, L, erlang, Fun, Args}) ->
     case erl_internal:guard_bif(Fun, length(Args)) of
         true  -> [];
