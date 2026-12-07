@@ -2,7 +2,8 @@
 
 **Status**      **built 2026-12-06**, not closed — tests in `guard_row_tests` (seven red before the
                 implementation, the two "still refused" controls green; the nested-call cases
-                added after the first review, 18 red before their fix); `check-guard-calls.sh`
+                added after the first review, 18 red before their fix; the arity and foreign-BIF cases
+                after the second, 10 red before theirs); `check-guard-calls.sh`
                 gains P9–P14 and six self-test defects, red on P9, P10, P11 and P13 before the
                 build and on P14 before the nested-call fix
 **Implements**  [ticket 132](../../wayfinder/issues/132-a-standard-operation-in-a-guard.md): a guard, a
@@ -54,6 +55,12 @@ Below(_, _) -> 0
   comprehension's `when` it compiled and ran, `Map.Get` included. An admitted call now hands its
   arguments back to the walk. The foreign guard-BIF branch had the same hole since F41
   (`:erlang.length(Map.Keys(m))`), and takes the same fix.
+- **A row is admitted by name, and its typing keeps only a row's errors.** The second review
+  found two faults in the first cut. `Set.Has(s)` was not a row at arity 1, so it was told to move
+  into the body, when the fault is a missing argument; admitted by name, it gets the row's arity
+  error. And typing an admitted call kept every error under it, so an undeclared
+  `:erlang.abs(n)` was refused inside `Set.Has` and accepted beside it. `row_error/1` keeps only
+  `arg_not_accepted` and `unknown_reserved_operation` that name a row.
 - **The emitter.** In a guard, and in a comprehension's `when` (which shares the `in_guard`
   flag), an admitted row emits the table's guard function in place of the row's OTP function.
   This matters for `Has` only: `maps:is_key/2` is not a guard function and `erlc` refuses it in a
@@ -80,3 +87,6 @@ Below(_, _) -> 0
 | F85.9 | the CLI compiles and runs ticket 132's program with no `compile:` relay |
 | F85.10 | each of the five, and a false `Set.Has`, compiles and runs in a clause guard, a switch-arm guard and a comprehension's `when` |
 | F85.11 | a refused call inside an admitted one — a user call, `Map.Get`, `List.Sum`, `Enum.Sum`, `Map.Keys`, and one inside `:erlang.length` — is `call_in_guard` in every position |
+| F85.12 | a wrong arity (`Set.Has(s)`, `Set.Size(s, m)`, `List.Length()`) is `unknown_reserved_operation`, never `call_in_guard`, in every position |
+| F85.13 | a foreign guard BIF reads the same inside an admitted call as beside it, and the guard runs |
+| F85.14 | the wrong argument is `arg_not_accepted` in every position, and an arm whose only case is guarded is `switch_inexhaustive` |

@@ -1878,9 +1878,23 @@ guard_rows() ->
       {'Map', 'Size', 1}    => {erlang, map_size},
       {'List', 'Length', 1} => {erlang, length}}.
 
-guard_row({e_qcall, _, Mod, Fun, Args}) ->
-    is_map_key({Mod, Fun, length(Args)}, guard_rows());
+%% Admitted by name, at any arity: a wrong arity is then the row's own arity
+%% error, not advice to move a call that only lacks an argument.
+guard_row({e_qcall, _, Mod, Fun, _Args}) ->
+    lists:member(qualified_name(Mod, Fun), guard_row_names());
 guard_row(_) ->
+    false.
+
+guard_row_names() ->
+    [qualified_name(Mod, Fun) || {Mod, Fun, _} <- maps:keys(guard_rows())].
+
+%% The errors an admitted call's typing keeps are the ones about a row: its
+%% arguments and its arity. Anything else under it reads as it does beside it.
+row_error({error, _, _, {arg_not_accepted, Callee, _, _, _}}) ->
+    lists:member(Callee, guard_row_names());
+row_error({error, _, _, {unknown_reserved_operation, Q, Op, _, _}}) ->
+    lists:member(qualified_name(Q, Op), guard_row_names());
+row_error(_) ->
     false.
 
 %% Only operations the checker admitted reach the emitter, so a missing row
@@ -2865,7 +2879,7 @@ mixed_guard_diags({guard, Expr}, Scope, Ctx) ->
 guard_row_errors(Expr, Scope, Ctx) ->
     [D || Call <- subtrees_of([e_qcall], Expr), guard_row(Call),
           {_, Diags} <- [type_of(Call, Scope, Ctx)],
-          D = {error, _, _, _} <- Diags].
+          D <- Diags, row_error(D)].
 
 in_guard({ihole, L, Part}, Ctx) when Part =/= string ->
     {error, L, Ctx#ctx.fname, {interp_in_guard, Part}};

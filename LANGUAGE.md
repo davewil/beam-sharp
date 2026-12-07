@@ -322,7 +322,8 @@ and `List.Length`. Each is one of the BEAM's own guard functions under the stand
 can fail on a value of its declared type, so a guard that uses one behaves as a body would. They
 are admitted in a clause guard, a switch-arm guard and a comprehension's `when`, and their
 arguments are typed there. `Set.Has` over a `list<int>` is refused in a guard just as in a body.
-An admitted call does not admit what it is handed: `Set.Has(s, Big(n))` is refused for `Big`.
+An admitted call does not admit what it is handed: `Set.Has(s, Big(n))` is refused for `Big`, and
+`Set.Has(s)` is refused for its arity, as in a body.
 A guard call credits nothing toward exhaustiveness, so the clause after it is still required.
 Every other call stays refused, `Map.Get` included: a missing key crashes a body, and would only
 fail a guard.

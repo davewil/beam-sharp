@@ -183,6 +183,54 @@ nested() ->
      {"Set.Size(s) > Big(n)",              'Big'},
      {":erlang.length(Map.Keys(m)) > 1",   'Map.Keys'}].
 
+%% F85.12 — a wrong arity is the row's own arity error, in every position, and
+%% never the advice to move the call into the body.
+arities() ->
+    [{"Set.Has(s)",          'Has', 1},
+     {"Set.Size(s, m) > 1",  'Size', 2},
+     {"List.Length() > 1",   'Length', 0}].
+
+a_wrong_arity_is_the_rows_own_error_test_() ->
+    [{lists:flatten(io_lib:format("~s in ~p", [G, P])),
+      fun() ->
+          Es = errors(in_position(P, G)),
+          ?assertMatch([{error, _, 'Pick', {unknown_reserved_operation, _, Op, Got, _}}],
+                       [E || E = {error, _, _, {unknown_reserved_operation, _, _, _, _}} <- Es]),
+          ?assertEqual([], [E || E = {error, _, _, {call_in_guard, _}} <- Es])
+      end}
+     || P <- positions(), {G, Op, Got} <- arities()].
+
+%% F85.13 — a foreign guard BIF reads the same inside an admitted call as
+%% beside it: typing the admitted call keeps only the errors about a row.
+foreign_bif_src(G) ->
+    "module Bif\n"
+    "public atom Pick(set<int> s, int n)\n"
+    "Pick(s, n) when " ++ G ++ " -> :yes\n"
+    "Pick(_, _) -> :no\n".
+
+a_guard_bif_reads_the_same_inside_an_admitted_call_test() ->
+    Beside = check_only(foreign_bif_src(":erlang.abs(n) == 2 and Set.Has(s, n)")),
+    Inside = check_only(foreign_bif_src("Set.Has(s, :erlang.abs(n))")),
+    ?assertMatch({ok, _, []}, Beside),
+    ?assertMatch({ok, _, []}, Inside),
+    Mod = build_and_load(foreign_bif_src("Set.Has(s, :erlang.abs(n))"), 'Bif'),
+    ?assertEqual(yes, Mod:'Pick'(#{2 => []}, -2)),
+    ?assertEqual(no, Mod:'Pick'(#{2 => []}, 3)).
+
+%% F85.14 — F85.7 and F85.8 again, in the arm and the comprehension.
+the_wrong_argument_is_refused_in_every_position_test_() ->
+    [?_assertMatch([{error, _, 'Pick', {arg_not_accepted, 'Set.Has', 1, _, _}}],
+                   errors(in_position(P, "Set.Has(xs, 1)")))
+     || P <- positions()].
+
+a_guard_call_credits_nothing_in_an_arm_test() ->
+    Src = "module Bare\n"
+          "public atom Pick(set<int> s, int n)\n"
+          "Pick(s, n) -> n switch {\n"
+          "    k when Set.Has(s, k) => :yes\n"
+          "}\n",
+    ?assertMatch([{error, _, 'Pick', {switch_inexhaustive, _, _}}], errors(Src)).
+
 a_refused_call_inside_an_admitted_one_is_refused_test_() ->
     [{lists:flatten(io_lib:format("~s in ~p", [G, P])),
       ?_assertMatch([{error, _, 'Pick', {call_in_guard, Callee}}],
