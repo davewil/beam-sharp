@@ -1,8 +1,10 @@
 # F85 — a guard may use `Set.Has`, `Map.Has`, `Set.Size`, `Map.Size` and `List.Length`
 
 **Status**      **built 2026-12-06**, not closed — tests in `guard_row_tests` (seven red before the
-                implementation, the two "still refused" controls green); `check-guard-calls.sh`
-                gains P9–P13 and five self-test defects, red on P9, P10, P11 and P13 before the build
+                implementation, the two "still refused" controls green; the nested-call cases
+                added after the first review, 18 red before their fix); `check-guard-calls.sh`
+                gains P9–P14 and six self-test defects, red on P9, P10, P11 and P13 before the
+                build and on P14 before the nested-call fix
 **Implements**  [ticket 132](../../wayfinder/issues/132-a-standard-operation-in-a-guard.md): a guard, a
                 switch-arm guard and a comprehension's `when` may use the five standard operations
                 that compile to a BEAM guard function. Decides nothing
@@ -47,6 +49,11 @@ Below(_, _) -> 0
   emitter both read it, so the two cannot disagree about what a guard may call.
 - **The check.** `guard_call/1` admits an `e_qcall` whose row is in the table. Every other
   qualified call is `call_in_guard` as before, `Map.Get` and `List.Sum` included.
+- **An admitted call's arguments are walked.** The guard walk stops at each call it meets, so
+  admitting one hid what it was handed: `Set.Has(s, Big(n))` reached `erlc`, and in a
+  comprehension's `when` it compiled and ran, `Map.Get` included. An admitted call now hands its
+  arguments back to the walk. The foreign guard-BIF branch had the same hole since F41
+  (`:erlang.length(Map.Keys(m))`), and takes the same fix.
 - **The emitter.** In a guard, and in a comprehension's `when` (which shares the `in_guard`
   flag), an admitted row emits the table's guard function in place of the row's OTP function.
   This matters for `Has` only: `maps:is_key/2` is not a guard function and `erlc` refuses it in a
@@ -71,3 +78,5 @@ Below(_, _) -> 0
 | F85.7 | `Set.Has` over a `list<int>` in a guard is `arg_not_accepted`, the only error |
 | F85.8 | without the fallback clause the function is `inexhaustive`: a guard call credits nothing |
 | F85.9 | the CLI compiles and runs ticket 132's program with no `compile:` relay |
+| F85.10 | each of the five, and a false `Set.Has`, compiles and runs in a clause guard, a switch-arm guard and a comprehension's `when` |
+| F85.11 | a refused call inside an admitted one — a user call, `Map.Get`, `List.Sum`, `Enum.Sum`, `Map.Keys`, and one inside `:erlang.length` — is `call_in_guard` in every position |

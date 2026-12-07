@@ -1053,7 +1053,7 @@ expr({e_qcall, L, Mod, Fn, As}, C) ->
         true ->
             Key = row_key(Mod, Fn, length(As), L, C),
             Es = [expr(A, C) || A <- As],
-            case guard_target(Key, C) of
+            case row_target(Key, C) of
                 {TMod, TFn} ->
                     {call, L, {remote, L, {atom, L, TMod}, {atom, L, TFn}},
                      otp_args(Key, Es, L)};
@@ -2125,11 +2125,13 @@ row_key(Mod, Fn, Arity, L, C) ->
 %% (F85) is the BEAM guard function `bs_check:guard_rows/0` names: `Has` lowers
 %% to `maps:is_key/2` in a body, which `erlc` refuses in a guard. The argument
 %% order is the row's either way, since `is_map_key/2` takes the key first too.
-guard_target(Key, C) ->
-    case maps:get(in_guard, C, false) of
-        true  -> maps:get(Key, bs_check:guard_rows(), bs_check:standard_target(Key));
-        false -> bs_check:standard_target(Key)
-    end.
+row_target(Key, #{in_guard := true}) ->
+    case maps:find(Key, bs_check:guard_rows()) of
+        {ok, Target} -> Target;
+        error        -> bs_check:standard_target(Key)
+    end;
+row_target(Key, _C) ->
+    bs_check:standard_target(Key).
 
 %% B#'s argument order where OTP's differs. `lists:foldl` and `lists:foldr`
 %% call their fun as (elem, acc) and B#'s callback is (acc, elem), ticket 75's

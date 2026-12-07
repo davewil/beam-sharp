@@ -84,6 +84,48 @@ no_fallback_src() ->
 
 spots() -> [{0, 0}, {1, 0}, {2, 0}, {0, 3}, {5, 5}, {6, 5}].
 
+%% One guard expression `G`, placed in each of the three guard positions. Every
+%% function takes `s` a set<int>, `m` a map<int, int> and `xs` a list<int>, and
+%% the nested-call cases add a user function `Big`.
+in_position(clause, G) ->
+    "module Pos\n"
+    "public atom Pick(set<int> s, map<int, int> m, list<int> xs, int n)\n"
+    "Pick(s, m, xs, n) when " ++ G ++ " -> :yes\n"
+    "Pick(_, _, _, _) -> :no\n";
+in_position(arm, G) ->
+    "module Pos\n"
+    "public atom Pick(set<int> s, map<int, int> m, list<int> xs, int n)\n"
+    "Pick(s, m, xs, n) -> n switch {\n"
+    "    k when " ++ G ++ " => :yes,\n"
+    "    _ => :no\n"
+    "}\n";
+in_position(comp, G) ->
+    "module Pos\n"
+    "public atom Pick(set<int> s, map<int, int> m, list<int> xs, int n)\n"
+    "Pick(s, m, xs, n) -> Answer([n for k in [n] when " ++ G ++ "])\n"
+    "private atom Answer(list<int> hits)\n"
+    "Answer([]) -> :no\n"
+    "Answer(_) -> :yes\n".
+
+big() ->
+    "private int Big(int n)\n"
+    "Big(n) -> n * 10\n".
+
+positions() -> [clause, arm, comp].
+
+%% Each of the five, true for (s = {1, 2, 3}, m = {1: 1, 2: 2}, xs = [1, 2, 3], n = 2),
+%% and one `Set.Has` that is false, so a guard that always passed would show.
+five() ->
+    [{"Set.Has(s, n)",          yes},
+     {"Map.Has(m, n)",          yes},
+     {"Set.Size(s) > 2",        yes},
+     {"Map.Size(m) == 2",       yes},
+     {"List.Length(xs) >= 3",   yes},
+     {"Set.Has(s, n + 5)",      no}].
+
+pick_args() ->
+    [#{1 => [], 2 => [], 3 => []}, #{1 => 1, 2 => 2}, [1, 2, 3], 2].
+
 %%% F85.1–F85.4 — the five operations compile and run in every guard position.
 
 %% F85.1
@@ -116,7 +158,36 @@ the_counting_operations_compile_and_run_in_a_guard_test() ->
     ?assertEqual(long, Mod:'Long'([1, 2, 3])),
     ?assertEqual(short, Mod:'Long'([1])).
 
-%%% F85.5–F85.8 — what stays refused.
+%% F85.10
+each_operation_compiles_and_runs_in_each_position_test_() ->
+    [{lists:flatten(io_lib:format("~s in ~p", [G, P])),
+      fun() ->
+          Src = in_position(P, G),
+          ?assertMatch({ok, _, []}, check_only(Src)),
+          Mod = build_and_load(Src, 'Pos'),
+          ?assertEqual(Want, apply(Mod, 'Pick', pick_args()))
+      end}
+     || P <- positions(), {G, Want} <- five()].
+
+%%% F85.5–F85.8, F85.11 — what stays refused.
+
+%% F85.11 — an admitted call does not admit what it is handed: each refused
+%% call inside one is still `call_in_guard`, in every position. Before F85's
+%% fix these reached `erlc`, or in a comprehension's `when` compiled and ran.
+nested() ->
+    [{"Set.Has(s, Big(n))",                'Big'},
+     {"Set.Has(s, Map.Get(m, 1))",         'Map.Get'},
+     {"Set.Has(s, List.Sum(xs))",          'List.Sum'},
+     {"Set.Has(s, Enum.Sum(xs))",          'Enum.Sum'},
+     {"List.Length(Map.Keys(m)) > 1",      'Map.Keys'},
+     {"Set.Size(s) > Big(n)",              'Big'},
+     {":erlang.length(Map.Keys(m)) > 1",   'Map.Keys'}].
+
+a_refused_call_inside_an_admitted_one_is_refused_test_() ->
+    [{lists:flatten(io_lib:format("~s in ~p", [G, P])),
+      ?_assertMatch([{error, _, 'Pick', {call_in_guard, Callee}}],
+                    [E || E = {error, _, _, {call_in_guard, _}} <- errors(in_position(P, G) ++ big())])}
+     || P <- positions(), {G, Callee} <- nested()].
 
 %% F85.5
 map_get_in_a_guard_is_still_refused_test() ->

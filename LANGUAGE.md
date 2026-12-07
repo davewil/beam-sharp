@@ -322,6 +322,7 @@ and `List.Length`. Each is one of the BEAM's own guard functions under the stand
 can fail on a value of its declared type, so a guard that uses one behaves as a body would. They
 are admitted in a clause guard, a switch-arm guard and a comprehension's `when`, and their
 arguments are typed there. `Set.Has` over a `list<int>` is refused in a guard just as in a body.
+An admitted call does not admit what it is handed: `Set.Has(s, Big(n))` is refused for `Big`.
 A guard call credits nothing toward exhaustiveness, so the clause after it is still required.
 Every other call stays refused, `Map.Get` included: a missing key crashes a body, and would only
 fail a guard.
@@ -702,7 +703,8 @@ Post(float f)              -> :debit
 Inside the `float` clause the binding *is* a `float`, which is what makes `f < 0.0` legal there.
 The BEAM's own idiom, `when is_integer(x)`, is not the same thing and could not replace it: a
 guard credits nothing to exhaustiveness, so a dispatch written that way would need the `_` that
-hides the next missing part — and a guard cannot call `is_integer` in this language anyway (§5).
+hides the next missing part. Nor is the bare spelling B#'s: `is_integer(x)` is refused in a guard,
+where the test is the foreign call `:erlang.is_integer(x)` (§2).
 
 **The prefix reaches any type one test decides**, which is §4's discriminability criterion read
 at its *separating* half rather than its reaching one. `atom | int` is taken apart by

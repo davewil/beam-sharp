@@ -40,7 +40,10 @@
 # refuses in a guard, so only a run proves the pair. P12 is `Map.Get`, held by
 # the ticket and the plausible over-admission (`map_get` IS a guard function).
 # P13 hands `Set.Has` a list: a guard that is never typed would compile it, and
-# `is_map_key` over a list fails the guard quietly instead of refusing.
+# `is_map_key` over a list fails the guard quietly instead of refusing. P14
+# hands an admitted call a user function, in a comprehension's `when`: the walk
+# stops at the call it admits, so without a second look `Big` went unrefused
+# and the comprehension compiled and ran.
 
 set -euo pipefail
 
@@ -105,12 +108,14 @@ judge() {
   refused 12 "Check calls Map.Get in a guard"
   # P13: an admitted call's argument is typed in the guard.
   refused 13 "Check hands Set.Has an argument it does not accept"
+  # P14: an admitted call does not admit what it is handed.
+  refused 14 "Count calls Big in a guard"
 }
 
 probe() {
   local dir="$1"
   mkdir -p "$dir/P1" "$dir/P2" "$dir/P3/Helper" "$dir/P4" "$dir/P5" "$dir/P6" "$dir/P7" "$dir/P8" \
-           "$dir/P9" "$dir/P10" "$dir/P11" "$dir/P12" "$dir/P13"
+           "$dir/P9" "$dir/P10" "$dir/P11" "$dir/P12" "$dir/P13" "$dir/P14"
   # P1 — a local call in a clause guard (63b).
   printf 'module P1\n\npublic atom IsAdmin(int u)\nIsAdmin(1) -> :yes\nIsAdmin(_) -> :no\n\npublic atom Check(int u)\nCheck(u) when IsAdmin(u) == :yes -> :admin\nCheck(_) -> :ordinary\n' > "$dir/P1/p1.bs"
   # P2 — the same call in a switch-arm guard.
@@ -138,6 +143,8 @@ probe() {
   printf 'module P12\n\npublic atom Check(map<string, int> m)\nCheck(m) when Map.Get(m, "tea") == 1 -> :cheap\nCheck(_) -> :dear\n' > "$dir/P12/p12.bs"
   # P13 — TYPED: Set.Has handed a list is refused.
   printf 'module P13\n\npublic atom Check(list<int> xs)\nCheck(xs) when Set.Has(xs, 1) -> :seen\nCheck(_) -> :unseen\n' > "$dir/P13/p13.bs"
+  # P14 — NESTED: a user call inside an admitted one, in a comprehension when.
+  printf 'module P14\n\npublic int Check(list<int> xs)\nCheck(xs) -> Count(Set.FromList(xs), xs)\n\nprivate int Count(set<int> s, list<int> xs)\nCount(s, xs) -> List.Length([x for x in xs when Set.Has(s, Big(x))])\n\nprivate int Big(int n)\nBig(n) -> n * 10\n' > "$dir/P14/p14.bs"
   local n
   for n in 1 2 3 4 5 6 12 13; do
     "$BSC" --src-root "$dir" "$dir/P$n" > "$dir/P$n.out" 2>&1 || true
@@ -147,26 +154,28 @@ probe() {
   "$BSC" --src-root "$dir" "$dir/P9" Check '[1, 2, 3]' > "$dir/P9.out" 2>&1 || true
   "$BSC" --src-root "$dir" "$dir/P10" Check '[1, 2, 3]' > "$dir/P10.out" 2>&1 || true
   "$BSC" --src-root "$dir" "$dir/P11" Check '[1, 2, 3, 7]' > "$dir/P11.out" 2>&1 || true
+  "$BSC" --src-root "$dir" "$dir/P14" Check '[1, 2, 3]' > "$dir/P14.out" 2>&1 || true
 }
 
 # ---------------------------------------------------------------------------
-# --self-test — six defects and one correct form. A check that fires on
+# --self-test — twelve defects and one correct form. A check that fires on
 # everything passes the red half and is worthless, so the green half is not
 # optional.
 #
-#   leak         today's text: the Erlang compiler's report, relayed
+#   leak         the text before F41: the Erlang compiler's report, relayed
 #   silent       nothing refuses — the six probes compile
 #   wrong        refused, but as a different B# diagnostic
 #   half         the clause is refused and the switch arm still leaks — the
 #                defect a refusal wired only in the clause walk produces
 #   bif_refused  every foreign call refused, including the guard BIF (P7)
 #   cry_wolf     the comparison control is refused too
-#   std_refused  today's text before F85: Set.Has refused in every position
+#   std_refused  the text before F85: Set.Has refused in every position
 #   is_key_leak  the check admits Set.Has but the emitter writes maps:is_key,
 #                so erlc's report reaches the author
 #   arm_missed   admitted in a clause and a comprehension, refused in the arm
 #   get_admitted Map.Get admitted along with the five, so it runs
 #   untyped      Set.Has over a list compiles, and the guard quietly fails
+#   nested       an admitted call's arguments go unwalked: P14 compiles and runs
 # ---------------------------------------------------------------------------
 if [ "${1:-}" = "--self-test" ]; then
   W="$(mktemp -d)"; trap 'rm -rf "$W"' EXIT
@@ -199,19 +208,24 @@ $BODY"
   SWITCH="p1.bs:8:15: error: Check has a switch in a guard"
   BIFNO="p7.bs:8:15: error: Check calls :erlang.byte_size in a guard"
   CTLNO="p8.bs:4:15: error: Check calls u in a guard"
-  GET="p12.bs:4:15: error: Check calls Map.Get in a guard
+  GET="p12.bs:4:18: error: Check calls Map.Get in a guard
 $BODY"
-  ARG="p13.bs:4:15: error: Check hands Set.Has an argument it does not accept
+  ARG="p13.bs:4:19: error: Check hands Set.Has an argument it does not accept
   argument 1 is not covered by Set.Has's declared type:
-    list<int>"
-  STD9="p9.bs:7:12: error: In calls Set.Has in a guard
+    list<int>
+  the clause to add here:
+    Check([]) -> ...
+    Check([n, ..]) -> ..."
+  NEST="p14.bs:7:60: error: Count calls Big in a guard
 $BODY"
-  STD10="p10.bs:8:12: error: Pick calls Set.Has in a guard
+  STD9="p9.bs:7:15: error: In calls Set.Has in a guard
 $BODY"
-  STD11="p11.bs:7:48: error: Count calls Set.Has in a guard
+  STD10="p10.bs:8:15: error: Pick calls Set.Has in a guard
 $BODY"
-  LEAK9="compile: p9.bs:7:12: illegal guard expression"
-  LEAK10="compile: p10.bs:8:12: illegal guard expression"
+  STD11="p11.bs:7:52: error: Count calls Set.Has in a guard
+$BODY"
+  LEAK9="compile: p9.bs:7:15: illegal guard expression"
+  LEAK10="compile: p10.bs:8:15: illegal guard expression"
   stub() {
     mkdir -p "$W/$1"
     printf '%s' "$2" > "$W/$1/P1.out"; printf '%s' "$3" > "$W/$1/P2.out"
@@ -220,9 +234,9 @@ $BODY"
     printf '%s' "$8" > "$W/$1/P7.out"; printf '%s' "$9" > "$W/$1/P8.out"
     printf '%s' "${10}" > "$W/$1/P9.out"; printf '%s' "${11}" > "$W/$1/P10.out"
     printf '%s' "${12}" > "$W/$1/P11.out"; printf '%s' "${13}" > "$W/$1/P12.out"
-    printf '%s' "${14}" > "$W/$1/P13.out"
+    printf '%s' "${14}" > "$W/$1/P13.out"; printf '%s' "${15}" > "$W/$1/P14.out"
   }
-  NEW_OK=(":three" ":stocked" "2" "$GET" "$ARG")
+  NEW_OK=(":three" ":stocked" "2" "$GET" "$ARG" "$NEST")
   stub good        "$LOCAL" "$ARM"  "$QUAL" "$FOREIGN" "$PIPE" "$INST" ":long" ":admin" "${NEW_OK[@]}"
   stub leak        "$RAW1"  "$RAW2" "$RAW3" "$RAW4"    "$RAW5" "$RAW6" ":long" ":admin" "${NEW_OK[@]}"
   stub silent      ":admin" ":admin" ":admin" ":long"  ":admin" ":one" ":long" ":admin" "${NEW_OK[@]}"
@@ -230,13 +244,14 @@ $BODY"
   stub half        "$LOCAL" "$RAW2" "$QUAL" "$FOREIGN" "$PIPE" "$INST" ":long" ":admin" "${NEW_OK[@]}"
   stub bif_refused "$LOCAL" "$ARM"  "$QUAL" "$FOREIGN" "$PIPE" "$INST" "$BIFNO" ":admin" "${NEW_OK[@]}"
   stub cry_wolf    "$LOCAL" "$ARM"  "$QUAL" "$FOREIGN" "$PIPE" "$INST" ":long" "$CTLNO" "${NEW_OK[@]}"
-  stub std_refused "$LOCAL" "$ARM"  "$QUAL" "$FOREIGN" "$PIPE" "$INST" ":long" ":admin" "$STD9" "$STD10" "$STD11" "$GET" "$ARG"
-  stub is_key_leak "$LOCAL" "$ARM"  "$QUAL" "$FOREIGN" "$PIPE" "$INST" ":long" ":admin" "$LEAK9" "$LEAK10" "2" "$GET" "$ARG"
-  stub arm_missed  "$LOCAL" "$ARM"  "$QUAL" "$FOREIGN" "$PIPE" "$INST" ":long" ":admin" ":three" "$STD10" "2" "$GET" "$ARG"
-  stub get_admitted "$LOCAL" "$ARM" "$QUAL" "$FOREIGN" "$PIPE" "$INST" ":long" ":admin" ":three" ":stocked" "2" ":dear" "$ARG"
-  stub untyped     "$LOCAL" "$ARM"  "$QUAL" "$FOREIGN" "$PIPE" "$INST" ":long" ":admin" ":three" ":stocked" "2" "$GET" ":unseen"
+  stub std_refused "$LOCAL" "$ARM"  "$QUAL" "$FOREIGN" "$PIPE" "$INST" ":long" ":admin" "$STD9" "$STD10" "$STD11" "$GET" "$ARG" "$NEST"
+  stub is_key_leak "$LOCAL" "$ARM"  "$QUAL" "$FOREIGN" "$PIPE" "$INST" ":long" ":admin" "$LEAK9" "$LEAK10" "2" "$GET" "$ARG" "$NEST"
+  stub arm_missed  "$LOCAL" "$ARM"  "$QUAL" "$FOREIGN" "$PIPE" "$INST" ":long" ":admin" ":three" "$STD10" "2" "$GET" "$ARG" "$NEST"
+  stub get_admitted "$LOCAL" "$ARM" "$QUAL" "$FOREIGN" "$PIPE" "$INST" ":long" ":admin" ":three" ":stocked" "2" "" "$ARG" "$NEST"
+  stub untyped     "$LOCAL" "$ARM"  "$QUAL" "$FOREIGN" "$PIPE" "$INST" ":long" ":admin" ":three" ":stocked" "2" "$GET" "" "$NEST"
+  stub nested      "$LOCAL" "$ARM"  "$QUAL" "$FOREIGN" "$PIPE" "$INST" ":long" ":admin" ":three" ":stocked" "2" "$GET" "$ARG" "0"
 
-  for bad in leak silent wrong half bif_refused cry_wolf std_refused is_key_leak arm_missed get_admitted untyped; do
+  for bad in leak silent wrong half bif_refused cry_wolf std_refused is_key_leak arm_missed get_admitted untyped nested; do
     if [ -z "$(judge "$W/$bad")" ]; then
       echo "  x SELF-TEST: '$bad' produced no complaint - the gate cannot see it"; fail=1
     else
@@ -249,7 +264,7 @@ $BODY"
     echo "  ok green on the correct form"
   fi
   [ "$fail" -eq 0 ] || { echo "self-test FAILED"; exit 1; }
-  echo "self-test passed: eleven defects seen, correct form accepted"
+  echo "self-test passed: twelve defects seen, correct form accepted"
   exit 0
 fi
 

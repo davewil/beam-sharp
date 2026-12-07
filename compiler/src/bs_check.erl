@@ -2851,10 +2851,10 @@ mixed_guard_diags(none, _Scope, _Ctx) -> [];
 mixed_guard_diags({guard, Expr}, Scope, Ctx) ->
     %% `guard_diags/2` owns illegal-call errors. Typing such calls can raise,
     %% including on inaccessible qualified modules; suppress those raises.
-    try type_of(Expr, Scope, Ctx) of
-        {_, Diags} ->
+    try {type_of(Expr, Scope, Ctx), guard_row_errors(Expr, Scope, Ctx)} of
+        {{_, Diags}, RowErrors} ->
             Kept = [in_guard(D, Ctx) || D <- Diags, keep_from_guard(D)],
-            Kept ++ [D || D <- guard_row_diags(Expr, Scope, Ctx), not lists:member(D, Kept)]
+            Kept ++ [D || D <- RowErrors, not lists:member(D, Kept)]
     catch
         _:_ -> []
     end.
@@ -2862,9 +2862,10 @@ mixed_guard_diags({guard, Expr}, Scope, Ctx) ->
 %% A standard operation admitted in a guard (F85) is typed here, and all its
 %% errors kept: a guard over the wrong argument would otherwise fail quietly,
 %% where the same call in a body is refused.
-guard_row_diags(Expr, Scope, Ctx) ->
-    lists:append([[D || D <- element(2, type_of(Call, Scope, Ctx)), element(1, D) =:= error]
-                  || Call <- subtrees_of([e_qcall], Expr), guard_row(Call)]).
+guard_row_errors(Expr, Scope, Ctx) ->
+    [D || Call <- subtrees_of([e_qcall], Expr), guard_row(Call),
+          {_, Diags} <- [type_of(Call, Scope, Ctx)],
+          D = {error, _, _, _} <- Diags].
 
 in_guard({ihole, L, Part}, Ctx) when Part =/= string ->
     {error, L, Ctx#ctx.fname, {interp_in_guard, Part}};
@@ -2958,10 +2959,14 @@ guard_diags({guard, Expr}, C) ->
         ++ [{error, L, C#ctx.fname, switch_in_guard} || L <- nodes_of(e_switch, Expr)]
         ++ [{error, L, C#ctx.fname, raise_in_guard} || L <- nodes_of(e_raise, Expr)]
         ++ [{error, L, C#ctx.fname, comprehension_in_guard} || L <- nodes_of(e_comp, Expr)]
-        ++ [{error, L, C#ctx.fname, R}
-            || Call <- subtrees_of([e_call, e_qcall, e_inst, e_foreign_call,
-                                    e_apply, e_lambda, e_switch, e_raise, e_comp], Expr),
-               {L, R} <- guard_call(Call)].
+        ++ [{error, L, C#ctx.fname, R} || {L, R} <- guard_calls(Expr)].
+
+%% The walk stops at each call it meets, so a call a guard admits hands its own
+%% arguments back to it: `Set.Has(s, Big(n))` refuses `Big` (F85).
+guard_calls(Expr) ->
+    lists:append([guard_call(Call)
+                  || Call <- subtrees_of([e_call, e_qcall, e_inst, e_foreign_call, e_apply,
+                                          e_lambda, e_switch, e_raise, e_comp], Expr)]).
 
 %% Diagnostics preserve authored callee spelling, before import resolution.
 %% Stop at switches, raises and comprehensions: their own errors cover nested
@@ -2978,14 +2983,14 @@ guard_call({e_lambda, L, _, _}) ->
     [{L, lambda_in_guard}];
 guard_call({e_inst, L, Name, _TypeArgs, _Args}) ->
     [{L, {call_in_guard, Name}}];
-guard_call(Call = {e_qcall, L, Mod, Fun, _Args}) ->
+guard_call(Call = {e_qcall, L, Mod, Fun, Args}) ->
     case guard_row(Call) of
-        true  -> [];
+        true  -> guard_calls(Args);
         false -> [{L, {call_in_guard, qualified_name(Mod, Fun)}}]
     end;
 guard_call({e_foreign_call, L, erlang, Fun, Args}) ->
     case erl_internal:guard_bif(Fun, length(Args)) of
-        true  -> [];
+        true  -> guard_calls(Args);
         false -> [{L, {foreign_call_in_guard, foreign_name(erlang, Fun)}}]
     end;
 guard_call({e_foreign_call, L, Mod, Fun, _Args}) ->
