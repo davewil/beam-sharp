@@ -3,9 +3,9 @@
 **Status**      **built 2026-12-06**, not closed — tests in `guard_row_tests` (seven red before the
                 implementation, the two "still refused" controls green; the nested-call cases
                 added after the first review, 18 red before their fix; the arity and foreign-BIF cases
-                after the second, 10 red before theirs; F85.15 after the third, 3 red); `check-guard-calls.sh`
-                gains P9–P17 and nine self-test defects, red on P9, P10, P11 and P13 before the
-                build, on P14 before the nested-call fix, on P15 and P16 before the arity fix, and on P17 before the last
+                after the second, 10 red before theirs; F85.15 after the third, 3 red; F85.16 after the fourth, 9 red); `check-guard-calls.sh`
+                gains P9–P18 and ten self-test defects, red on P9, P10, P11 and P13 before the
+                build, on P14 before the nested-call fix, on P15 and P16 before the arity fix, on P17 and P18 before theirs
 **Implements**  [ticket 132](../../wayfinder/issues/132-a-standard-operation-in-a-guard.md): a guard, a
                 switch-arm guard and a comprehension's `when` may use the five standard operations
                 that compile to a BEAM guard function. Decides nothing
@@ -62,7 +62,10 @@ Below(_, _) -> 0
   keeps every error typing the admitted call finds, as a body would, except an undeclared BEAM
   guard BIF, which a guard has never asked to be declared. (A first cut kept only two error kinds
   and so dropped `sought_never_found`: `Set.Has(s, (n, n))` over `set<int>` answered false
-  where a body refuses it. The third review found it; F85.15 and P17 hold it.)
+  where a body refuses it. The third review found it; F85.15 and P17 hold it.) An error located at
+  a call the guard refuses is dropped there too: `guard_diags/2` reports that call, and
+  `Set.Has(s, Big(n, n))` had been told both that `Big` takes one argument and that it cannot be
+  called at all (F85.16, P18).
 - **The emitter.** In a guard, and in a comprehension's `when` (which shares the `in_guard`
   flag), an admitted row emits the table's guard function in place of the row's OTP function.
   This matters for `Has` only: `maps:is_key/2` is not a guard function and `erlc` refuses it in a
@@ -93,3 +96,4 @@ Below(_, _) -> 0
 | F85.13 | a foreign guard BIF reads the same inside an admitted call as beside it, and the guard runs |
 | F85.14 | the wrong argument is `arg_not_accepted` in every position, and an arm whose only case is guarded is `switch_inexhaustive` |
 | F85.15 | a lookup that can never succeed (`Set.Has(s, (n, n))` over `set<int>`) is `sought_never_found` in every position |
+| F85.16 | a refused call inside an admitted one is reported once, as the guard's refusal, even with a fault of its own (`Big(n, n)`, `Map.Get` over a list, an undeclared `:string.length`) |

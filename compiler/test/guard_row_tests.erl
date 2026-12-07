@@ -231,6 +231,18 @@ a_lookup_that_never_succeeds_is_refused_in_every_position_test_() ->
                              <- errors(in_position(P, "Set.Has(s, (n, n))"))])
      || P <- positions()].
 
+%% F85.16 — a refused call inside an admitted one is reported once, as the
+%% guard's refusal, even when the call has a fault of its own.
+refused_once() ->
+    [{"Set.Has(s, Big(n, n))",            'Big'},
+     {"Set.Has(s, Map.Get(xs, n))",       'Map.Get'},
+     {"Set.Has(s, :string.length(n))",    ':string.length'}].
+
+a_refused_call_inside_an_admitted_one_is_reported_once_test_() ->
+    [{lists:flatten(io_lib:format("~s in ~p", [G, P])),
+      ?_assertMatch([{error, _, 'Pick', {_, Callee}}], errors(in_position(P, G) ++ big()))}
+     || P <- positions(), {G, Callee} <- refused_once()].
+
 a_guard_call_credits_nothing_in_an_arm_test() ->
     Src = "module Bare\n"
           "public atom Pick(set<int> s, int n)\n"

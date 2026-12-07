@@ -1889,17 +1889,15 @@ guard_row_names() ->
     [qualified_name(Mod, Fun) || {Mod, Fun, _} <- maps:keys(guard_rows())].
 
 %% Typing an admitted call keeps every error under it, as a body would, save
-%% one: a BEAM guard BIF needs no `using` in a guard (F41), so `:erlang.abs`
-%% reads the same inside `Set.Has` as beside it.
+%% one: a BEAM guard BIF needs no `using` in a guard (F41), inside `Set.Has` or
+%% beside it.
 row_error({error, _, _, {unknown_callee, Shown, Got}}) ->
     not guard_bif_name(Shown, Got);
 row_error({error, _, _, {Tag, Shown, Got, _}}) when Tag =:= arity_mismatch;
                                                     Tag =:= arity_not_declared ->
     not guard_bif_name(Shown, Got);
 row_error({error, _, _, _}) ->
-    true;
-row_error(_) ->
-    false.
+    true.
 
 guard_bif_name(Shown, Arity) when is_atom(Shown) ->
     case atom_to_list(Shown) of
@@ -2888,10 +2886,13 @@ mixed_guard_diags({guard, Expr}, Scope, Ctx) ->
 %% A standard operation admitted in a guard (F85) is typed here, and all its
 %% errors kept: a guard over the wrong argument would otherwise fail quietly,
 %% where the same call in a body is refused.
+%% A call the guard refuses is reported by `guard_diags/2` alone, so an error
+%% about it here would be a second, contradicting message at the same place.
 guard_row_errors(Expr, Scope, Ctx) ->
+    Refused = [At || {At, _} <- guard_calls(Expr)],
     [D || Call <- subtrees_of([e_qcall], Expr), guard_row(Call),
           {_, Diags} <- [type_of(Call, Scope, Ctx)],
-          D <- Diags, row_error(D)].
+          D = {error, At, _, _} <- Diags, row_error(D), not lists:member(At, Refused)].
 
 in_guard({ihole, L, Part}, Ctx) when Part =/= string ->
     {error, L, Ctx#ctx.fname, {interp_in_guard, Part}};
