@@ -96,6 +96,15 @@ decl -> clause      : '$1'.
 %% its rival reading, a signature with no clauses, is already refused.
 decl -> signature '{' block_clauses '}' : clause_block('$1', '$3').
 
+%% Ticket 134. A signature followed by `->` and a body is the whole of a
+%% one-clause function. It is sugar, as the block is: it expands into the
+%% signature and one named clause whose patterns are the signature's parameter
+%% names, then a `carried_body` marker, which is how the checker refuses a
+%% named clause beside it and a parameter with no name to bind. `->` can follow
+%% a signature nowhere else, so the rule adds no conflict: yecc measured 6
+%% shift/reduce before and 6 after.
+decl -> signature '->' body : carried_body('$1', line('$2'), '$3').
+
 block_clauses -> block_clause                   : ['$1'].
 block_clauses -> block_clause ',' block_clauses : ['$1' | '$3'].
 
@@ -886,6 +895,18 @@ clause_block({signature, L, Name, _, Params, _, _} = Sig, Arms) ->
     Clauses = [{clause, AL, Name, Ps, G, B} || {AL, Ps, G, B} <- Arms],
     [Sig | Clauses]
         ++ [{clause_block, L, Name, length(Params), [AL || {AL, _, _, _} <- Arms]}].
+%% Ticket 134: the clause the named form would have written, its patterns the
+%% signature's parameter names, then a marker naming the form. A parameter
+%% written as a type alone binds nothing; its position goes in the marker for
+%% the checker to refuse, and a wildcard holds its place so arity is kept.
+carried_body({signature, L, Name, _, Params, _, _} = Sig, AL, Body) ->
+    Ps = [case P of
+              '_' -> {p_wild, AL};
+              _   -> {p_var, AL, P}
+          end || {param, _, P} <- Params],
+    Unnamed = [I || {I, {param, _, '_'}} <- lists:enumerate(Params)],
+    [Sig, {clause, AL, Name, Ps, none, Body},
+     {carried_body, L, Name, length(Params), AL, Unnamed}].
 value(T) -> element(3, T).
 
 %% A string key is a binary; a name key stays an atom (F58).

@@ -1,0 +1,66 @@
+# F87 — A signature that carries its body
+
+**Status**      **in progress** · [ENG-1161](https://linear.app/davewil/issue/ENG-1161)
+**Implements**  [ticket 134](../../wayfinder/issues/134-a-signature-that-carries-its-body.md),
+                resolved 2026-12-07. Decides nothing
+**Depends on**  F63 (the clause block, whose expansion in the parser and whose refusal of a
+                clause beside it this follows)
+**Leaves**      whether a block becomes the preferred form for two or more clauses, and whether
+                the examples move (both held by ticket 134)
+
+## The program
+
+```csharp
+public int Area(int width, int height) -> width * height
+
+private Pinned PinEach(list<Equation> equations) ->
+    equations |> List.Fold(Map.FromList([]), Absorb/2)
+```
+
+is the same pair of functions as
+
+```csharp
+public int Area(int width, int height)
+Area(width, height) -> width * height
+
+private Pinned PinEach(list<Equation> equations)
+PinEach(equations) -> equations |> List.Fold(Map.FromList([]), Absorb/2)
+```
+
+## The rule
+
+A signature may be followed by `->` and a body. That is the whole of a one-clause function: the
+signature's parameter names are the clause's bindings.
+
+**It is sugar.** The parser expands it into the signature and one named clause whose patterns are
+the parameter names, and records that the function was written this way. Everything downstream
+reads those declarations, so checking, emission and `--api` cannot tell the two forms apart.
+"Identical output" is measured as F63 measured it, on the abstract forms with every position set
+to zero.
+
+**It is the whole of its function.** A named clause with the same name and arity is refused as
+`clause_beside_body`, at the clause. A second signature of the same arity, in any form, is refused
+by the rule that already refuses one.
+
+**Every parameter has a name.** A parameter written as a type alone gives the body nothing to
+reach it by, and is refused as `body_needs_parameter_name`, at the signature.
+
+**The signature holds names, not patterns.** A function that takes a value apart binds it in the
+body. A guard after the signature is a syntax error; a function with a guard is a block.
+
+**Diagnostics speak the form written.** Where a diagnostic prints a clause to add, a function
+written this way gets an arm, as a block does, and a line saying its clauses then go in a block.
+
+## Scenarios
+
+| Id | Given | Then |
+|---|---|---|
+| F87.1 | one module written in both forms: no parameter, one, two, a type variable, a body of several lines with a bind, and one name at two arities | the abstract forms are equal once positions are zeroed, the exports are equal, and every function returns the same values |
+| F87.2 | the same module in both forms, through `bsc --api` | the two outputs are identical |
+| F87.3 | a function with its body on its signature, and a named clause of the same name and arity after it | refused as `clause_beside_body` at the clause's own line, the only error |
+| F87.4 | a function with its body on its signature, one of whose parameters has no name | refused as `body_needs_parameter_name` at the signature, naming the parameter by its position, the only error |
+| F87.5 | a function with its body on its signature and a block function of the same name at another arity | compiles: arity makes them two functions |
+| F87.6 | a function with its body on its signature that hands a callee an argument it does not accept, and one whose operand is a numeric union | each diagnostic prints arms with no function name, and says the clauses go in a block |
+| F87.7 | a body of several lines ending in a lambda, followed by another declaration | the body ends where the next declaration begins, and each function answers for itself |
+| F87.8 | a guard written after the signature, `int Sign(int n) when n > 0 -> 1` | a syntax error at `when` |
+| F87.9 | the F87.3 and F87.4 programs through `--diagnostics json` | each descriptor carries its tag |

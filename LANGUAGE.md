@@ -279,6 +279,37 @@ public atom Direction(Message message) {
 Direction(Stop s) -> :brain
 ```
 
+**A function of one clause may put its body on its signature.** The signature's parameter names
+are the clause's bindings, so the function's name and each parameter are written once. It is the
+same function as the signature and one named clause. **shipped**
+<!-- decided by ticket 134; built by F87 -->
+
+```csharp
+public int Area(int width, int height) -> width * height
+
+public int Fence(int width, int height) ->
+    var side = width + height
+    side * 2
+```
+
+The signature holds names, not patterns. A function that takes a value apart binds it in its body,
+and one with a guard or a second clause is a block. A named clause for a function written this
+way is refused, as it is beside a block:
+
+<!-- diagnoses: clause_beside_body -->
+```csharp
+public int Sign(int n) -> 1
+
+Sign(0) -> 0
+```
+
+So is a parameter with no name, which the body could not reach:
+
+<!-- diagnoses: body_needs_parameter_name -->
+```csharp
+public int Area(int, int height) -> height
+```
+
 **Guards** use `when`, with `and` and `or`. A guard the checker can read as a type operation
 refines the clause; one it cannot read credits nothing. **shipped**
 <!-- decided by ticket 44, amending ticket 08 -->

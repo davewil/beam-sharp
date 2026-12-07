@@ -20,6 +20,8 @@ demonstrated_surface() ->
      {"a tag or property pattern",               "\\{ [A-Z][A-Za-z]*:"},
      %% F63: a signature line that opens a clause block ends in `) {`.
      {"a clause block",                          "\\) \\{$"},
+     %% F87: a signature line that carries its body has `->` after its `)`.
+     {"a signature that carries its body",       "^(public|private) .*\\) ->"},
      {"a guard",                                 " when "},
      %% With comments stripped, the keyword and trailing space select a crash.
      {"a deliberate crash",                      "raise "},

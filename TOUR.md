@@ -156,7 +156,18 @@ The commas are required, as between `switch` arms. A body has no terminator, so 
 ending in a name, `ceiling`, would read the next arm's `(attempt, ceiling)` as a call. A function
 written this way is written only this way: a named clause beside the block is refused.
 
-<!-- ticket 01, ticket 08, ticket 12 §2, ticket 110, F1, F12, F63 -->
+A function of one clause has the opposite problem: the name twice, and each parameter twice, for
+one line of work. Its body may sit on its signature instead, as the same file's other `Backoff`
+does:
+
+```
+public int Backoff(int attempt) -> Backoff(attempt, 1000)
+```
+
+The signature's parameter names are the clause's bindings. It holds names and not patterns, so a
+function that needs a pattern, a guard or a second clause is a block.
+
+<!-- ticket 01, ticket 08, ticket 12 §2, ticket 110, ticket 134, F1, F12, F63, F87 -->
 
 ---
 
@@ -1825,6 +1836,7 @@ grows a capability the tour has not met.
 | an atom literal | `examples/Readings/readings.bs` | 1 |
 | a public function | `examples/Readings/readings.bs` | 1 |
 | a clause block | `examples/Signalbox/signalbox.bs` | 1 |
+| a signature that carries its body | `examples/Signalbox/signalbox.bs` | 1 |
 | a private function | `examples/Fib/fib.bs` | 5 |
 | a guard | `examples/Math/math.bs` | 3 |
 | a conjunction in a guard | `examples/Math/math.bs` | 3 |

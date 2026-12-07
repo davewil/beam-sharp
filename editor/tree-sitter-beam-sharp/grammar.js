@@ -287,7 +287,13 @@ module.exports = grammar({
       field('name', $.function_name),
       optional(seq('<', commaSep1($.type_parameter), '>')),
       '(', optional(commaSep1($.parameter)), ')',
-      optional(field('clauses', $.clause_block)),
+      // F87 / ticket 134 — or `->` and a body, the whole of a one-clause
+      // function, as in `bs_parser.yrl`'s `carried_body`. Nothing else follows
+      // a signature with `->`, so the choice adds no conflict.
+      optional(choice(
+        field('clauses', $.clause_block),
+        seq('->', field('body', $.body)),
+      )),
     )),
 
     // F63 / ticket 110 — the clauses may sit in braces after the signature,

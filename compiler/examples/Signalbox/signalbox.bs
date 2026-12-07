@@ -39,6 +39,7 @@ public int Backoff(int attempt, int ceiling) {
     (attempt, ceiling)                     -> attempt * 100
 }
 
-// Another arity is another function, and takes either form: this one is named.
-public int Backoff(int attempt)
-Backoff(attempt) -> Backoff(attempt, 1000)
+// Another arity is another function, and takes any form. This one has one
+// clause, so its body sits on its signature (F87 / ticket 134): the parameter
+// names are the clause's bindings, and nothing is written twice.
+public int Backoff(int attempt) -> Backoff(attempt, 1000)

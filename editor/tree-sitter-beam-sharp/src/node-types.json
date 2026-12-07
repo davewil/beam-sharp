@@ -3594,6 +3594,16 @@
     "type": "signature",
     "named": true,
     "fields": {
+      "body": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "body",
+            "named": true
+          }
+        ]
+      },
       "clauses": {
         "multiple": false,
         "required": false,

@@ -215,6 +215,10 @@ built(Path, {Sev, Line, Fn, {in_test, Name, Payload}}) ->
         unhandled -> unhandled;
         Desc      -> Desc#{test => Name}
     end;
+%% Ticket 134: a function with its body on its signature has no arm to paste
+%% beside, so it is offered the same arms and told they go in a block.
+built(Path, {Sev, Line, Fn, {in_carried, Payload}}) ->
+    (built(Path, {Sev, Line, Fn, {in_block, Payload}}))#{form => carried};
 built(Path, {Sev, Line, Fn, {inexhaustive, Residual, Names}}) ->
     (at(Sev, Path, Line, Fn))#{tag => inexhaustive,
                                residual => residual(Residual),
@@ -239,6 +243,11 @@ built(Path, {Sev, Line, Fn, no_clauses}) ->
     (at(Sev, Path, Line, Fn))#{tag => no_clauses};
 built(Path, {Sev, Line, Fn, {clause_outside_block, _At}}) ->
     (at(Sev, Path, Line, Fn))#{tag => clause_outside_block};
+%% Ticket 134: the two refusals of a signature that carries its body.
+built(Path, {Sev, Line, Fn, {clause_beside_body, _At}}) ->
+    (at(Sev, Path, Line, Fn))#{tag => clause_beside_body};
+built(Path, {Sev, Line, Fn, {body_needs_parameter_name, I}}) ->
+    (at(Sev, Path, Line, Fn))#{tag => body_needs_parameter_name, parameter => I};
 %% A bare type-variable parameter admits only one binder clause.
 built(Path, {Sev, Line, Fn, {pattern_on_type_variable, Var, Pos}}) ->
     (at(Sev, Path, Line, Fn))#{tag => pattern_on_type_variable,
@@ -994,6 +1003,12 @@ undecodable_repair(term) ->
     "Name the shape the JSON has: a field set, a list, a scalar, or a union\n"
     "  of those.".
 
+%% Ticket 134: the arms a carried function is offered need a block to sit in.
+message(#{form := carried, function := Fn} = Desc) ->
+    {Fmt, Args} = message(maps:remove(form, Desc)),
+    {Fmt ++ "  ~s has its body on its signature. To add a clause, write its clauses~n"
+            "  in a block after the signature.~n",
+     Args ++ [Fn]};
 message(#{tag := inexhaustive, file := P, line := L, column := C, function := Fn,
           heads := Heads}) ->
     {"~s:~p:~p: error: ~s is not exhaustive~n"
@@ -1032,6 +1047,21 @@ message(#{tag := clause_outside_block, file := P, line := L, column := C,
      "  as an arm, without the name and after a comma, or write every clause~n"
      "  in the named form.~n",
      [P, L, C, Fn]};
+%% Ticket 134: a signature followed by `->` is the whole of its function, as a
+%% block is, and the way to a second clause is the block.
+message(#{tag := clause_beside_body, file := P, line := L, column := C,
+          function := Fn}) ->
+    {"~s:~p:~p: error: ~s has its body on its signature, so this clause is outside it~n"
+     "  a signature followed by `->` is the whole of its function. To give ~s~n"
+     "  more than one clause, write them all in a block after the signature, or~n"
+     "  all in the named form.~n",
+     [P, L, C, Fn, Fn]};
+message(#{tag := body_needs_parameter_name, file := P, line := L, column := C,
+          function := Fn, parameter := I}) ->
+    {"~s:~p:~p: error: ~s has its body on its signature, and its parameter ~p has no name~n"
+     "  the body reaches a parameter by its name. Name it, or write the clause~n"
+     "  in the named form, where the head binds it.~n",
+     [P, L, C, Fn, I]};
 %% The wording fits a pattern the same way it fits a guard: both test a shape a
 %% type variable has none. The two ways out are the same.
 message(#{tag := pattern_on_type_variable, file := P, line := L, column := C,

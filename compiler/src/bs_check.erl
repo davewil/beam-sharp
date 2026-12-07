@@ -42,7 +42,7 @@
 %% function was written as (ticket 110). `shown` is the name a diagnostic
 %% prints for a protocol implementation, whose own name is its export (F64).
 -record(fn, {name, line, ret, params, clauses = [], vis = private, tvars = [],
-             block = none, shown = undefined}).
+             block = none, carried = none, shown = undefined}).
 
 %% `resolve/2` reads only `types`; the emitter passes that map directly.
 %% `params` holds every `{Name, ResolvedType}` so diagnostics can suggest
@@ -195,10 +195,13 @@ check_file(Path, Fns, Ctx) ->
 %% function written as a block. Which diagnostics print one is `bs_diag`'s to
 %% say; it renders `in_block` with the head name left out. Every other
 %% diagnostic, and every internal note, passes through.
-as_block_arms(#fn{block = none}, D) ->
+as_block_arms(#fn{block = none, carried = none}, D) ->
     D;
-as_block_arms(_F, {Sev, L, Fn, P} = D) when is_tuple(P) ->
+as_block_arms(F, {Sev, L, Fn, P} = D) when is_tuple(P) ->
     case bs_diag:prints_a_head(element(1, P)) of
+        %% Ticket 134: a second clause makes a function with its body on its
+        %% signature a block, so the clause it is offered is an arm as well.
+        true when F#fn.block =:= none -> {Sev, L, Fn, {in_carried, P}};
         true  -> {Sev, L, Fn, {in_block, P}};
         false -> D
     end;
@@ -613,9 +616,12 @@ strip_prefix(Prefix, Child) ->
 
 collect(Decls) ->
     Blocks = maps:from_list([{{N, A}, Arms} || {clause_block, _, N, A, Arms} <- Decls]),
+    Carried = maps:from_list([{{N, A}, {At, Unnamed}}
+                              || {carried_body, _, N, A, At, Unnamed} <- Decls]),
     %% Exclude foreign signatures: they have no clauses to check.
     Sigs = [#fn{name = N, line = L, ret = R, params = P, vis = V, tvars = TV,
                 block = maps:get({N, length(P)}, Blocks, none),
+                carried = maps:get({N, length(P)}, Carried, none),
                 shown = impl_op_of(N)}
             || {signature, L, N, R, P, V, TV} <- Decls],
     [F#fn{clauses = [C || C = {clause, _, Name, Ps, _, _} <- Decls,
@@ -2316,7 +2322,7 @@ check_fn(F = #fn{line = Line, params = Params, ret = Ret}, Ctx0) ->
                                        {inexhaustive, Residual,
                                         record_names(Env)}}]
                 end,
-            {F, outside_block(F) ++ Final}
+            {F, outside_block(F) ++ beside_body(F) ++ once_refused(F, Final)}
     end.
 
 %% Ticket 110: a block is the whole of its function, so a named clause beside
@@ -2328,6 +2334,30 @@ outside_block(#fn{block = none}) ->
 outside_block(#fn{name = Name, block = Arms, clauses = Clauses}) ->
     [{error, CL, Name, {clause_outside_block, CL}}
      || {clause, CL, _, _, _, _} <- Clauses, not lists:member(CL, Arms)].
+
+%% Ticket 134: a signature that carries its body is the whole of its function
+%% too, so a named clause beside it is refused where a block's would be. Its
+%% parameters are the body's only way to its arguments, so one with no name is
+%% refused at the signature.
+beside_body(#fn{carried = none}) ->
+    [];
+beside_body(#fn{name = Name, line = Line, carried = {At, Unnamed}, clauses = Clauses}) ->
+    [{error, Line, Name, {body_needs_parameter_name, I}} || I <- Unnamed]
+        ++ [{error, CL, Name, {clause_beside_body, CL}}
+            || {clause, CL, _, _, _, _} <- Clauses, CL =/= At].
+
+%% A clause written after a carried body can never match, since the body's
+%% clause binds every argument. The refusal above already says the clause
+%% cannot stand, so the warning that it is unreachable is dropped. The body's
+%% own clause keeps its warning if a clause above it shadows it.
+once_refused(#fn{carried = none}, Diags) ->
+    Diags;
+once_refused(#fn{carried = {At, _}}, Diags) ->
+    [D || D <- Diags,
+          case D of
+              {warning, CL, _, {unreachable_clause, _}} -> CL =:= At;
+              _ -> true
+          end].
 
 %%% Corrected signatures
 %%% Union all clauses' return residuals before attaching one correction
