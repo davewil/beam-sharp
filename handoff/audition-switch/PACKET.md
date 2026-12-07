@@ -190,6 +190,32 @@ Check(_)                         -> :ordinary
 — *`Check` calls `IsAdmin` in a guard; a guard asks a question about the values a clause already
 matched, it cannot call a function. Move the call into the body and switch on its answer.*
 
+**Five standard operations may stand in a guard:** `Set.Has`, `Map.Has`, `Set.Size`, `Map.Size`
+and `List.Length`. Each is one of the BEAM's own guard functions under the standard name, and none
+can fail on a value of its declared type, so a guard that uses one behaves as a body would. They
+are admitted in a clause guard, a switch-arm guard and a comprehension's `when`, and their
+arguments are typed there. `Set.Has` over a `list<int>` is refused in a guard just as in a body.
+An admitted call does not admit what it is handed: `Set.Has(s, Big(n))` is refused for `Big`, and
+`Set.Has(s)` is refused for its arity, as in a body.
+A guard call credits nothing toward exhaustiveness, so the clause after it is still required.
+Every other call stays refused, `Map.Get` included: a missing key crashes a body, and would only
+fail a guard.
+**shipped** — F85
+
+```csharp
+module Grid
+
+public int Stacked(list<(int, int)> spots)
+Stacked(spots) -> Count(Set.FromList(spots), spots)
+
+private int Count(set<(int, int)> trees, list<(int, int)> spots)
+Count(trees, spots) -> List.Sum([Below(trees, s) for s in spots])
+
+private int Below(set<(int, int)> trees, (int, int) spot)
+Below(trees, (r, c)) when Set.Has(trees, (r + 1, c)) -> 1
+Below(_, _)                                          -> 0
+```
+
 **One spelling, in every position** — guard, pattern and refinement predicate. There is no `&&` and
 no `||`; they were removed rather than kept as synonyms. This language puts patterns in the
 *parameter* position, so a pattern and a guard sit on the same line in every non-trivial function.
