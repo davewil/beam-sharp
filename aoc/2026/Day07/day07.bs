@@ -1,0 +1,164 @@
+// Advent of Code 2026, Day 7.
+//
+// The input is a list of named places. Each line gives one of three ways: a
+// place is at two numbers, at an offset from another place, or halfway
+// between two others. A name can be given by more than one line, and many
+// names a line mentions are given by none.
+//   part one: where the shovel is
+//   part two: where the X is
+//
+// THE APPROACH: every line is an equation, and all of them are solved at
+// once. Write `p(N)` for where `N` is; then
+//
+//   N is at 3,4              p(N)          = (3, 4)
+//   N is +1,-2 from M        p(N) - p(M)   = (1, -2)
+//   N is between A and B     2p(N) - p(A) - p(B) = (0, 0)
+//
+// The two numbers of a place never mix, so one set of coefficients serves
+// both, and each equation carries its two right-hand sides together.
+//
+// The equations are taken one at a time. Each new one first has every name
+// cancelled out of it that an earlier one is already kept for, and then is
+// kept for one of the names left in it, which is cancelled out of every
+// equation kept before. At the end an equation kept for a name either holds
+// that name alone, and says where it is, or still holds names that nothing
+// pins, and says only how the name moves with them.
+//
+// Cancelling is done in whole numbers: to take `N` out of one equation using
+// another, each is multiplied by the other's coefficient of `N` and one is
+// taken from the other. Dividing each result by what its numbers share keeps
+// them small. A place that comes out as no whole number raises, and only when
+// it is asked for, so a place nobody asks for can be a fraction.
+
+// An equation: each name's coefficient, and the two right-hand sides.
+type Row = (map<string, int>, int, int)
+
+public string PartOne(string path)
+PartOne(path) -> Written(Shovel(path))
+
+public list<int> Shovel(string path)
+Shovel(path) -> Find(Input.Lines(path), "SHOVEL")
+
+public string PartTwo(string path)
+PartTwo(path) -> Written(Find(Input.Lines(path), "X"))
+
+private string Written(list<int> place)
+Written([x, y]) -> $"{x},{y}"
+Written(_)      -> raise :not_a_place
+
+// Where `name` is, as `[x, y]`, by the instructions in `lines`.
+public list<int> Find(list<string> lines, string name)
+Find(lines, name) -> Listed(Value(Solved([Read(String.Split(line, " ")) for line in lines]), name))
+
+private list<int> Listed((int, int) place)
+Listed((x, y)) -> [x, y]
+
+// ----------------------------------------------------------------- solving
+
+// Every equation, each kept for the one name it was chosen to pin.
+private map<string, Row> Solved(list<Row> rows)
+Solved(rows) -> rows |> List.Fold(Map.FromList([]), Enter/2)
+
+private map<string, Row> Enter(map<string, Row> kept, Row row)
+Enter(kept, row) -> Keep(kept, Reduced(kept, row))
+
+// `row` with every name cancelled out of it that an equation is kept for.
+private Row Reduced(map<string, Row> kept, Row row)
+Reduced(kept, row) -> Next(kept, row, [n for n in Map.Keys(Coeffs(row)) when Map.Has(kept, n)])
+
+private Row Next(map<string, Row> kept, Row row, list<string> pinned)
+Next(_, row, [])           -> row
+Next(kept, row, [n, .._])  -> Reduced(kept, Cancel(row, Map.Get(kept, n), n))
+
+// A row with a name left in it is kept for that name, and the name is taken
+// out of every row kept before. A row with none left said nothing new, and
+// must agree: 0 on its left means 0 on its right.
+private map<string, Row> Keep(map<string, Row> kept, Row row)
+Keep(kept, row) -> Install(kept, row, Map.Keys(Coeffs(row)))
+
+private map<string, Row> Install(map<string, Row> kept, Row row, list<string> names)
+Install(kept, row, [n, .._]) -> Map.Put(Map.FromList([(k, Clear(r, row, n)) for (k, r) in Map.ToList(kept)]), n, row)
+Install(kept, (_, 0, 0), [])  -> kept
+Install(_, (_, x, y), [])     -> raise (:contradiction, x, y)
+
+private Row Clear(Row r, Row by, string n)
+Clear((c, x, y), by, n) when Map.Has(c, n) -> Cancel((c, x, y), by, n)
+Clear(r, _, _)                             -> r
+
+// `row` with `n` taken out of it by `by`, in whole numbers.
+private Row Cancel(Row row, Row by, string n)
+Cancel(row, by, n) -> Simplest(Combine(Coef(Coeffs(by), n), row, Coef(Coeffs(row), n), by))
+
+// a·r − b·s
+private Row Combine(int a, Row r, int b, Row s)
+Combine(a, (rc, rx, ry), b, (sc, sx, sy)) ->
+    var names = Map.Keys(Map.Merge(rc, sc))
+    (NonZero([(k, a * Coef(rc, k) - b * Coef(sc, k)) for k in names]), a * rx - b * sx, a * ry - b * sy)
+
+private map<string, int> Coeffs(Row row)
+Coeffs((c, _, _)) -> c
+
+private int Coef(map<string, int> coeffs, string n)
+Coef(coeffs, n) when Map.Has(coeffs, n) -> Map.Get(coeffs, n)
+Coef(_, _)                              -> 0
+
+// The row divided by what all its numbers share.
+private Row Simplest(Row row)
+Simplest((c, x, y)) -> Divided((c, x, y), [x, y, ..Map.Values(c)] |> List.Fold(0, Gcd/2))
+
+private Row Divided(Row row, int g)
+Divided(row, 0)       -> row
+Divided((c, x, y), g) -> (Map.FromList([(k, v / g) for (k, v) in Map.ToList(c)]), x / g, y / g)
+
+private int Gcd(int a, int b)
+Gcd(a, 0) -> Abs(a)
+Gcd(a, b) -> Gcd(b, a % b)
+
+private int Abs(int n)
+Abs(n) when n < 0 -> 0 - n
+Abs(n)            -> n
+
+// --------------------------------------------------------------- answering
+
+// Where `name` is: its equation must hold it alone. One that still holds
+// other names says only how it moves with them, which places nothing.
+private (int, int) Value(map<string, Row> kept, string name)
+Value(kept, name) when Map.Has(kept, name) -> Alone(Map.Get(kept, name), name)
+Value(_, name)                             -> raise (:cannot_place, name)
+
+private (int, int) Alone(Row row, string name)
+Alone((c, x, y), name) when Map.Size(c) == 1 -> (Whole(x, Map.Get(c, name)), Whole(y, Map.Get(c, name)))
+Alone(_, name)                               -> raise (:cannot_place, name)
+
+// A place asked for is on whole numbers. One that is not raises rather than
+// be rounded one way or the other.
+private int Whole(int k, int c)
+Whole(k, c) when k % c == 0 -> k / c
+Whole(k, c)                 -> raise (:not_whole, k, c)
+
+// ----------------------------------------------------------------- reading
+
+// One line, cut at its spaces, as its equation.
+private Row Read(list<string> words)
+Read([name, "is", "at", place])            -> Equation([(name, 1)], Numbers(place))
+Read([name, "is", offset, "from", other])  -> Equation([(name, 1), (other, -1)], Numbers(offset))
+Read([name, "is", "between", a, "and", b]) -> Equation([(name, 2), (a, -1), (b, -1)], (0, 0))
+Read(_)                                    -> raise :not_an_instruction
+
+// A name written twice in one line has its coefficients added.
+private Row Equation(list<(string, int)> terms, (int, int) right)
+Equation(terms, (x, y)) -> (NonZero(Map.ToList(terms |> List.Fold(Map.FromList([]), Add/2))), x, y)
+
+private map<string, int> Add(map<string, int> coeffs, (string, int) term)
+Add(coeffs, (n, c)) -> Map.Update(coeffs, n, c, old => old + c)
+
+private map<string, int> NonZero(list<(string, int)> terms)
+NonZero(terms) -> Map.FromList([(n, c) for (n, c) in terms when c != 0])
+
+// Two numbers with a comma between, each with a sign or without.
+private (int, int) Numbers(string text)
+Numbers(text) -> Pair(String.Split(text, ","))
+
+private (int, int) Pair(list<string> numbers)
+Pair([x, y]) -> (Int.FromString(x), Int.FromString(y))
+Pair(_)      -> raise :not_two_numbers

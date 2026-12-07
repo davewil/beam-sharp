@@ -1,0 +1,46 @@
+// The puzzle text gives eight instructions and where the shovel is. The
+// instructions are puzzle text, so they are not in this repository: put them
+// in example.txt beside this file.
+//
+// A test names the file it reads, and `aoc/bin/day.sh` runs it in this
+// directory.
+
+public :ok PartOne_test()
+PartOne_test() -> Check.Each(Shovel("example.txt"), [10185, 13797])
+
+// Part two gives no example. These instructions are not the puzzle's: they
+// are written here so that no place can be found by following its own rule.
+// `X` hangs off `Q`, which nothing places directly. `Q` is the far end of a
+// halfway from `P`, and `P` is placed only by what is placed from it. Worked
+// by hand: `P` is 2,4, so `Q` is 10,16, so `X` is 11,15.
+public :ok PartTwo_test()
+PartTwo_test() -> Check.Each(Find(Backwards(), "X"), [11, 15])
+
+private list<string> Backwards()
+Backwards() -> ["X is +1,-1 from Q", "M is between P and Q", "M is at 6,10", "T is +2,+4 from P", "T is at 4,8"]
+
+// What the real input needs, made small. `A` and `B` each wait on the other:
+// `M` is halfway between them, and `A` is halfway between `B` and `P`, so
+// each of those two lines always has both `A` and `B` left to find, and
+// solving one place at a time never reaches them. Taken together they say
+// A + B = 2M and 2A = B + P, so 3A = 2M + P. Worked by hand: `A` is 6,4,
+// `B` is 12,8, and `X` is 7,5.
+//
+// Two lines are decoys, as the input has. `J` is halfway between 0,0 and 1,0,
+// which is no whole place, and nobody asks for it, so it must not raise. `Q`
+// and `R` are never placed at all.
+public :ok Knot_test()
+Knot_test() -> Check.Each(Find(Knot(), "X"), [7, 5])
+
+// A line that says again what is already known adds nothing, and is not a
+// contradiction: `B` is placed twice here, at the same place.
+public :ok Agrees_test()
+Agrees_test() -> Check.Each(Find(["A is at 1,1", "B is +0,+0 from A", "B is at 1,1"], "B"), [1, 1])
+
+// The other ways out raise: two lines that put one place in two places, a
+// place asked for that is no whole number, and one nothing pins down. A test
+// here cannot say it expects a raise, as the README's first gap says, so
+// those are not tested here.
+
+private list<string> Knot()
+Knot() -> ["X is +1,+1 from A", "M is between A and B", "M is at 9,6", "A is between B and P", "P is at 0,0", "J is between P and K", "K is at 1,0", "Q is +1,+0 from R"]

@@ -55,6 +55,7 @@ A puzzle is **solved** only when the site accepted the answer. `puzzle.md` carri
 | Day 4 | **solved**, both parts: the site accepted 7928 and 1844 |
 | Day 5 | **solved**, both parts: the site accepted 14771 and 43203833 |
 | Day 6 | **solved**, both parts: the site accepted 943 and `43,58` |
+| Day 7 | **solved**, both parts: the site accepted `17123,16607` and `15118,10591` |
 
 ## What each puzzle needed that B# does not have
 
@@ -65,8 +66,8 @@ built in is Linear's, and is not kept here.
 
 | Gap | Puzzles that hit it | Workaround in the solution | Where it stands |
 |---|---|---|---|
-| say what a test expected, and crash when it got something else | Day 1 to Day 6, through `Check` | `Check.Equal` and `Check.Each`, which `raise` what was wanted and what was got: `(:expected, want, :got, got)`, or `(:expected_count, m, :got, n)` for two lists of different lengths | [Ticket 24](../../wayfinder/issues/24-testing-story.md) §7's example calls `Assert` and `Fail`. Neither exists: a call to either is refused as one to a function nothing declares, and no ticket says what they are (grepped 2026-12-03). [ENG-1130](https://linear.app/davewil/issue/ENG-1130) |
-| hand a day's tests to a runner | Day 1 to Day 6 | `aoc/bin/day.sh`: `bsc -o`, then `erl -eval` calling `eunit:test/1` | not a gap in the language. Ticket 24 says any BEAM runner runs a B# test, and EUnit does: [ticket 121](../../wayfinder/issues/121-who-finds-a-modules-tests.md), withdrawn, has the transcripts. `bsc` has no command for the step between. [ENG-1131](https://linear.app/davewil/issue/ENG-1131) |
+| say what a test expected, and crash when it got something else | Day 1 to Day 7, through `Check` | `Check.Equal` and `Check.Each`, which `raise` what was wanted and what was got: `(:expected, want, :got, got)`, or `(:expected_count, m, :got, n)` for two lists of different lengths | [Ticket 24](../../wayfinder/issues/24-testing-story.md) §7's example calls `Assert` and `Fail`. Neither exists: a call to either is refused as one to a function nothing declares, and no ticket says what they are (grepped 2026-12-03). [ENG-1130](https://linear.app/davewil/issue/ENG-1130) |
+| hand a day's tests to a runner | Day 1 to Day 7 | `aoc/bin/day.sh`: `bsc -o`, then `erl -eval` calling `eunit:test/1` | not a gap in the language. Ticket 24 says any BEAM runner runs a B# test, and EUnit does: [ticket 121](../../wayfinder/issues/121-who-finds-a-modules-tests.md), withdrawn, has the transcripts. `bsc` has no command for the step between. [ENG-1131](https://linear.app/davewil/issue/ENG-1131) |
 
 **Gaps the puzzles have closed.** A row moves here when the workaround has left the solution.
 
@@ -194,6 +195,26 @@ about this.
   so whether the pinned lights fit is a `List.Filter`. The pinned lights and their places are
   the puzzle's and are read from a file that is not committed, `pins.txt` beside the input, and
   `example2.txt` for the test.
+- **Day 7**: everything apart from what every day's tests go through. Part one was first written
+  by following the shovel's rule back through the names it mentions, and that was accepted. Part
+  two cannot be done that way: the X is pinned only by 610 of the 812 lines taken together, with
+  names nothing places cancelling out. Both parts are now one solver, Gaussian elimination in
+  whole numbers: each line is an equation over places, kept as a `map<string, int>` of
+  coefficients and its two right-hand sides, and a name is cancelled from one equation by another
+  by cross-multiplying, then dividing by what the numbers share. B# has no fraction, and needed
+  none, since its integers have no size limit. Before that, part two had a solver that placed one
+  name at a time, reading an offset either way and a halfway from any two of its three places. It
+  placed 287 names and stopped short of the X. It is the first day to ask `Map.Has` and `Map.Size`
+  in a clause guard, which [F85](../../compiler/features/F85-a-standard-operation-in-a-guard.md)
+  built the day before. Lines are read by clause heads on a line's words,
+  `Read([name, "is", "between", a, "and", b])`. One line was refused on the way: a guard that
+  called one of the day's own functions, so the equation is taken apart in the clause head and
+  the guard asks `Map.Has` of the map directly. Part two gives no worked example, so its tests
+  read instructions written into the test file rather than a file beside it, and there are
+  more than two: one solved backwards, one knot like the input's, and one line that repeats
+  what is known. The solver's three raises (two lines that disagree, a place asked for that is
+  no whole number, a place nothing pins down) have no test, since a test cannot say it expects
+  a raise: the first row of the gaps table. They were run by hand from `erl` on 2026-12-07.
 - **Days 4, 5 and 6 moved onto `Set.Size`, `Set.ToList` and `Set.Union`** on 2026-12-06 once
   [F84](../../compiler/features/F84-set-size-union-and-to-list.md) ([ticket 130](../../wayfinder/issues/130-set-size-union-and-to-list.md),
   [ENG-1145](https://linear.app/davewil/issue/ENG-1145)) built them over `erlang:map_size/1`,
