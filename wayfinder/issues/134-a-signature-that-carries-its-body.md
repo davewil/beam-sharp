@@ -68,7 +68,9 @@ function stays a signature and a named clause, or a block of one arm.
 
 - **The grammar.** `decl -> signature '->' body` in `bs_parser.yrl`, expanding to the signature
   and one named clause whose patterns are the signature's parameter names, the way a clause block
-  expands. `yecc` reports 6 shift/reduce conflicts before the rule and 6 after.
+  expands. `yecc` reports 6 shift/reduce conflicts before the rule and 6 after. (Measured
+  2026-12-07. Ticket 133's `raises` rule has since taken the grammar beneath it to 9, and the rule
+  still adds none: 9 before and 9 after.)
 - **A refusal for a second clause.** The prototype accepts a named clause written after one of
   these and only warns that it is unreachable. A block refuses a named clause beside it (110), and
   this form needs the same refusal, with a marker the checker can read as `clause_block` is.

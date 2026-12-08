@@ -174,10 +174,10 @@ a_parameter_with_no_name_is_refused_test() ->
     ?assertEqual(1, errors(Got)),
     ?assert(string:find(Got, "rc:1") =/= nomatch).
 
-%% Nothing else is said of a function refused this way until it is named. The
-%% parser stands a placeholder where the name would bind, and over a closed
-%% type the placeholder once read as a `_` that "discards cases the compiler
-%% can name", of a `_` nobody wrote.
+%% What the checker collects from the clause is withheld until the parameter
+%% is named. The parser stands a placeholder where the name would bind, and
+%% over a closed type the placeholder once read as a `_` that "discards cases
+%% the compiler can name", of a `_` nobody wrote.
 no_name_is_the_only_error_over_a_closed_type_test() ->
     Got = cli("pick.bs",
               "module Pick\n"
@@ -202,10 +202,7 @@ no_name_is_refused_at_the_signature_test() ->
 %% refusal: a named clause written beside the body, and an `assert` outside a
 %% test.
 no_name_and_a_stray_clause_are_both_refused_test() ->
-    Got = cli("plot.bs",
-              "module Plot\n"
-              "public int Area(int, int height) -> height\n"
-              "Area(0, h) -> h\n"),
+    Got = cli("plot.bs", unnamed() ++ "Area(0, h) -> h\n"),
     ?assert(string:find(Got, "plot.bs:2:12: error: Area has its body on its signature, "
                              "and its parameter 1 has no name") =/= nomatch),
     ?assert(string:find(Got, "plot.bs:3:1: error: Area has its body on its signature, "
@@ -218,7 +215,17 @@ no_name_and_an_assert_are_both_refused_test() ->
               "public int Area(int) -> assert 1 == 1\n"),
     ?assert(string:find(Got, "plot.bs:2:12: error: Area has its body on its signature, "
                              "and its parameter 1 has no name") =/= nomatch),
-    ?assert(string:find(Got, "error: Area asserts, and only a test may") =/= nomatch),
+    ?assert(string:find(Got, "plot.bs:2:25: error: Area asserts, and only a test may")
+            =/= nomatch),
+    ?assertEqual(2, errors(Got)).
+
+%% Each unnamed parameter is refused, by its own position.
+each_parameter_with_no_name_is_refused_test() ->
+    Got = cli("plot.bs",
+              "module Plot\n"
+              "public int Area(int, int) -> 1\n"),
+    ?assert(string:find(Got, "its parameter 1 has no name") =/= nomatch),
+    ?assert(string:find(Got, "its parameter 2 has no name") =/= nomatch),
     ?assertEqual(2, errors(Got)).
 
 %% The named form keeps the right to leave a parameter unnamed: the head binds.
@@ -349,11 +356,12 @@ a_second_signature_is_refused_in_any_form_test() ->
      end || {First, Second} <- [{Carried, Carried}, {Carried, Named}, {Named, Carried},
                                 {Carried, Block}, {Block, Carried}]].
 
-%%% Beside a `test` declaration (F86). Neither form ends in a terminator, so
-%%% each body here ends where the other declaration begins: after a bare name,
-%%% a call, a lambda and a `switch`, and a test's last `assert` before a
-%%% signature with no visibility keyword.
-beside_tests() ->
+%%% F87.11 — beside a `test` declaration (F86). Neither form ends in a
+%%% terminator, so each body here ends where the other declaration begins:
+%%% after a bare name, a call, a lambda and a `switch`, and a test's last
+%%% `assert a == b` before a signature with no visibility keyword. A test
+%%% ending in `raises name` there is the layout F86 leaves.
+among_tests() ->
     "module Meet\n"
     "public int Id(int n) -> n\n"
     "test \"after a bare name\" ->\n"
@@ -373,7 +381,7 @@ beside_tests() ->
     "    assert Unmarked(1) == 2\n".
 
 a_body_on_a_signature_and_a_test_end_at_each_other_test() ->
-    M = build_and_load(beside_tests(), 'Meet'),
+    M = build_and_load(among_tests(), 'Meet'),
     Exports = M:module_info(exports),
     ?assertEqual([], [F || F <- [{'Id', 1}, {'Twice', 1}, {'Pick', 1},
                                  {'after a bare name_test', 0}, {'after a call_test', 0},

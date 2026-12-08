@@ -1,10 +1,10 @@
 # F87 — A signature that carries its body
 
 **Status**      **built 2026-12-08**, not closed · [ENG-1161](https://linear.app/davewil/issue/ENG-1161)
-                — 23 tests in `signature_body_tests` (11 red before the build; 3 more red after
+                — 24 tests in `signature_body_tests` (11 red before the build; 3 more red after
                 the cold review, before its fixes: the false second error on an unnamed
                 parameter, the warning a stray clause keeps, and the advice's key on the machine
-                channel; 3 written green at the landing review, pinning what it found
+                channel; 4 written green at the landing review, pinning what it found
                 unpinned) and a probe test in `corpus_tests`, red against the first roster pattern;
                 `check-language.sh` gains a must-compile block and two `diagnoses:` blocks in §2,
                 all three seen red first
@@ -53,12 +53,18 @@ the body's. A second
 signature of the same arity, in any form, is refused by the rule that already refuses one.
 
 **Every parameter has a name.** A parameter written as a type alone gives the body nothing to
-reach it by, and is refused as `body_needs_parameter_name`, at the signature. What checking the
-clause would find is not reported until the parameter is named: the parser stood a wildcard where
-the name would bind, so such a finding may judge that wildcard and not the program, and a body with
-a second fault of that kind is told of it on the next compile. Two findings do not read the
-wildcard and are reported beside the refusal: a named clause written beside the body, and an
-`assert` outside a test.
+reach it by, and is refused as `body_needs_parameter_name`, at the signature, once for each such
+parameter. The findings the checker collects from that function's clause are withheld until the
+parameter is named: a return the signature does not declare, a callee handed an argument it does
+not accept, an unreachable clause. The parser stood a wildcard where the name would bind, so such a
+finding may judge that wildcard and not the program, and a body with a second fault of that kind
+is told of it on the next compile. Two findings do not read the wildcard and are reported beside
+the refusal: a named clause written beside the body, and an `assert` outside a test.
+
+A fault that stops the compile where it is found is reported alone, in place of the refusal, as it
+is alone in any function: a call into a module never imported, a type no declaration names, a
+pattern written where it may not go, a signature declared twice. The refusal is reported once that
+fault is mended.
 
 **The signature holds names, not patterns.** A function that takes a value apart binds it in the
 body. A guard after the signature is a syntax error; a function with a guard is a block.
@@ -74,10 +80,11 @@ On the machine channel that descriptor carries `body: on_signature`.
 | F87.1 | one module written in both forms: no parameter, one, two, a type variable, a body of several lines with a bind, and one name at two arities | the abstract forms are equal once positions are zeroed, the exports are equal, and every function returns the same values |
 | F87.2 | the same module in both forms, through `bsc --api` | the two outputs are identical |
 | F87.3 | a function with its body on its signature, and a named clause of the same name and arity after it, or before it | refused as `clause_beside_body` at the clause's own line, the only error; the clause that can never match is warned unreachable, as it is beside a block |
-| F87.4 | a function with its body on its signature, one of whose parameters has no name; one whose only parameter is an unnamed closed type; one with the arrow on the next line | refused as `body_needs_parameter_name` at the signature, naming the parameter by its position, the only error; with a named clause beside the body, or an `assert` in it, that error is reported too |
+| F87.4 | a function with its body on its signature, one of whose parameters has no name; one whose only parameter is an unnamed closed type; one with the arrow on the next line | refused as `body_needs_parameter_name` at the signature, naming the parameter by its position, once for each unnamed parameter, and nothing the checker collects from the clause is reported; with a named clause beside the body, or an `assert` in it, that error is reported too |
 | F87.5 | a function with its body on its signature and a block function of the same name at another arity | compiles: arity makes them two functions |
 | F87.6 | a function with its body on its signature that hands a callee an argument it does not accept, and one whose operand is a numeric union | each diagnostic prints arms with no function name, and says the clauses go in a block |
 | F87.7 | a body of several lines ending in a call that takes a lambda, and a body that is a lambda, each followed by another declaration | the body ends where the next declaration begins, and each function answers for itself |
 | F87.8 | a guard written after the signature, `int Sign(int n) when n > 0 -> 1` | a syntax error at `when` |
 | F87.9 | the F87.3 and F87.4 programs through `--diagnostics json`, and a diagnostic that advises a block | each descriptor carries its tag; the advice carries `body: on_signature` and no `form` key |
 | F87.10 | two signatures of one name and arity, one with its body on it and the other in each of the three forms, in both orders | refused once as declared more than once |
+| F87.11 | a module where `test` declarations and functions with their bodies on their signatures alternate, the bodies ending in a bare name, a call, a lambda and a `switch`, and one signature with no visibility keyword following a test | compiles; each function and each test is in the module, and EUnit passes every test |
