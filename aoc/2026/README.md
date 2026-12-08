@@ -56,6 +56,7 @@ A puzzle is **solved** only when the site accepted the answer. `puzzle.md` carri
 | Day 5 | **solved**, both parts: the site accepted 14771 and 43203833 |
 | Day 6 | **solved**, both parts: the site accepted 943 and `43,58` |
 | Day 7 | **solved**, both parts: the site accepted `17123,16607` and `15118,10591` |
+| Day 8 | **solved**, both parts: the site accepted `hnnrsmtrnbhrpsmh` and `shmtrnbpprhmtbps` |
 
 ## What each puzzle needed that B# does not have
 
@@ -66,7 +67,9 @@ built in is Linear's, and is not kept here.
 
 | Gap | Puzzles that hit it | Workaround in the solution | Where it stands |
 |---|---|---|---|
-| hand a day's tests to a runner | Day 1 to Day 7 | `aoc/bin/day.sh`: `bsc -o`, then `erl -eval` calling `eunit:test/1` | not a gap in the language. Ticket 24 says any BEAM runner runs a B# test, and EUnit does: [ticket 121](../../wayfinder/issues/121-who-finds-a-modules-tests.md), withdrawn, has the transcripts. `bsc` has no command for the step between. [ENG-1131](https://linear.app/davewil/issue/ENG-1131) |
+| hand a day's tests to a runner | Day 1 to Day 8 | `aoc/bin/day.sh`: `bsc -o`, then `erl -eval` calling `eunit:test/1` | not a gap in the language. Ticket 24 says any BEAM runner runs a B# test, and EUnit does: [ticket 121](../../wayfinder/issues/121-who-finds-a-modules-tests.md), withdrawn, has the transcripts. `bsc` has no command for the step between. [ENG-1131](https://linear.app/davewil/issue/ENG-1131) |
+| measure a string | Day 8 | clause heads count its bytes, `Size(<<_:8, rest>>) -> 1 + Size(rest)` | [ticket 93](../../wayfinder/issues/93-binary-operations-under-a-reserved-qualifier.md) asks for `Binary.Size`, open ([ENG-434](https://linear.app/davewil/issue/ENG-434)). [Ticket 96](../../wayfinder/issues/96-standard-environment-breadth.md) lists `String.Length` among the targets, its name and failure left to a later round |
+| take a piece of a string by position | Day 8 | a switch arm sized by names bound before it, `<<_:before, letter:one, _>>` with `var one = 1`, then `ValidateAs<string>` on the byte | [ticket 96](../../wayfinder/issues/96-standard-environment-breadth.md) lists `String.Slice` among the targets, its name and failure left to a later round. [ENG-1170](https://linear.app/davewil/issue/ENG-1170) |
 
 **Gaps the puzzles have closed.** A row moves here when the workaround has left the solution.
 
@@ -217,6 +220,18 @@ about this.
   said a test could not expect a raise. That was wrong: a foreign `:erlang.apply` declared with
   a `foreign_error` channel catches one ([ticket 133](../../wayfinder/issues/133-a-test-is-a-declaration.md)).
   Since F86, the same evening, the day's tests cover all three with `assert … raises`.
+- **Day 8**: everything apart from measuring the seed and taking a letter out of it, and what
+  every day's tests go through. The long string is never built: each letter of the password is
+  followed back to the earlier letter it was copied from, until it is in the seed, which takes a
+  few steps however far out it lies, so part two is part one a hundred million million places
+  further on and cost one argument. The step that wrote a place is found by counting up from 1,
+  about fourteen million steps a letter for part two, and the day runs in about a second. The
+  letters are joined by a template in a `List.Fold`, so building a binary
+  ([ticket 90](../../wayfinder/issues/90-building-a-binary.md)) was not needed. Taking a letter
+  out is the first use of [ticket 135](../../wayfinder/issues/135-a-switch-arm-sized-by-an-outer-name.md),
+  decided the same day: a switch arm sized by names bound before the switch. Both answers were
+  checked against a separate Python program, which was itself checked against the string built
+  step by step for its first 20,000 letters.
 - **Days 4, 5 and 6 moved onto `Set.Size`, `Set.ToList` and `Set.Union`** on 2026-12-06 once
   [F84](../../compiler/features/F84-set-size-union-and-to-list.md) ([ticket 130](../../wayfinder/issues/130-set-size-union-and-to-list.md),
   [ENG-1145](https://linear.app/davewil/issue/ENG-1145)) built them over `erlang:map_size/1`,

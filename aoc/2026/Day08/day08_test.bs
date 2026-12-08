@@ -1,0 +1,14 @@
+// The puzzle text gives a seed, where the password starts and how long it
+// is, and the password; part two gives the password from the same lines, a
+// hundred million million places further out. Those are puzzle text, so they
+// are not in this repository: put the three lines in example.txt beside this
+// file.
+//
+// A test names the file it reads, and `aoc/bin/day.sh` runs it in this
+// directory.
+
+test "the worked example gives its password" ->
+    assert PartOne("example.txt") == "dceacbed"
+
+test "the worked example gives its password far out" ->
+    assert PartTwo("example.txt") == "edebcaac"

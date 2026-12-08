@@ -1,0 +1,83 @@
+// Advent of Code 2026, Day 8.
+//
+// The input is a seed of letters, and where a password starts and how long it
+// is in a much longer string grown from the seed. Step `s` of the growing
+// copies `s` letters, starting at the `s`th, to the end, backwards.
+//   part one: the password
+//   part two: the password a hundred million million places further out
+//
+// THE APPROACH: the long string is never built. Every letter after the seed
+// is a copy of one earlier letter, so each letter of the password is followed
+// back, one copy at a time, until it is in the seed.
+//
+// After step `s` the string holds `n + s(s + 1)/2` letters, for a seed of
+// `n`. A place past the seed was written by the first step whose end reaches
+// it. If it is the `j`th letter that step wrote, the step copied places `s`
+// to `2s - 1` backwards, so it is a copy of place `2s - j`. That place is
+// always earlier, for a seed of two letters or more, and at most about
+// 2√(2p) for a place `p`, so a letter is followed back in a few steps however
+// far out it lies: six at most for part two on this input.
+//
+// The step that wrote a place is found by counting up from step 1. For part
+// two that is about fourteen million steps for each letter's first copy, and
+// the whole day still runs in about a second, so nothing cleverer is used.
+
+public string PartOne(string path)
+PartOne(path) -> Password(List.Map(Input.Lines(path), Value/1), 0)
+
+// The same password, a hundred million million places further out.
+public string PartTwo(string path)
+PartTwo(path) -> Password(List.Map(Input.Lines(path), Value/1), 100000000000000)
+
+// What follows the colon on a line of the input.
+private string Value(string line)
+Value(line) -> String.Split(line, ": ") switch {
+    [_, v] => v,
+    _ => raise (:no_value, line)
+}
+
+// The password, starting `further` places after where the input says.
+private string Password(list<string> values, int further)
+Password([seed, start, length], further) ->
+    Read(seed, Int.FromString(start) + further, Int.FromString(length))
+Password(values, _) -> raise (:not_three_lines, values)
+
+// The `length` letters from place `start`, counting places from 1.
+private string Read(string seed, int start, int length)
+Read(seed, start, length) ->
+    [Letter(seed, Source(Size(seed), p) - 1) for p in List.Seq(start, start + length - 1)]
+    |> List.Fold("", (password, l) => $"{password}{l}")
+
+// The place in the seed of `n` letters that place `p` is a copy of.
+private int Source(int n, int p)
+Source(n, p) when p <= n -> p
+Source(n, p) -> Source(n, Copied(n, p, 1))
+
+// The place that place `p` was copied from, looking for the step that wrote
+// it from step `s` on.
+private int Copied(int n, int p, int s)
+Copied(n, p, s) when p > n + s * (s + 1) / 2 -> Copied(n, p, s + 1)
+Copied(n, p, s) -> 2 * s - (p - n - (s - 1) * s / 2)
+
+// HELPERS FOR WHAT B# DOES NOT HAVE. B# has no standard operation that
+// measures a string or takes a letter out of one, so both are done by
+// matching its bytes. The input is letters, one byte each.
+
+// How many bytes the seed holds.
+private int Size(binary b)
+Size(<<_:8, rest>>) -> 1 + Size(rest)
+Size(_) -> 0
+
+// The letter after the first `before`, as a string. A size read from a name
+// counts bytes, and a switch arm may read one bound before the switch.
+private string Letter(string seed, int before)
+Letter(seed, before) ->
+    var one = 1
+    seed switch {
+        <<_:before, letter:one, _>> => Text(ValidateAs<string>(letter)),
+        _ => raise (:no_letter, before)
+    }
+
+private string Text(result<string, ValidationError> r)
+Text((:error, e)) -> raise (:not_a_letter, e)
+Text(text) -> text
