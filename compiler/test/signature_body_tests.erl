@@ -129,10 +129,27 @@ a_named_clause_beside_a_carried_body_is_refused_test() ->
                              "so this clause is outside it") =/= nomatch),
     ?assert(string:find(Got, "write them all in a block") =/= nomatch),
     ?assertEqual(1, errors(Got)),
-    %% The clause can never match, and the refusal has already said it cannot
-    %% stand: a warning that it is unreachable would say the same thing twice.
-    ?assertEqual(nomatch, string:find(Got, "unreachable")),
     ?assert(string:find(Got, "rc:1") =/= nomatch).
+
+%% Coverage is judged as written, as it is beside a block (F63): the stray
+%% clause stays among the clauses, so the one that can never match says so.
+a_stray_clause_is_judged_as_one_beside_a_block_is_test() ->
+    Block = cli("sign.bs",
+                "module Sign\n"
+                "public int Sign(int n) {\n"
+                "    (n) -> 1\n"
+                "}\n"
+                "Sign(0) -> 0\n"),
+    ?assert(string:find(Block, "warning: clause 2 of Sign is unreachable") =/= nomatch),
+    Below = cli("sign.bs", beside()),
+    ?assert(string:find(Below, "sign.bs:3:1: warning: clause 2 of Sign is unreachable")
+            =/= nomatch),
+    Above = cli("sign.bs",
+                "module Sign\n"
+                "Sign(n) -> 0\n"
+                "public int Sign(int n) -> 1\n"),
+    ?assert(string:find(Above, "sign.bs:3:24: warning: clause 2 of Sign is unreachable")
+            =/= nomatch).
 
 %% The clause is refused wherever it stands, before the signature too.
 a_named_clause_above_a_carried_body_is_refused_test() ->
@@ -156,6 +173,30 @@ a_parameter_with_no_name_is_refused_test() ->
                              "parameter 1 has no name") =/= nomatch),
     ?assertEqual(1, errors(Got)),
     ?assert(string:find(Got, "rc:1") =/= nomatch).
+
+%% Nothing else is said of a function refused this way. The parser stands a
+%% placeholder where the name would bind, and a judgement of the placeholder
+%% is a judgement of nothing the program wrote: over a closed type it once
+%% read as a `_` that "discards cases the compiler can name".
+no_name_is_the_only_error_over_a_closed_type_test() ->
+    Got = cli("pick.bs",
+              "module Pick\n"
+              "type Two = :a | :b\n"
+              "public int Go(Two) -> 1\n"),
+    ?assert(string:find(Got, "pick.bs:3:12: error: Go has its body on its signature, "
+                             "and its parameter 1 has no name") =/= nomatch),
+    ?assertEqual(1, errors(Got)),
+    ?assertEqual(nomatch, string:find(Got, "discards")).
+
+%% The refusal stands at the signature wherever the arrow was written.
+no_name_is_refused_at_the_signature_test() ->
+    Got = cli("plot.bs",
+              "module Plot\n"
+              "public int Area(int, int height)\n"
+              "    -> height\n"),
+    ?assert(string:find(Got, "plot.bs:2:12: error: Area has its body on its signature")
+            =/= nomatch),
+    ?assertEqual(1, errors(Got)).
 
 %% The named form keeps the right to leave a parameter unnamed: the head binds.
 an_unnamed_parameter_stays_legal_in_the_named_form_test() ->
@@ -234,6 +275,18 @@ a_body_ends_where_the_next_declaration_begins_test() ->
                                           {"Last 7", "7"}]]
              end).
 
+a_body_ending_in_a_lambda_ends_at_the_next_declaration_test() ->
+    Src = "module Adders\n"
+          "private fn(int) -> int Adder(int n) -> (x) => x + n\n"
+          "public int Go(int n) ->\n"
+          "    var add = Adder(n)\n"
+          "    add(10)\n",
+    with_src("adders.bs", Src,
+             fun(Path, Out) ->
+                     ?assert(string:find(run_cli("-o " ++ Out ++ " " ++ Path ++ " Go 3"),
+                                         "13\nrc:0") =/= nomatch)
+             end).
+
 %% F87.8 — the signature holds names, not patterns: a guard belongs to a block.
 a_guard_after_the_signature_is_a_syntax_error_test() ->
     Got = cli("sign.bs",
@@ -250,3 +303,25 @@ the_refusals_carry_their_tags_test() ->
     Unnamed = cli("plot.bs", unnamed(), "--diagnostics json "),
     ?assert(string:find(Unnamed, "\"tag\":\"body_needs_parameter_name\"") =/= nomatch),
     ?assert(string:find(Unnamed, "\"parameter\":1") =/= nomatch).
+
+%% A diagnostic that advises a block says why on the machine channel too, under
+%% a key of its own: `form` already names a record expression's kind.
+the_block_advice_is_on_the_machine_channel_test() ->
+    Got = cli("pence.bs",
+              "module Pence\n"
+              "public int Owed(int | float amount) -> amount * 100\n",
+              "--diagnostics json "),
+    ?assert(string:find(Got, "\"body\":\"on_signature\"") =/= nomatch),
+    ?assertEqual(nomatch, string:find(Got, "\"form\"")).
+
+%% F87.10 — one signature per name and arity, whatever form each takes.
+a_second_signature_is_refused_in_any_form_test() ->
+    Carried = "public int Sign(int n) -> 1\n",
+    Named   = "public int Sign(int n)\nSign(n) -> 1\n",
+    Block   = "public int Sign(int n) {\n    (n) -> 1\n}\n",
+    [begin
+         Got = cli("sign.bs", "module Sign\n" ++ First ++ Second),
+         ?assertEqual(1, length(string:split(Got, "Sign/1 is declared more than once", all)) - 1),
+         ?assert(string:find(Got, "rc:1") =/= nomatch)
+     end || {First, Second} <- [{Carried, Carried}, {Carried, Named}, {Named, Carried},
+                                {Carried, Block}, {Block, Carried}]].

@@ -20,8 +20,12 @@ demonstrated_surface() ->
      {"a tag or property pattern",               "\\{ [A-Z][A-Za-z]*:"},
      %% F63: a signature line that opens a clause block ends in `) {`.
      {"a clause block",                          "\\) \\{$"},
-     %% F87: a signature line that carries its body has `->` after its `)`.
-     {"a signature that carries its body",       "^(public|private) .*\\) ->"},
+     %% F87: a signature line that carries its body has `->` after the `)` that
+     %% closes its parameters. An arrow type has a `) ->` too, so the return
+     %% type holds no parenthesis and the parameters hold only matched ones.
+     {"a signature that carries its body",
+      "^(public|private) [^()\\n]*[A-Z][A-Za-z0-9]*"
+      "\\(([^()\\n]|\\([^()\\n]*\\))*\\) ->"},
      {"a guard",                                 " when "},
      %% With comments stripped, the keyword and trailing space select a crash.
      {"a deliberate crash",                      "raise "},
@@ -162,6 +166,19 @@ the_construction_probe_does_not_match_a_declaration_test() ->
     ?assertEqual(match,
                  re:run("New(id) -> Order{ Id = id }", "[A-Za-z]\\{",
                         [multiline, {capture, none}])).
+
+%% An arrow type has a `) ->` of its own, as a return type and as a parameter's.
+the_carried_body_probe_does_not_match_an_arrow_type_test() ->
+    Re = proplists:get_value("a signature that carries its body", demonstrated_surface()),
+    [?assertEqual(nomatch, re:run(Line, Re, [multiline, {capture, none}]))
+     || Line <- ["public fn(int) -> int Rule(atom tier, int floor)",
+                 "private int Apply(fn(int) -> int f, int v)",
+                 "private int Apply(fn(int) -> int f, int v) {",
+                 "public int Area(int width, int height)\nArea(w, h) -> w * h"]],
+    [?assertEqual(match, re:run(Line, Re, [multiline, {capture, none}]))
+     || Line <- ["public int Backoff(int attempt) -> Backoff(attempt, 1000)",
+                 "private int Apply(fn(int) -> int f, int v) -> f(v)",
+                 "public int Fence((int, int) plot) ->"]].
 
 the_interval_probe_does_not_match_a_guard_test() ->
     Re = "\\( *[<>]=? -?[0-9]",

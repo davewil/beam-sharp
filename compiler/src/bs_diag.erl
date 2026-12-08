@@ -218,7 +218,7 @@ built(Path, {Sev, Line, Fn, {in_test, Name, Payload}}) ->
 %% Ticket 134: a function with its body on its signature has no arm to paste
 %% beside, so it is offered the same arms and told they go in a block.
 built(Path, {Sev, Line, Fn, {in_carried, Payload}}) ->
-    (built(Path, {Sev, Line, Fn, {in_block, Payload}}))#{form => carried};
+    (built(Path, {Sev, Line, Fn, {in_block, Payload}}))#{body => on_signature};
 built(Path, {Sev, Line, Fn, {inexhaustive, Residual, Names}}) ->
     (at(Sev, Path, Line, Fn))#{tag => inexhaustive,
                                residual => residual(Residual),
@@ -1004,8 +1004,8 @@ undecodable_repair(term) ->
     "  of those.".
 
 %% Ticket 134: the arms a carried function is offered need a block to sit in.
-message(#{form := carried, function := Fn} = Desc) ->
-    {Fmt, Args} = message(maps:remove(form, Desc)),
+message(#{body := on_signature, function := Fn} = Desc) ->
+    {Fmt, Args} = message(maps:remove(body, Desc)),
     {Fmt ++ "  ~s has its body on its signature. To add a clause, write its clauses~n"
             "  in a block after the signature.~n",
      Args ++ [Fn]};

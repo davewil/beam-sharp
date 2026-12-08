@@ -169,7 +169,8 @@ public int Fence(int width, int height) ->
 
 The signature holds names, not patterns. A function that takes a value apart binds it in its body,
 and one with a guard or a second clause is a block. A named clause for a function written this
-way is refused, as it is beside a block:
+way is refused, as it is beside a block. It is also warned unreachable, since the body's clause
+takes every argument:
 
 ```csharp
 public int Sign(int n) -> 1

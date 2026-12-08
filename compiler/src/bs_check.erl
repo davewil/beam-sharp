@@ -2322,7 +2322,7 @@ check_fn(F = #fn{line = Line, params = Params, ret = Ret}, Ctx0) ->
                                        {inexhaustive, Residual,
                                         record_names(Env)}}]
                 end,
-            {F, outside_block(F) ++ beside_body(F) ++ once_refused(F, Final)}
+            {F, outside_block(F) ++ beside_body(F, Final)}
     end.
 
 %% Ticket 110: a block is the whole of its function, so a named clause beside
@@ -2336,28 +2336,21 @@ outside_block(#fn{name = Name, block = Arms, clauses = Clauses}) ->
      || {clause, CL, _, _, _, _} <- Clauses, not lists:member(CL, Arms)].
 
 %% Ticket 134: a signature that carries its body is the whole of its function
-%% too, so a named clause beside it is refused where a block's would be. Its
-%% parameters are the body's only way to its arguments, so one with no name is
-%% refused at the signature.
-beside_body(#fn{carried = none}) ->
-    [];
-beside_body(#fn{name = Name, line = Line, carried = {At, Unnamed}, clauses = Clauses}) ->
-    [{error, Line, Name, {body_needs_parameter_name, I}} || I <- Unnamed]
-        ++ [{error, CL, Name, {clause_beside_body, CL}}
-            || {clause, CL, _, _, _, _} <- Clauses, CL =/= At].
-
-%% A clause written after a carried body can never match, since the body's
-%% clause binds every argument. The refusal above already says the clause
-%% cannot stand, so the warning that it is unreachable is dropped. The body's
-%% own clause keeps its warning if a clause above it shadows it.
-once_refused(#fn{carried = none}, Diags) ->
+%% too, so a named clause beside it is refused where a block's would be, and
+%% coverage is judged as written in the same way. Its parameters are the body's
+%% only way to its arguments, so one with no name is refused at the signature.
+%% The parser stood a wildcard where that name would bind, so whatever else was
+%% found judges a clause the program did not write, and none of it is reported.
+beside_body(#fn{carried = none}, Diags) ->
     Diags;
-once_refused(#fn{carried = {At, _}}, Diags) ->
-    [D || D <- Diags,
-          case D of
-              {warning, CL, _, {unreachable_clause, _}} -> CL =:= At;
-              _ -> true
-          end].
+beside_body(#fn{name = Name, line = Line, carried = {At, Unnamed}, clauses = Clauses},
+            Diags) ->
+    Stray = [{error, CL, Name, {clause_beside_body, CL}}
+             || {clause, CL, _, _, _, _} <- Clauses, CL =/= At],
+    case Unnamed of
+        [] -> Stray ++ Diags;
+        _  -> [{error, Line, Name, {body_needs_parameter_name, I}} || I <- Unnamed] ++ Stray
+    end.
 
 %%% Corrected signatures
 %%% Union all clauses' return residuals before attaching one correction

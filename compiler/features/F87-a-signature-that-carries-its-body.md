@@ -39,17 +39,21 @@ reads those declarations, so checking, emission and `--api` cannot tell the two 
 to zero.
 
 **It is the whole of its function.** A named clause with the same name and arity is refused as
-`clause_beside_body`, at the clause. A second signature of the same arity, in any form, is refused
-by the rule that already refuses one.
+`clause_beside_body`, at the clause. Coverage is still judged as written, as it is beside a block,
+so that clause is also warned unreachable: the body's clause takes every argument. A second
+signature of the same arity, in any form, is refused by the rule that already refuses one.
 
 **Every parameter has a name.** A parameter written as a type alone gives the body nothing to
-reach it by, and is refused as `body_needs_parameter_name`, at the signature.
+reach it by, and is refused as `body_needs_parameter_name`, at the signature. Nothing else is
+reported of that function: the parser stood a wildcard where the name would bind, so any further
+finding would judge a clause the program did not write.
 
 **The signature holds names, not patterns.** A function that takes a value apart binds it in the
 body. A guard after the signature is a syntax error; a function with a guard is a block.
 
 **Diagnostics speak the form written.** Where a diagnostic prints a clause to add, a function
 written this way gets an arm, as a block does, and a line saying its clauses then go in a block.
+On the machine channel that descriptor carries `body: on_signature`.
 
 ## Scenarios
 
@@ -57,10 +61,11 @@ written this way gets an arm, as a block does, and a line saying its clauses the
 |---|---|---|
 | F87.1 | one module written in both forms: no parameter, one, two, a type variable, a body of several lines with a bind, and one name at two arities | the abstract forms are equal once positions are zeroed, the exports are equal, and every function returns the same values |
 | F87.2 | the same module in both forms, through `bsc --api` | the two outputs are identical |
-| F87.3 | a function with its body on its signature, and a named clause of the same name and arity after it | refused as `clause_beside_body` at the clause's own line, the only error |
-| F87.4 | a function with its body on its signature, one of whose parameters has no name | refused as `body_needs_parameter_name` at the signature, naming the parameter by its position, the only error |
+| F87.3 | a function with its body on its signature, and a named clause of the same name and arity after it, or before it | refused as `clause_beside_body` at the clause's own line, the only error; the clause that can never match is warned unreachable, as it is beside a block |
+| F87.4 | a function with its body on its signature, one of whose parameters has no name; one whose only parameter is an unnamed closed type; one with the arrow on the next line | refused as `body_needs_parameter_name` at the signature, naming the parameter by its position, the only error |
 | F87.5 | a function with its body on its signature and a block function of the same name at another arity | compiles: arity makes them two functions |
 | F87.6 | a function with its body on its signature that hands a callee an argument it does not accept, and one whose operand is a numeric union | each diagnostic prints arms with no function name, and says the clauses go in a block |
-| F87.7 | a body of several lines ending in a lambda, followed by another declaration | the body ends where the next declaration begins, and each function answers for itself |
+| F87.7 | a body of several lines ending in a call that takes a lambda, and a body that is a lambda, each followed by another declaration | the body ends where the next declaration begins, and each function answers for itself |
 | F87.8 | a guard written after the signature, `int Sign(int n) when n > 0 -> 1` | a syntax error at `when` |
-| F87.9 | the F87.3 and F87.4 programs through `--diagnostics json` | each descriptor carries its tag |
+| F87.9 | the F87.3 and F87.4 programs through `--diagnostics json`, and a diagnostic that advises a block | each descriptor carries its tag; the advice carries `body: on_signature` and no `form` key |
+| F87.10 | two signatures of one name and arity, one with its body on it and the other in each of the three forms, in both orders | refused once as declared more than once |

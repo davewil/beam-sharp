@@ -46,7 +46,8 @@ Fib(n) when n > 0  -> Series(n, 0, 1, [])
 ```
 
 A **signature** declares the type. **Clauses** follow it, one per case, each repeating the
-function name, or sit in a braced block after it (§2). The clause arrow is `->`. **There is no `;`** — a declaration ends where the next
+function name, or sit in a braced block after it (§2). A function of one clause may put its body
+on the signature (§2). The clause arrow is `->`. **There is no `;`** — a declaration ends where the next
 one begins. **shipped**
 <!-- decided by ticket 01 (Variant A: signature names the function once, clauses are bare) -->
 
@@ -294,9 +295,10 @@ public int Fence(int width, int height) ->
 
 The signature holds names, not patterns. A function that takes a value apart binds it in its body,
 and one with a guard or a second clause is a block. A named clause for a function written this
-way is refused, as it is beside a block:
+way is refused, as it is beside a block. It is also warned unreachable, since the body's clause
+takes every argument:
 
-<!-- diagnoses: clause_beside_body -->
+<!-- diagnoses: clause_beside_body unreachable_clause -->
 ```csharp
 public int Sign(int n) -> 1
 
