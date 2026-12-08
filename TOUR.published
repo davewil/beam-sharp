@@ -24,7 +24,19 @@
 # evidence here that is not self-reported.
 
 url       https://claude.ai/code/artifact/40f71cf4-d5d3-4b71-882c-ad73f630a03c
-sha256    da0df2bf04ca19d336e8bf7d3079d9a02743f8ea306aa2f233be6fabab007e09
+sha256    e8341087cf122b3e506fa9cd173461a74d65b264898532879122523b20127949
+verified  2026-12-08 (a signature that carries its body, F87) — chapter 1 gained a passage after
+          the clause block, quoting `Backoff/1` from `examples/Signalbox/signalbox.bs` with its
+          body on its signature. The appendix gained that capability's row after "a clause
+          block", so its count went from 66 to 67. Parts 1 to 3 were green and part 4 red against
+          the old stamp before the republish. The live page (version 35) was read at four places
+          first: it ended chapter 1 at the block's last sentence, said 66 twice, and had no such
+          row. The page was changed by four replacements, a call that publishes only if each old
+          text is on the live page exactly once. Read back after (version 36), chapter 1 carries
+          the passage and the quoted line, and the page is twelve lines longer, which is the
+          passage and the row. The appendix was not read back after, and the rest of the page was
+          not read at all: it is mostly the frame's script.
+
 verified  2026-12-06 (`Map.Get` is built) — "Decided but not built" lost its row for `Map.Get`
           and the `map<K, V>` type, which said `Map`'s operations are not built: the type is
           F33's and `Map.Get` with its second form is F81's. Nothing else in the file changed,

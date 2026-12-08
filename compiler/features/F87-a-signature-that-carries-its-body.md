@@ -1,6 +1,12 @@
 # F87 — A signature that carries its body
 
-**Status**      **in progress** · [ENG-1161](https://linear.app/davewil/issue/ENG-1161)
+**Status**      **built 2026-12-08**, not closed · [ENG-1161](https://linear.app/davewil/issue/ENG-1161)
+                — 20 tests in `signature_body_tests` (11 red before the build; 3 more red after
+                the cold review, before its fixes: the false second error on an unnamed
+                parameter, the warning a stray clause keeps, and the advice's key on the machine
+                channel) and a probe test in `corpus_tests`, red against the first roster pattern;
+                `check-language.sh` gains a must-compile block and two `diagnoses:` blocks in §2,
+                all three seen red first
 **Implements**  [ticket 134](../../wayfinder/issues/134-a-signature-that-carries-its-body.md),
                 resolved 2026-12-07. Decides nothing
 **Depends on**  F63 (the clause block, whose expansion in the parser and whose refusal of a
