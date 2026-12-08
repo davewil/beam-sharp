@@ -1,11 +1,15 @@
 # F87 — A signature that carries its body
 
 **Status**      **built 2026-12-08**, not closed · [ENG-1161](https://linear.app/davewil/issue/ENG-1161)
-                — 24 tests in `signature_body_tests` (11 red before the build; 3 more red after
+                — 26 tests in `signature_body_tests` (11 red before the build; 3 more red after
                 the cold review, before its fixes: the false second error on an unnamed
                 parameter, the warning a stray clause keeps, and the advice's key on the machine
                 channel; 4 written green at the landing review, pinning what it found
-                unpinned) and a probe test in `corpus_tests`, red against the first roster pattern;
+                unpinned; 2 red at the review after the rebase, before its fix: the block advice
+                printed where no clause was. Run against the compiler without the feature, 23
+                are red and 3 pass, the controls on forms that were already there: an unnamed
+                parameter in the named form, the named form's own advice, and a guard after a
+                signature) and a probe test in `corpus_tests`, red against the first roster pattern;
                 `check-language.sh` gains a must-compile block and two `diagnoses:` blocks in §2,
                 all three seen red first
 **Implements**  [ticket 134](../../wayfinder/issues/134-a-signature-that-carries-its-body.md),
@@ -71,7 +75,9 @@ body. A guard after the signature is a syntax error; a function with a guard is 
 
 **Diagnostics speak the form written.** Where a diagnostic prints a clause to add, a function
 written this way gets an arm, as a block does, and a line saying its clauses then go in a block.
-On the machine channel that descriptor carries `body: on_signature`.
+On the machine channel that descriptor carries `body: on_signature`. A diagnostic of the same kind
+that finds no clause to print, because the argument is a literal or the union is on no parameter,
+carries neither the line nor the key.
 
 ## Scenarios
 
@@ -82,7 +88,7 @@ On the machine channel that descriptor carries `body: on_signature`.
 | F87.3 | a function with its body on its signature, and a named clause of the same name and arity after it, or before it | refused as `clause_beside_body` at the clause's own line, the only error; the clause that can never match is warned unreachable, as it is beside a block |
 | F87.4 | a function with its body on its signature, one of whose parameters has no name; one whose only parameter is an unnamed closed type; one with the arrow on the next line | refused as `body_needs_parameter_name` at the signature, naming the parameter by its position, once for each unnamed parameter, and nothing the checker collects from the clause is reported; with a named clause beside the body, or an `assert` in it, that error is reported too |
 | F87.5 | a function with its body on its signature and a block function of the same name at another arity | compiles: arity makes them two functions |
-| F87.6 | a function with its body on its signature that hands a callee an argument it does not accept, and one whose operand is a numeric union | each diagnostic prints arms with no function name, and says the clauses go in a block |
+| F87.6 | a function with its body on its signature that hands a callee an argument it does not accept, and one whose operand is a numeric union | each diagnostic prints arms with no function name, and says the clauses go in a block; the same two diagnostics with no clause to print, a literal argument and a union on no parameter, say nothing of a block on either channel |
 | F87.7 | a body of several lines ending in a call that takes a lambda, and a body that is a lambda, each followed by another declaration | the body ends where the next declaration begins, and each function answers for itself |
 | F87.8 | a guard written after the signature, `int Sign(int n) when n > 0 -> 1` | a syntax error at `when` |
 | F87.9 | the F87.3 and F87.4 programs through `--diagnostics json`, and a diagnostic that advises a block | each descriptor carries its tag; the advice carries `body: on_signature` and no `form` key |

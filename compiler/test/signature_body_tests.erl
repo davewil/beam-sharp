@@ -344,6 +344,38 @@ the_block_advice_is_on_the_machine_channel_test() ->
     ?assert(string:find(Got, "\"body\":\"on_signature\"") =/= nomatch),
     ?assertEqual(nomatch, string:find(Got, "\"form\"")).
 
+%% F87.6, the other half: the line is for a clause to add. A diagnostic that
+%% prints none, here an argument no parameter of the caller reaches, says
+%% nothing about a block on either channel.
+no_clause_to_add_means_no_block_advice_test() ->
+    Src = "module Sums\n"
+          "public int Total(list<int> xs) {\n"
+          "    ([]) -> 0,\n"
+          "    ([x, ..r]) -> x + Total(r)\n"
+          "}\n"
+          "public int Wrong() -> Total(:nope)\n",
+    Prose = cli("sums.bs", Src),
+    ?assert(string:find(Prose, "sums.bs:6:23: error: Wrong hands Total") =/= nomatch),
+    ?assertEqual(nomatch, string:find(Prose, "has its body on its signature")),
+    Json = cli("sums.bs", Src, "--diagnostics json "),
+    ?assert(string:find(Json, "\"caller_head\":\"none\"") =/= nomatch),
+    ?assertEqual(nomatch, string:find(Json, "\"body\"")).
+
+%% The same for a numeric union no parameter carries: the advice is to dispatch
+%% where the value enters, and there is no arm to put in a block.
+a_union_on_no_parameter_gets_no_block_advice_test() ->
+    Src = "module Pence\n"
+          "private int | float Rate() -> 2\n"
+          "public int Owed() -> Rate() * 100\n",
+    Prose = cli("pence.bs", Src),
+    ?assert(string:find(Prose, "pence.bs:3:29: error: `*` in Owed has `int | float`")
+            =/= nomatch),
+    ?assert(string:find(Prose, "Dispatch the parts where the value enters") =/= nomatch),
+    ?assertEqual(nomatch, string:find(Prose, "has its body on its signature")),
+    Json = cli("pence.bs", Src, "--diagnostics json "),
+    ?assert(string:find(Json, "\"heads\":[]") =/= nomatch),
+    ?assertEqual(nomatch, string:find(Json, "\"body\"")).
+
 %% F87.10 — one signature per name and arity, whatever form each takes.
 a_second_signature_is_refused_in_any_form_test() ->
     Carried = "public int Sign(int n) -> 1\n",

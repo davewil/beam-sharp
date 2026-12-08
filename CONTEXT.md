@@ -114,7 +114,8 @@ matching in order.
 _Avoid_: case, branch, arm, overload, equation
 
 **Signature**:
-The declared type of a function, written above its clauses. Mandatory for multi-clause functions —
+The declared type of a function, written above its clauses, or before the `->` and body of a
+function of one clause. Mandatory for multi-clause functions —
 exhaustiveness is only well-posed against a declared input type.
 _Avoid_: spec, type annotation, prototype, header
 

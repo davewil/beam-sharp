@@ -216,9 +216,15 @@ built(Path, {Sev, Line, Fn, {in_test, Name, Payload}}) ->
         Desc      -> Desc#{test => Name}
     end;
 %% Ticket 134: a function with its body on its signature has no arm to paste
-%% beside, so it is offered the same arms and told they go in a block.
+%% beside, so it is offered the same arms and told they go in a block. It is
+%% told so only where an arm is printed: a `prints_a_head/1` tag may print
+%% one, and may find none to print.
 built(Path, {Sev, Line, Fn, {in_carried, Payload}}) ->
-    (built(Path, {Sev, Line, Fn, {in_block, Payload}}))#{body => on_signature};
+    Desc = built(Path, {Sev, Line, Fn, {in_block, Payload}}),
+    case offers_a_clause(Desc) of
+        true  -> Desc#{body => on_signature};
+        false -> Desc
+    end;
 built(Path, {Sev, Line, Fn, {inexhaustive, Residual, Names}}) ->
     (at(Sev, Path, Line, Fn))#{tag => inexhaustive,
                                residual => residual(Residual),
@@ -1002,6 +1008,15 @@ undecodable_repair(opaque) ->
 undecodable_repair(term) ->
     "Name the shape the JSON has: a field set, a list, a scalar, or a union\n"
     "  of those.".
+
+%% Whether a descriptor has a clause in it to add. Two of the `prints_a_head/1`
+%% tags can reach a function with its body on its signature and print none: an
+%% argument no parameter of the caller reaches has no `caller_head`, and a
+%% numeric union no parameter carries has no head. The other two never reach
+%% one, since its one clause names every parameter and so matches every value.
+offers_a_clause(#{caller_head := none}) -> false;
+offers_a_clause(#{heads := []})         -> false;
+offers_a_clause(_)                      -> true.
 
 %% Ticket 134: the arms a carried function is offered need a block to sit in.
 message(#{body := on_signature, function := Fn} = Desc) ->
