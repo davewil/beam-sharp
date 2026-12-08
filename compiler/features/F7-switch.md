@@ -402,7 +402,10 @@ both binds and pins, as in `(a, == a)`, is its own and is. Compiling every modul
 before and after, the emitted forms differ only in those names.
 
 The first cut renamed everything but pins, and its review found what that missed: a size bound
-outside the switch, `<<x:n, rest>>`, no longer compiled, and `(a, == a)` still leaked. It also found
+outside the switch, `<<x:n, rest>>`, no longer compiled, and `(a, == a)` still leaked. A head
+refuses that size, so whether an arm may take it was asked
+([ticket 135](../../wayfinder/issues/135-a-switch-arm-sized-by-an-outer-name.md)), and David
+decided it may: an arm can be sized by a name bound before the switch. The review also found
 an older fault on the same line: `arm/2` never counted the names a pattern reads as used, as
 `clause/4` does, so the binder of `(a, == a)` was emitted unused as `_A`, the pin bound afresh, and
 `(1, 2)` matched as the same. A function head had the rule; an arm did not.

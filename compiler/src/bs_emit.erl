@@ -887,9 +887,11 @@ segment({seg_str, L, Bytes}, _U) ->
 
 seg_size(_L, rest)            -> default;
 seg_size(L, {width, N})       -> {integer, L, N};
-%% A size variable is emitted as itself, which is why `bs_check` insists it
-%% was bound earlier in the same pattern: Erlang reads a binary pattern left
-%% to right, and an unbound size compiles and simply never matches.
+%% A size variable is emitted as itself, which is why `bs_check` insists, in a
+%% function head, that it was bound earlier in the same pattern: Erlang reads a
+%% binary pattern left to right, and an unbound size compiles and simply never
+%% matches. A switch arm may also read a name bound before the switch (ticket
+%% 135), which `arm/2` leaves unrenamed.
 seg_size(L, {sized_by, V})    -> {var, L, var_name(V)}.
 
 %% A `sized_by` segment counts bytes, since `binary` carries unit 8; that is

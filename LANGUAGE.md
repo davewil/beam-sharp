@@ -995,6 +995,27 @@ Integer literals may be written in hex (`0xCE`), anywhere in the language and no
 size is **erased** — `payload` is a `binary` and nothing downstream knows its length. Relating two
 fields of one pattern is not a thing this language does, and no language on the BEAM does it either.
 
+A size read from a name counts **bytes**, where a width written as a number counts bits: a length
+field on the wire counts bytes, so `<<size:8, payload:size, _>>` over `<<3, "abcXY">>` gives
+`payload` the three bytes `"abc"`.
+
+Inside a `switch` arm, a size may also be a name bound **before** the switch, so a length read in
+one place sizes a body matched in another:
+<!-- decided 2026-12-08, wayfinder/issues/135-a-switch-arm-sized-by-an-outer-name.md -->
+
+```csharp
+public (binary, binary) Take(int len, binary b)
+Take(len, b) -> b switch {
+    <<body:len, rest>> => (body, rest),
+    _ => ("", b)
+}
+```
+
+`Take(2, "abcd")` is `("ab", "cd")`. A function head has no such name: a parameter beside the
+binary, `Take(len, <<body:len, rest>>)`, is a sibling rather than an earlier field, and is refused.
+A sibling in an arm's tuple, `(len, <<payload:len, rest>>)`, does not compile either. A size reads an
+earlier field of its own binary, or a name in scope before the switch, and nothing else.
+
 A `_` over a binary is **always** legal, because a binary can always be truncated. So the binary
 pattern is for **shape**, and value dispatch belongs in a function head, where the residual is
 computed and exhaustiveness bites:

@@ -415,13 +415,18 @@ a_pin_in_an_arm_still_reads_the_outer_name_test() ->
 
 %% A segment size names a value the pattern reads; when the name is bound
 %% outside the switch it keeps naming that value, and is not renamed with the
-%% arm's own names.
+%% arm's own names. Ticket 135 decided an arm may take such a size, though a
+%% head may not.
 a_binary_arm_sized_by_an_outer_name_still_runs_test() ->
     Src = "module Sized\n"
           "public atom Fits(int n, binary b)\n"
           "Fits(n, b) -> b switch { <<x:n, rest>> => :ok, _ => :no }\n",
     M = build_and_load(Src, 'Sized'),
-    ?assertEqual(ok, M:'Fits'(1, <<1, 2>>)).
+    ?assertEqual(ok, M:'Fits'(1, <<1, 2>>)),
+    %% The outer value is read, and counts bytes: two bytes take the whole of
+    %% two, where two bits would leave a remainder that is no binary.
+    ?assertEqual(ok, M:'Fits'(2, <<1, 2>>)),
+    ?assertEqual(no, M:'Fits'(3, <<1, 2>>)).
 
 %% A name an arm both binds and pins is the arm's own, and is renamed: it does
 %% not leak to a second switch.
