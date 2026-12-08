@@ -69,7 +69,12 @@ if IN_COPY:
         PROTO_DIR = _f.read().strip()
 else:
     PROTO_DIR = os.path.dirname(HARNESS_DIR)
-RESULTS = os.path.join(PROTO_DIR, "results")
+# Each run writes into its own results directory, named once by `setup --results` and kept in
+# ROOT/h, so a second run sits beside the first instead of over it. The repo's own file (regrade,
+# first-run-evidence, selftest) always reads the first run's `results`.
+_RD = f"{H}/results_dir"
+RESULTS = os.path.join(PROTO_DIR, open(_RD).read().strip() if IN_COPY and os.path.isfile(_RD)
+                       else "results")
 
 
 def lang_of(arm):
@@ -284,6 +289,13 @@ def cmd_setup(args):
     with open(f"{H}/proto_dir", "w") as f:
         f.write(PROTO_DIR)
     shutil.copy(args.bsc, f"{H}/bsc")
+    with open(f"{H}/results_dir", "w") as f:
+        f.write(args.results)
+    results = os.path.join(PROTO_DIR, args.results)
+    if os.path.exists(f"{results}/runs") and os.listdir(f"{results}/runs"):
+        raise HarnessError(f"{results} already holds runs: name a new --results directory")
+    os.makedirs(results, exist_ok=True)
+    write_manifest(results, repo, args.bsc)
     for d in DAYS:
         src = f"{aoc}/Day{d:02d}"
         dst = f"{ROOT}/brief/Day{d:02d}"
@@ -317,6 +329,27 @@ def cmd_setup(args):
     gleam_template()
     write_plan()
     print("setup done")
+
+
+def sha256_of(path):
+    with open(path, "rb") as f:
+        return hashlib.sha256(f.read()).hexdigest()
+
+
+def write_manifest(results, repo, bsc):
+    """What this run was made from, so two runs can be told apart by more than their date."""
+    commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=repo, capture_output=True,
+                            text=True, check=True).stdout.strip()
+    cli = subprocess.run([claude_bin(), "--version"], capture_output=True, text=True,
+                         check=True).stdout.strip()
+    m = {"repo_commit": commit, "bsc_sha256": sha256_of(bsc), "claude_code": cli,
+         "model": MODEL, "arms": ARMS, "days": DAYS, "reps": REPS,
+         "docs_sha256": {n: sha256_of(os.path.join(repo, n))
+                         for n in ("LANGUAGE.md", "STANDARD-ENVIRONMENT.md")}
+         | {"IDIOMS.md": sha256_of(os.path.join(PROTO_DIR, "IDIOMS.md"))},
+         "harness_sha256": sha256_of(os.path.abspath(__file__))}
+    with open(f"{results}/manifest.json", "w") as f:
+        json.dump(m, f, indent=1)
 
 
 def gleam_template():
@@ -1616,6 +1649,8 @@ def main():
     s.add_argument("--aoc", required=True)
     s.add_argument("--repo", required=True)
     s.add_argument("--bsc", required=True)
+    s.add_argument("--results", default="results",
+                   help="results directory for this run, relative to the prototype directory")
     t = sp.add_parser("tool")
     t.add_argument("workdir")
     t.add_argument("cmd", choices=["check", "run", "doc"])

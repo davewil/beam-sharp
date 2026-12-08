@@ -4,9 +4,11 @@ one bar per arm, each arm in the same colour in every panel, every bar labelled 
 
 import json
 import os
+import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-RES = os.path.join(os.path.dirname(HERE), "results")
+# The run to draw: `chart.py` draws the first run in results/, `chart.py results-2` another.
+RES = os.path.join(os.path.dirname(HERE), sys.argv[1] if len(sys.argv) > 1 else "results")
 
 ARMS = [("elixir", "Elixir", "#257de0"), ("gleam", "Gleam", "#f47230"),
         ("bs-cold", "B# cold", "#00b894"), ("bs-primed", "B# primed", "#f2a600")]
