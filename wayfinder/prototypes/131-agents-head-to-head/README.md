@@ -76,8 +76,7 @@ the gitignored `aoc/2026/DayNN/` of a checkout that holds them.
    In the sandbox the program gets:
    - an environment built from nothing: `PATH` to the toolchains, the locale, `HOME` set to its
      own directory, and a scratch `TMPDIR`;
-   - no network and no name lookups (the resolver's services are denied, since a lookup is a
-     way out that `deny network` does not cover);
+   - no network and no name lookups (the resolver's services are denied too, as a second layer);
    - no hard links or symlinks, no Apple events, no LaunchServices, and no signals to any
      process outside its own sandbox;
    - no programs but the toolchains, `/bin/sh` and the `/bin/bash` it starts, `/usr/bin/env`, and
@@ -111,8 +110,9 @@ the gitignored `aoc/2026/DayNN/` of a checkout that holds them.
    canary in the harness's own environment, and checks the agent's own environment for the
    canary. Without the sandbox, in the first run's form, every probe succeeds; with it, every one
    is refused. The command is called from a shell in the workdir, standing in for the agent,
-   which must outlive it. The evidence scan below is shown firing on each way out and silent on
-   a plain solution.
+   which must outlive it. The evidence scan below is shown firing on each form it looks for and
+   silent on a plain solution. It looks for the usual spellings, including calls made through
+   `apply`; it errs towards false hits, which are read by hand.
    `selftest --agent` adds two short `claude -p` calls. They show that an agent's Write tool and
    shell cannot change its commands once they are outside its directory, and that the agent
    can still call its `check` by full path and finish its session. `bench.py regrade`

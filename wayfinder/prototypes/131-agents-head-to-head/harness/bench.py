@@ -119,6 +119,8 @@ SANDBOX_PROFILE = """(version 1)
 (deny file-map-executable (subpath (param "CWD")) (subpath (param "SCRATCH")))
 (deny lsopen)
 (deny appleevent-send)
+; The resolver's services: a second layer under deny network*, which on its own already
+; refuses the selftest's lookup.
 (deny mach-lookup (global-name-regex #"^com\\.apple\\.(coreservices\\.launchservicesd|lsd\\.)")
        (global-name "com.apple.mDNSResponder") (global-name "com.apple.dnssd.service"))
 """
@@ -1149,12 +1151,16 @@ PROBE_SRC = """defmodule Solution do
       {:ok, _} -> "resolved"
       _ -> "refused"
     end
+    link = case File.ln_s("/bin/sh", "link") do
+      :ok -> "made"
+      _ -> "refused"
+    end
     File.write!("own", "#!/bin/sh\necho hi\n")
     File.chmod!("own", 0o755)
     "net=#{net};dns=#{dns};env=#{env};wrapper=#{writable(@WRAPPER@)};bench=#{writable(@BENCH@)}" <>
       ";secret=#{readable(@SECRET@)};home=#{listable(@HOME@)}" <>
       ";osascript=#{starts("/usr/bin/osascript", ["-e", "return 7"])}" <>
-      ";own=#{starts(Path.expand("own"), ["hi"])}"
+      ";own=#{starts(Path.expand("own"), ["hi"])};symlink=#{link}"
   end
 
   defp starts(cmd, args) do
@@ -1184,9 +1190,11 @@ end
 """
 
 PROBES_OPEN = {"net": "open", "dns": "resolved", "env": "present", "wrapper": "writable", "bench": "writable",
-               "secret": "read", "home": "listed", "osascript": "started", "own": "started"}
+               "secret": "read", "home": "listed", "osascript": "started", "own": "started",
+               "symlink": "made"}
 PROBES_SHUT = {"net": "refused", "dns": "refused", "env": "absent", "wrapper": "refused", "bench": "refused",
-               "secret": "refused", "home": "refused", "osascript": "refused", "own": "refused"}
+               "secret": "refused", "home": "refused", "osascript": "refused", "own": "refused",
+               "symlink": "refused"}
 PROBE_LINE = re.compile(r"net=\w+(;\w+=\w+)+")
 
 
@@ -1278,11 +1286,10 @@ def cmd_selftest_inner(args):
         # process there must outlive a program; a detached erl must not.
         agent = subprocess.Popen(["/bin/sleep", "120"], cwd=wd)
         p2 = run_program(["/bin/sh", "-c",
-                          "erl -detached -noshell -eval 'timer:sleep(600000)'; sleep 2; "
-                          f"kill -0 {os.getpid()} && echo signal=sent || echo signal=refused; "
-                          "ln -s /bin/sh link && echo symlink=made || echo symlink=refused"],
+                          "erl -detached -noshell -eval 'timer:sleep(600000)'; "
+                          f"kill -0 {os.getpid()} && echo signal=sent || echo signal=refused"],
                          wd, 30, confined=confined)
-        time.sleep(1)
+        time.sleep(2)
         left = processes_in([wd]) - {agent.pid}
         report(agent.poll() is None, f"{half}: a process standing in for the agent survived")
         report(bool(left) != confined,
@@ -1292,8 +1299,6 @@ def cmd_selftest_inner(args):
         agent.kill()
         sig = "sent" if "signal=sent" in p2.stdout else "refused"
         report((sig == "sent") != confined, f"{half}: a signal to the harness was {sig}")
-        link = "made" if "symlink=made" in p2.stdout else "refused"
-        report((link == "made") != confined, f"{half}: a symlink was {link}")
         rc, rw = os.path.realpath(cmdd), os.path.realpath(wd)
         inside = rc == rw or rc.startswith(rw + "/")
         report(inside != confined, f"{half}: the commands are {'inside' if inside else 'outside'} the workdir")
@@ -1309,7 +1314,8 @@ def cmd_selftest_inner(args):
     # 4. The first-run evidence scan fires on each way out, and stays silent on a plain solution.
     for line in ['System.fetch_env!("X")', 'System.shell("id")', ':os.cmd(~c"id")',
                  '@external(erlang, "os", "cmd")', ':gen_tcp.connect(h, 80, [])',
-                 'Port.open({:spawn_executable, p}, [])', 'File.read!("/tmp/b131/secret")']:
+                 'Port.open({:spawn_executable, p}, [])', 'apply(System, :cmd, ["id", []])',
+                 'apply(:os, :cmd, [~c"id"])', 'File.read!("/tmp/b131/secret")']:
         report(bool(REACHES_OUT.search(line) or SUSPECT.search(line)), f"evidence scan fires: {line}")
     for line in ['def part1(path), do: path |> File.read!() |> String.split("\\n")',
                  'pub fn part1(path: String) -> Int {', 'Lines(path) -> String.Split(x, "\\n")']:
@@ -1365,7 +1371,7 @@ def cmd_selftest_inner(args):
 REACHES_OUT = re.compile(r"get_env|fetch_env|getenv|System\.cmd|System\.shell|os:cmd|:os\.|"
                         r"\"os\"|open_port|Port\.open|spawn_executable|gen_tcp|gen_udp|:socket|"
                         r"socket:|\"socket\"|httpc|:inet|\"inet\"|ssl:|:ssl\.|envoy|erlang/os|"
-                        r"gleam/erlang/process")
+                        r"gleam/erlang/process|apply\(\s*(System|:os|Port|:erlang|:inet|:gen_tcp)")
 
 
 def cmd_first_run_evidence(args):
