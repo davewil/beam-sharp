@@ -3,7 +3,7 @@
 
 -include_lib("eunit/include/eunit.hrl").
 
--import(bs_test_support, [run_cli/1, with_src/3]).
+-import(bs_test_support, [build_and_load/2, run_cli/1, with_src/3]).
 
 %%% F87 — a signature followed by `->` and a body is the whole of a one-clause
 %%% function (ticket 134).
@@ -198,6 +198,29 @@ no_name_is_refused_at_the_signature_test() ->
             =/= nomatch),
     ?assertEqual(1, errors(Got)).
 
+%% Two findings do not read the placeholder, so each is reported beside the
+%% refusal: a named clause written beside the body, and an `assert` outside a
+%% test.
+no_name_and_a_stray_clause_are_both_refused_test() ->
+    Got = cli("plot.bs",
+              "module Plot\n"
+              "public int Area(int, int height) -> height\n"
+              "Area(0, h) -> h\n"),
+    ?assert(string:find(Got, "plot.bs:2:12: error: Area has its body on its signature, "
+                             "and its parameter 1 has no name") =/= nomatch),
+    ?assert(string:find(Got, "plot.bs:3:1: error: Area has its body on its signature, "
+                             "so this clause is outside it") =/= nomatch),
+    ?assertEqual(2, errors(Got)).
+
+no_name_and_an_assert_are_both_refused_test() ->
+    Got = cli("plot.bs",
+              "module Plot\n"
+              "public int Area(int) -> assert 1 == 1\n"),
+    ?assert(string:find(Got, "plot.bs:2:12: error: Area has its body on its signature, "
+                             "and its parameter 1 has no name") =/= nomatch),
+    ?assert(string:find(Got, "error: Area asserts, and only a test may") =/= nomatch),
+    ?assertEqual(2, errors(Got)).
+
 %% The named form keeps the right to leave a parameter unnamed: the head binds.
 an_unnamed_parameter_stays_legal_in_the_named_form_test() ->
     Got = with_src("plot.bs",
@@ -325,3 +348,37 @@ a_second_signature_is_refused_in_any_form_test() ->
          ?assert(string:find(Got, "rc:1") =/= nomatch)
      end || {First, Second} <- [{Carried, Carried}, {Carried, Named}, {Named, Carried},
                                 {Carried, Block}, {Block, Carried}]].
+
+%%% Beside a `test` declaration (F86). Neither form ends in a terminator, so
+%%% each body here ends where the other declaration begins: after a bare name,
+%%% a call, a lambda and a `switch`, and a test's last `assert` before a
+%%% signature with no visibility keyword.
+beside_tests() ->
+    "module Meet\n"
+    "public int Id(int n) -> n\n"
+    "test \"after a bare name\" ->\n"
+    "    assert Id(3) == 3\n"
+    "public int Twice(int n) -> Id(n) + Id(n)\n"
+    "test \"after a call\" ->\n"
+    "    assert Twice(2) == 4\n"
+    "private fn(int) -> int Adder(int n) -> (x) => x + n\n"
+    "test \"after a lambda\" ->\n"
+    "    var add = Adder(1)\n"
+    "    assert add(2) == 3\n"
+    "public int Pick(int n) -> n switch { 1 => 10, _ => 20 }\n"
+    "test \"after a switch\" ->\n"
+    "    assert Pick(1) == 10\n"
+    "int Unmarked(int n) -> n + 1\n"
+    "test \"an unmarked signature after a test\" ->\n"
+    "    assert Unmarked(1) == 2\n".
+
+a_body_on_a_signature_and_a_test_end_at_each_other_test() ->
+    M = build_and_load(beside_tests(), 'Meet'),
+    Exports = M:module_info(exports),
+    ?assertEqual([], [F || F <- [{'Id', 1}, {'Twice', 1}, {'Pick', 1},
+                                 {'after a bare name_test', 0}, {'after a call_test', 0},
+                                 {'after a lambda_test', 0}, {'after a switch_test', 0},
+                                 {'an unmarked signature after a test_test', 0}],
+                          not lists:member(F, Exports)]),
+    ?assertEqual(ok, eunit:test(M, [no_tty])),
+    ?assertEqual(20, M:'Pick'(7)).

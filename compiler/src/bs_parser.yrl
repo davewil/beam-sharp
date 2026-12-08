@@ -101,8 +101,8 @@ decl -> signature '{' block_clauses '}' : clause_block('$1', '$3').
 %% signature and one named clause whose patterns are the signature's parameter
 %% names, then a `carried_body` marker, which is how the checker refuses a
 %% named clause beside it and a parameter with no name to bind. `->` can follow
-%% a signature nowhere else, so the rule adds no conflict: yecc measured 6
-%% shift/reduce before and 6 after.
+%% a signature nowhere else, so the rule adds no conflict: yecc measured 9
+%% shift/reduce before and 9 after.
 decl -> signature '->' body : carried_body('$1', line('$2'), '$3').
 
 block_clauses -> block_clause                   : ['$1'].
