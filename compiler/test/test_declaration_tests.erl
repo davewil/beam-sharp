@@ -372,3 +372,16 @@ non_ascii_text_before_the_split_is_cut_where_it_is_test() ->
     R = outcome(M, 'raises_test'),
     ?assertEqual("Say(\"\x{e9}\")", part(expression, R)),
     ?assertEqual("\"x\"", part(pattern, R)).
+
+%%% ---------------------------------------------------------------------------
+%%% F86.19 — a test is credited by its function's name and arity
+%%% ---------------------------------------------------------------------------
+
+%% A test is its function of no arguments: a user's function of the same name
+%% at another arity is not the test, and a diagnostic in it names itself.
+a_same_named_function_of_another_arity_is_not_the_test_test() ->
+    Src = sums_src("public int Adds_test(int x)\n"
+                   "Adds_test(x) -> Total(:nope)\n"
+                   "test \"Adds\" ->\n"
+                   "    assert Total([1]) == 1\n"),
+    ?assertMatch([{error, _, 'Adds_test', {arg_not_accepted, 'Total', 1, _, _}}], errors(Src)).

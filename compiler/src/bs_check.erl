@@ -58,7 +58,9 @@
               %% F64: `{Protocol, Tag} => {Module, Record, Elem, RecordType}`
               %% for every record that implements a protocol, here or in an
               %% imported module (`local_impls/3`).
-              impls = #{}}).
+              impls = #{},
+              %% F86: a test's emitted function name to the test's own name.
+              tests = #{}}).
 
 %% A comprehension's generator while its `when`s are read (F65): its pattern's
 %% type and binders, the domain it bound, the scope its `when`s are checked in,
@@ -111,8 +113,8 @@ check_dir1(Sources0, World, Expect) ->
                impls = maps:merge(world_impls(World),
                                   local_impls(lists:append([D || {_, D} <- Sources0]),
                                               Module, Env))},
-    Tagged0 = TestDiags ++ [{DP, in_test(D, TestNames)}
-                            || {P, Fs} <- PerFile, {DP, D} <- check_file(P, Fs, Ctx)],
+    Tagged0 = TestDiags ++ [T || {P, Fs} <- PerFile,
+                                 T <- check_file(P, Fs, Ctx#ctx{tests = TestNames})],
     %% Internal notes travel through the diagnostic channel; remove them before
     %% printing diagnostics.
     {Notes, Tagged} = lists:partition(
@@ -179,10 +181,10 @@ check_dir1(Sources0, World, Expect) ->
 %% Raised function errors retain their source file. Pathless `check/2` callers
 %% receive bare tuples.
 check_file(undefined, Fns, Ctx) ->
-    [{undefined, shown_names(as_block_arms(F, D))}
+    [{undefined, in_test(F, shown_names(as_block_arms(F, D)), Ctx)}
      || F <- Fns, {_, Ds} <- [check_fn(F, Ctx)], D <- Ds];
 check_file(Path, Fns, Ctx) ->
-    try [{Path, shown_names(as_block_arms(F, D))}
+    try [{Path, in_test(F, shown_names(as_block_arms(F, D)), Ctx)}
          || F <- Fns, {_, Ds} <- [check_fn(F, Ctx)], D <- Ds]
     catch
         error:Reason when is_tuple(Reason), element(1, Reason) =/= in_file ->
@@ -1557,13 +1559,16 @@ desugar_tests(Sources) ->
 
 %% A diagnostic raised in a test's body names the function it compiles to;
 %% `bs_diag` prints the test's own name in its place, so it is carried here.
-%% Internal notes pass through, since none is an error or a warning.
-in_test({Sev, L, Fn, P} = D, Names) when Sev =:= error; Sev =:= warning ->
-    case maps:find(Fn, Names) of
+%% A test is its function of no arguments, so a user's function of the same
+%% name at another arity keeps its own. Internal notes pass through, since
+%% none is an error or a warning.
+in_test(#fn{name = N, params = []}, {Sev, L, Fn, P} = D, Ctx)
+  when Sev =:= error; Sev =:= warning ->
+    case maps:find(N, Ctx#ctx.tests) of
         {ok, Name} -> {Sev, L, Fn, {in_test, Name, P}};
         error      -> D
     end;
-in_test(D, _Names) ->
+in_test(_F, D, _Ctx) ->
     D.
 
 test_name(N) -> unicode:characters_to_list(iolist_to_binary(N)).
