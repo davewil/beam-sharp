@@ -44,6 +44,17 @@ prints_a_head(Tag) ->
     lists:member(Tag, [inexhaustive, catch_all_over_closed, arg_not_accepted,
                        numeric_union_operand]).
 
+%% Ticket 134: whether a descriptor of one of those tags has a clause in it to
+%% add, which is what a function with its body on its signature is told to put
+%% in a block. Two of the tags can print none: `arg_not_accepted` has no
+%% `caller_head` unless the argument is a parameter handed over whole and what
+%% the callee rejects can be spelt, and `numeric_union_operand` has no head
+%% when no parameter carries the union. A new tag in the roster above that can
+%% print no clause needs a line here.
+offers_a_clause(#{caller_head := none}) -> false;
+offers_a_clause(#{heads := []})         -> false;
+offers_a_clause(_)                      -> true.
+
 %% Tags offering source to write have frozen payload shapes.
 contractual() ->
     [inexhaustive, catch_all_over_closed, switch_inexhaustive,
@@ -1008,15 +1019,6 @@ undecodable_repair(opaque) ->
 undecodable_repair(term) ->
     "Name the shape the JSON has: a field set, a list, a scalar, or a union\n"
     "  of those.".
-
-%% Whether a descriptor has a clause in it to add. Two of the `prints_a_head/1`
-%% tags can reach a function with its body on its signature and print none: an
-%% argument no parameter of the caller reaches has no `caller_head`, and a
-%% numeric union no parameter carries has no head. The other two never reach
-%% one, since its one clause names every parameter and so matches every value.
-offers_a_clause(#{caller_head := none}) -> false;
-offers_a_clause(#{heads := []})         -> false;
-offers_a_clause(_)                      -> true.
 
 %% Ticket 134: the arms a carried function is offered need a block to sit in.
 message(#{body := on_signature, function := Fn} = Desc) ->

@@ -376,6 +376,25 @@ a_union_on_no_parameter_gets_no_block_advice_test() ->
     ?assert(string:find(Json, "\"heads\":[]") =/= nomatch),
     ?assertEqual(nomatch, string:find(Json, "\"body\"")).
 
+%% A stray clause keeps its own faults beside the refusal. A catch-all over a
+%% closed type prints the arms to write in its place, so it is told where they
+%% go.
+a_stray_catch_all_is_offered_its_arms_in_a_block_test() ->
+    Got = cli("pick.bs",
+              "module Pick\n"
+              "Pick(_) -> 2\n"
+              "public int Pick(:a | :b k) -> 1\n"),
+    ?assert(string:find(Got, "pick.bs:2:1: error: Pick has its body on its signature, "
+                             "so this clause is outside it") =/= nomatch),
+    ?assert(string:find(Got, "pick.bs:2:1: error: Pick discards cases the compiler can name")
+            =/= nomatch),
+    ?assert(string:find(Got, "    (:a) -> ...\n    (:b) -> ...\n") =/= nomatch),
+    ?assert(string:find(Got, "  Pick has its body on its signature. To add a clause, "
+                             "write its clauses\n  in a block after the signature.\n")
+            =/= nomatch),
+    ?assertEqual(2, errors(Got)),
+    ?assert(string:find(Got, "rc:1") =/= nomatch).
+
 %% F87.10 — one signature per name and arity, whatever form each takes.
 a_second_signature_is_refused_in_any_form_test() ->
     Carried = "public int Sign(int n) -> 1\n",
