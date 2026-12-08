@@ -2339,8 +2339,10 @@ outside_block(#fn{name = Name, block = Arms, clauses = Clauses}) ->
 %% too, so a named clause beside it is refused where a block's would be, and
 %% coverage is judged as written in the same way. Its parameters are the body's
 %% only way to its arguments, so one with no name is refused at the signature.
-%% The parser stood a wildcard where that name would bind, so whatever else was
-%% found judges a clause the program did not write, and none of it is reported.
+%% The parser stood a wildcard where that name would bind, so what else was
+%% found may judge that wildcard and not the program: over a closed type it
+%% reads as a `_` that discards cases. None of it is reported until the
+%% parameter is named, which costs a body with a second fault one more compile.
 beside_body(#fn{carried = none}, Diags) ->
     Diags;
 beside_body(#fn{name = Name, line = Line, carried = {At, Unnamed}, clauses = Clauses},

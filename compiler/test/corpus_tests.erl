@@ -23,8 +23,10 @@ demonstrated_surface() ->
      %% F87: a signature line that carries its body has `->` after the `)` that
      %% closes its parameters. An arrow type has a `) ->` too, so the return
      %% type holds no parenthesis and the parameters hold only matched ones.
+     %% That misses a tuple or arrow return type, an unmarked signature and an
+     %% arrow on the next line: a miss can only ask for an example that exists.
      {"a signature that carries its body",
-      "^(public|private) [^()\\n]*[A-Z][A-Za-z0-9]*"
+      "^(public|private) [^()\\n]*[A-Z][A-Za-z0-9]*(<[^()\\n]*>)?"
       "\\(([^()\\n]|\\([^()\\n]*\\))*\\) ->"},
      {"a guard",                                 " when "},
      %% With comments stripped, the keyword and trailing space select a crash.
@@ -178,6 +180,7 @@ the_carried_body_probe_does_not_match_an_arrow_type_test() ->
     [?assertEqual(match, re:run(Line, Re, [multiline, {capture, none}]))
      || Line <- ["public int Backoff(int attempt) -> Backoff(attempt, 1000)",
                  "private int Apply(fn(int) -> int f, int v) -> f(v)",
+                 "public T First<T>(T a, T b) -> a",
                  "public int Fence((int, int) plot) ->"]].
 
 the_interval_probe_does_not_match_a_guard_test() ->

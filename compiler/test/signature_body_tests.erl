@@ -174,10 +174,10 @@ a_parameter_with_no_name_is_refused_test() ->
     ?assertEqual(1, errors(Got)),
     ?assert(string:find(Got, "rc:1") =/= nomatch).
 
-%% Nothing else is said of a function refused this way. The parser stands a
-%% placeholder where the name would bind, and a judgement of the placeholder
-%% is a judgement of nothing the program wrote: over a closed type it once
-%% read as a `_` that "discards cases the compiler can name".
+%% Nothing else is said of a function refused this way until it is named. The
+%% parser stands a placeholder where the name would bind, and over a closed
+%% type the placeholder once read as a `_` that "discards cases the compiler
+%% can name", of a `_` nobody wrote.
 no_name_is_the_only_error_over_a_closed_type_test() ->
     Got = cli("pick.bs",
               "module Pick\n"

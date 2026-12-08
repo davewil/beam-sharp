@@ -46,13 +46,16 @@ to zero.
 
 **It is the whole of its function.** A named clause with the same name and arity is refused as
 `clause_beside_body`, at the clause. Coverage is still judged as written, as it is beside a block,
-so that clause is also warned unreachable: the body's clause takes every argument. A second
+so a clause after the body is also warned unreachable: the body's clause takes every argument. A
+clause before it draws no warning unless it takes every argument itself, and then the warning is
+the body's. A second
 signature of the same arity, in any form, is refused by the rule that already refuses one.
 
 **Every parameter has a name.** A parameter written as a type alone gives the body nothing to
 reach it by, and is refused as `body_needs_parameter_name`, at the signature. Nothing else is
-reported of that function: the parser stood a wildcard where the name would bind, so any further
-finding would judge a clause the program did not write.
+reported of that function until the parameter is named: the parser stood a wildcard where the name
+would bind, so a further finding may judge that wildcard and not the program. A body with a second
+fault of its own is told of it on the next compile.
 
 **The signature holds names, not patterns.** A function that takes a value apart binds it in the
 body. A guard after the signature is a syntax error; a function with a guard is a block.
