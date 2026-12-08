@@ -1,8 +1,8 @@
 # F86 — a test is a declaration, and `assert` is its one assertion
 
-**Status**      **built 2026-12-07**, not closed — tests in `test_declaration_tests` (33: the first 15 red before
+**Status**      **built 2026-12-07**, not closed — tests in `test_declaration_tests` (34: the first 15 red before
                 the implementation, as the parse refused `test`; F86.13–15 seen red with each fix disabled;
-                F86.16–19 red until the reviews' findings were fixed; one, a user's own `Old_test`, a control); `check-test-declarations.sh` P1–P8 and
+                F86.16–20 red until the reviews' findings were fixed; one, a user's own `Old_test`, a control); `check-test-declarations.sh` P1–P8 and
                 six self-test defects, written after the build, which the repo's order does not allow
 **Implements**  [ticket 133](../../wayfinder/issues/133-a-test-is-a-declaration.md): `test "name" -> body`
                 is a declaration the compiler knows; `assert` is legal only in a test body, in
@@ -113,3 +113,4 @@ test "two lines that disagree" ->
 | F86.17 | two tests of one name in two files of a module are refused; `assert (a == b)` reports `a` as its expression; an `assert` in a clause guard is refused as outside a test |
 | F86.18 | a paren inside a template is not counted when `assert (a == b)` is trimmed, and text past ASCII before `==` or `raises` is cut where it stands; a type or comparison nested in a `raises` pattern is refused in words that fit a test, not crashed on; two `raises` patterns in one test may bind one name; an `assert` outside a test is refused once, not also as the `:ok` its function was not declared to return |
 | F86.19 | a diagnostic in a user's function named like a test's, `Adds_test(int x)` beside `test "Adds"`, names that function, not the test |
+| F86.20 | `assert Boom(1) raises (a, == a)` fails when the raise is `(1, 2)`: the pin reads the `a` the first position bound |

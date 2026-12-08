@@ -760,9 +760,16 @@ used_vars({e_qcall, _, _, _, As}, Acc) -> lists:foldl(fun used_vars/2, Acc, As);
 %% would otherwise lower to `_N` in the head while the arm emitted `N`, a
 %% compile error in the emitted Erlang. Arm-bound names are harmless in the
 %% set, because an arm may not rebind a name already in scope.
+%% An arm's pattern reads names too, a pin or a size, and the name it reads
+%% may be the enclosing clause's; one the arm binds itself is not, and counting
+%% it would take the underscore from a generator that binds the same name.
 used_vars({e_switch, _, Subject, Arms}, Acc) ->
-    lists:foldl(fun({arm, _, _, G, Body}, A) ->
-                        used_vars(Body, sets:union(A, guard_vars(G)))
+    lists:foldl(fun({arm, _, P, G, Body}, A) ->
+                        Own = bs_check:pattern_vars(P),
+                        A1 = lists:foldl(fun sets:add_element/2, A,
+                                         [V || V <- pattern_reads(P),
+                                               not lists:member(V, Own)]),
+                        used_vars(Body, sets:union(A1, guard_vars(G)))
                 end, used_vars(Subject, Acc), Arms);
 %% A valve is walked like the switch it wraps, for the same reason: a
 %% parameter read only inside a stage must not be underscored.
@@ -774,9 +781,9 @@ used_vars({e_valve, _, Switch}, Acc) -> used_vars(Switch, Acc);
 used_vars({e_raise, _, Reason}, Acc) -> used_vars(Reason, Acc);
 used_vars({e_assert, _, {eq, A, B, _}, _}, Acc) -> used_vars(B, used_vars(A, Acc));
 used_vars({e_assert, _, {bool, E}, _}, Acc) -> used_vars(E, Acc);
-%% A `raises` pattern's `== name` reads the name, as an arm's does (F86).
+%% A `raises` pattern reads names, a pin or a size, as an arm's does (F86).
 used_vars({e_assert, _, {raises, E, P, _}, _}, Acc) ->
-    used_vars(E, lists:foldl(fun sets:add_element/2, Acc, eq_reads(P)));
+    used_vars(E, lists:foldl(fun sets:add_element/2, Acc, pattern_reads(P)));
 %% A lambda's body reads the clause's names, so a parameter read only inside
 %% one must not be underscored in the head; its own parameters in the set are
 %% harmless, since a lambda may not rebind a name in scope.
@@ -785,7 +792,7 @@ used_vars({e_lambda, _, _, Body}, Acc) -> used_vars(Body, Acc);
 %% its generators' names in the set are harmless for the lambda's reason.
 used_vars({e_comp, _, Head, Quals}, Acc) ->
     lists:foldl(fun({gen, _, P, Src}, A) ->
-                        used_vars(Src, lists:foldl(fun sets:add_element/2, A, eq_reads(P)));
+                        used_vars(Src, lists:foldl(fun sets:add_element/2, A, pattern_reads(P)));
                    ({filter, _, G}, A)    -> used_vars(G, A)
                 end, used_vars(Head, Acc), Quals);
 used_vars({e_apply, _, V, As}, Acc) ->
@@ -1242,11 +1249,16 @@ next_generator() ->
     put(?GENERATOR_SEQ, N + 1),
     N.
 
-%% The names `== name` reads, anywhere in a written pattern.
-eq_reads({p_eqvar, _, V})       -> [V];
-eq_reads(T) when is_tuple(T)    -> eq_reads(tuple_to_list(T));
-eq_reads(Xs) when is_list(Xs)   -> lists:append([eq_reads(X) || X <- Xs]);
-eq_reads(_)                     -> [].
+%% The names a written pattern reads rather than binds, anywhere in it: a
+%% `== name` pin, and a binary segment sized by a name. Each is a use of the
+%% name, so whatever binds it, a head, a `var` or an earlier position, must
+%% not lower it to an unused `_Name`; were it to, the read would bind afresh
+%% and match anything.
+pattern_reads({p_eqvar, _, V})     -> [V];
+pattern_reads({sized_by, V})       -> [V];
+pattern_reads(T) when is_tuple(T)  -> pattern_reads(tuple_to_list(T));
+pattern_reads(Xs) when is_list(Xs) -> lists:append([pattern_reads(X) || X <- Xs]);
+pattern_reads(_)                   -> [].
 
 next_foreign_wrapper() ->
     N = case get(?WRAPPER_SEQ) of undefined -> 0; Seq -> Seq end,
@@ -1296,7 +1308,8 @@ raises(L, {raises, E, P, _}, Info, PatText, V, C) ->
     Info1 = Info ++ [{pattern, PatText}],
     {[P1], RelTests} = strip_rels([desugar(P, C)], [false]),
     Guard = conjoin(RelTests, kind_tested(none, #{}), L),
-    Expected = {clause, L, [{tuple, L, [{atom, L, error}, pattern(P1, guard_vars(Guard)),
+    Read = lists:foldl(fun sets:add_element/2, guard_vars(Guard), pattern_reads(P)),
+    Expected = {clause, L, [{tuple, L, [{atom, L, error}, pattern(P1, Read),
                                         {var, L, '_'}]}],
                 guard(Guard, C), [{atom, L, ok}]},
     Other = {clause, L, [{tuple, L, [Class, Reason, Stack]}], [],
@@ -1486,7 +1499,7 @@ arm({arm, L, P, Guard, Body}, C) ->
     %% As `clause/4` does: a pin or a segment size reads a name, and
     %% `used_vars/2` looks only at the body and guard, so without this the
     %% binder of `(a, == a)` lowered to `_A` and the pin bound afresh.
-    Read = matched_vars(P1),
+    Read = pattern_reads(P),
     Used = lists:foldl(fun sets:add_element/2, used_vars(Body, guard_vars(Guard1)), Read),
     Outer = [var_name(V) || V <- Read, not lists:member(V, bs_check:pattern_vars(P))],
     own_names({clause, L, [pattern(P1, Used)], guard(Guard1, C), [expr(Body, C)]}, Outer).

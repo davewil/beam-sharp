@@ -385,3 +385,16 @@ a_same_named_function_of_another_arity_is_not_the_test_test() ->
                    "test \"Adds\" ->\n"
                    "    assert Total([1]) == 1\n"),
     ?assertMatch([{error, _, 'Adds_test', {arg_not_accepted, 'Total', 1, _, _}}], errors(Src)).
+
+%%% ---------------------------------------------------------------------------
+%%% F86.20 — a raises pattern's pin reads the name it pins
+%%% ---------------------------------------------------------------------------
+
+%% A `raises` pattern's pin of an earlier position reads it, as an arm's does;
+%% the binder once lowered to `_A`, so the pin matched anything.
+a_raises_pin_of_an_earlier_position_compares_test() ->
+    M = build_and_load(sums_src("public int Boom(int n)\n"
+                                "Boom(n) -> raise (n, n + 1)\n"
+                                "test \"pair\" ->\n"
+                                "    assert Boom(1) raises (a, == a)\n"), 'Sums'),
+    ?assertEqual(assertException, kind(outcome(M, 'pair_test'))).

@@ -407,6 +407,15 @@ an older fault on the same line: `arm/2` never counted the names a pattern reads
 `clause/4` does, so the binder of `(a, == a)` was emitted unused as `_A`, the pin bound afresh, and
 `(1, 2)` matched as the same. A function head had the rule; an arm did not.
 
+The second review found the other half of that fault. A pin of a name bound outside the switch,
+`b switch { == a => :same, _ => :other }` with `a` an `atom` parameter, returned `:same` for every
+`b`: `used_vars/2` walked an arm's guard and body but not what its pattern reads, so the head
+lowered `a` to an unused `_A` and the pin bound afresh. An `int` parameter hid it, since its boundary
+guard reads the name. A private function sizing an arm by its parameter, `<<x:n, rest>>`, did not
+compile for the same reason. One `pattern_reads/1`, a pin or a size anywhere in a pattern, now
+feeds every place that decides what a clause uses: the switch, the arm, a comprehension's generator
+and a `raises` pattern, which had the same fault in F86.
+
 ## Done when
 
 `o.Status switch { … }` and `(a, b, c) switch { … }` both parse, check and run; an inexhaustive

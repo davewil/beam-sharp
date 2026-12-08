@@ -453,3 +453,43 @@ a_size_read_only_in_its_pattern_is_bound_test() ->
           "Payload(b) -> b switch { <<len:8, payload:len, rest>> => payload, _ => b }\n",
     M = build_and_load(Src, 'Frame2'),
     ?assertEqual(<<"ab">>, M:'Payload'(<<2, "abc">>)).
+
+%% A pin of a name bound outside the switch reads it. The function's head
+%% once lowered the parameter to an unused `_A`, so the pin bound afresh and
+%% every value matched; an `int` parameter hid it, its boundary guard reading
+%% the name.
+a_pin_of_a_parameter_compares_test() ->
+    Src = "module PinAtom\n"
+          "public atom Go(atom a, atom b)\n"
+          "Go(a, b) -> b switch { == a => :same, _ => :other }\n",
+    M = build_and_load(Src, 'PinAtom'),
+    ?assertEqual(same, M:'Go'(x, x)),
+    ?assertEqual(other, M:'Go'(x, y)).
+
+%% A private function has no boundary guard to read its parameter, so a size
+%% read only by an arm lowered to `_N` in the head and did not compile.
+a_private_function_may_size_an_arm_by_its_parameter_test() ->
+    Src = "module SizedPriv\n"
+          "public atom Check(binary b)\n"
+          "Check(b) -> Fits(1, b)\n"
+          "atom Fits(int n, binary b)\n"
+          "Fits(n, b) -> b switch { <<x:n, rest>> => :ok, _ => :no }\n",
+    M = build_and_load(Src, 'SizedPriv'),
+    ?assertEqual(ok, M:'Check'(<<1, 2>>)).
+
+%% An arm's reads count as uses of the enclosing clause's names, but not the
+%% names the arm binds itself: a generator binding the same name stays unused
+%% and underscored, rather than drawing an erlc warning.
+an_arms_own_size_is_not_a_use_outside_it_test() ->
+    Src = "module GenSz\n"
+          "public int Go(binary b, list<int> ys)\n"
+          "Go(b, ys) -> Count([1 for n in (b switch { <<n:8, rest:n>> => ys, _ => ys })])\n"
+          "int Count(list<int> xs)\n"
+          "Count([]) -> 0\n"
+          "Count([_, ..r]) -> 1 + Count(r)\n",
+    Out = bs_test_support:with_src("GenSz.bs", Src,
+              fun(Path, Root) ->
+                      bs_test_support:run_cli("--src-root " ++ Root ++ " "
+                                              ++ filename:dirname(Path))
+              end),
+    ?assertEqual(nomatch, string:find(Out, "is unused")).
