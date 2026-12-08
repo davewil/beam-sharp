@@ -377,6 +377,36 @@ stack.
   (`F(a, a) -> …` is accepted), so closing it in one place and not the other would be worse than
   leaving it named. Stated rather than found.
 
+### F7.17 — an arm's names are its own at run time too (added 2026-12-08)
+
+```csharp
+public int Sum((atom, int) a, (atom, int) b)
+Sum(a, b) ->
+    var x = a switch { (_, n) => n }
+    var y = b switch { (_, n) => n }
+    x + y
+```
+
+Runs, and `Sum((:a, 1), (:b, 2))` is `3`. Before, it compiled with two `erlc` warnings and raised
+`case_clause`: an Erlang `case` exports what its clauses bind, so the second switch's `n` was an
+equality test against the first's. The rule above, *readable in that arm and nowhere else*, held in
+the checker and not in what was emitted. The same leak made a later `var n = 10` a `badmatch`, and
+made two switches over `> 3` arms, or over `int k` arms, fail to compile at all, since the names
+the emitter mints for an arm's tests collided too. Found while F86 hit the same thing with two
+`raises` patterns in one test.
+
+`arm/2` now gives every name an arm's pattern binds, written or minted, a suffix unique in the
+module (`own_names/2`), in its pattern, guard and body. A name the pattern only reads, a `== a` pin
+or a binary segment's size, names a value from outside the switch and is not renamed; a name it
+both binds and pins, as in `(a, == a)`, is its own and is. Compiling every module in `examples/`
+before and after, the emitted forms differ only in those names.
+
+The first cut renamed everything but pins, and its review found what that missed: a size bound
+outside the switch, `<<x:n, rest>>`, no longer compiled, and `(a, == a)` still leaked. It also found
+an older fault on the same line: `arm/2` never counted the names a pattern reads as used, as
+`clause/4` does, so the binder of `(a, == a)` was emitted unused as `_A`, the pin bound afresh, and
+`(1, 2)` matched as the same. A function head had the rule; an arm did not.
+
 ## Done when
 
 `o.Status switch { … }` and `(a, b, c) switch { … }` both parse, check and run; an inexhaustive

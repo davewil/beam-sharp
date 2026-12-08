@@ -359,3 +359,97 @@ a_switch_residual_is_spelled_as_a_head_spells_it_test() ->
     ?assertEqual(nomatch, string:find(Text, "Kind: :'")),
     %% A union on one line is not valid arm syntax.
     ?assertEqual(nomatch, string:find(Text, "|")).
+
+%% F7.17 — an arm's names are its own at run time, not only to the checker.
+%% A switch lowers to an Erlang `case`, which exports what its clauses bind,
+%% so a second arm binding the same name became an equality test against the
+%% first and the switch raised `case_clause`.
+two_switches_may_bind_one_name_test() ->
+    Src = "module Pair\n"
+          "public int Sum((atom, int) a, (atom, int) b)\n"
+          "Sum(a, b) ->\n"
+          "    var x = a switch { (_, n) => n }\n"
+          "    var y = b switch { (_, n) => n }\n"
+          "    x + y\n",
+    M = build_and_load(Src, 'Pair'),
+    ?assertEqual(3, M:'Sum'({a, 1}, {b, 2})).
+
+%% The leak reached past the switch: a later binding of the arm's name was a
+%% match against it and raised `badmatch`.
+a_binding_after_a_switch_may_take_an_arms_name_test() ->
+    Src = "module After\n"
+          "public int Bump((atom, int) a)\n"
+          "Bump(a) ->\n"
+          "    var x = a switch { (_, n) => n }\n"
+          "    var n = 10\n"
+          "    x + n\n",
+    M = build_and_load(Src, 'After'),
+    ?assertEqual(11, M:'Bump'({a, 1})).
+
+%% The names the emitter mints for an arm leaked the same way: a second
+%% switch over relational or type-prefixed arms did not compile.
+two_switches_over_relational_and_typed_arms_compile_test() ->
+    Src = "module Bands\n"
+          "public int Band(int a, int b)\n"
+          "Band(a, b) ->\n"
+          "    var x = a switch { > 3 => 1, _ => 0 }\n"
+          "    var y = b switch { > 3 => 10, _ => 20 }\n"
+          "    x + y\n"
+          "public int Kind(int | atom a, int | atom b)\n"
+          "Kind(a, b) ->\n"
+          "    var x = a switch { int k => 1, atom t => 2 }\n"
+          "    var y = b switch { int k => 10, atom t => 20 }\n"
+          "    x + y\n",
+    M = build_and_load(Src, 'Bands'),
+    ?assertEqual(21, M:'Band'(5, 1)),
+    ?assertEqual(21, M:'Kind'(1, b)).
+
+%% A pin compares with the name bound before the switch, so it is not renamed.
+a_pin_in_an_arm_still_reads_the_outer_name_test() ->
+    Src = "module Pin\n"
+          "public atom Same(int a, int b)\n"
+          "Same(a, b) -> b switch { == a => :same, _ => :other }\n",
+    M = build_and_load(Src, 'Pin'),
+    ?assertEqual(same, M:'Same'(2, 2)),
+    ?assertEqual(other, M:'Same'(2, 3)).
+
+%% A segment size names a value the pattern reads; when the name is bound
+%% outside the switch it keeps naming that value, and is not renamed with the
+%% arm's own names.
+a_binary_arm_sized_by_an_outer_name_still_runs_test() ->
+    Src = "module Sized\n"
+          "public atom Fits(int n, binary b)\n"
+          "Fits(n, b) -> b switch { <<x:n, rest>> => :ok, _ => :no }\n",
+    M = build_and_load(Src, 'Sized'),
+    ?assertEqual(ok, M:'Fits'(1, <<1, 2>>)).
+
+%% A name an arm both binds and pins is the arm's own, and is renamed: it does
+%% not leak to a second switch.
+a_name_bound_and_pinned_in_one_arm_does_not_leak_test() ->
+    Src = "module Twin\n"
+          "public atom Both((int, int) p, (int, int) q)\n"
+          "Both(p, q) ->\n"
+          "    var x = p switch { (a, == a) => :same, _ => :diff }\n"
+          "    var y = q switch { (a, == a) => :same, _ => :diff }\n"
+          "    y\n",
+    M = build_and_load(Src, 'Twin'),
+    ?assertEqual(same, M:'Both'({1, 2}, {3, 3})),
+    ?assertEqual(diff, M:'Both'({1, 1}, {3, 4})).
+
+%% A pin reads the name an earlier position bound. The arm once lowered the
+%% binder to an unused `_A`, so the pin bound afresh and matched anything.
+a_pin_of_an_earlier_position_compares_test() ->
+    Src = "module Pair2\n"
+          "public atom Same((int, int) p)\n"
+          "Same(p) -> p switch { (a, == a) => :same, _ => :diff }\n",
+    M = build_and_load(Src, 'Pair2'),
+    ?assertEqual(same, M:'Same'({2, 2})),
+    ?assertEqual(diff, M:'Same'({1, 2})).
+
+%% A size read only by a later segment is used, not `_Len`.
+a_size_read_only_in_its_pattern_is_bound_test() ->
+    Src = "module Frame2\n"
+          "public binary Payload(binary b)\n"
+          "Payload(b) -> b switch { <<len:8, payload:len, rest>> => payload, _ => b }\n",
+    M = build_and_load(Src, 'Frame2'),
+    ?assertEqual(<<"ab">>, M:'Payload'(<<2, "abc">>)).

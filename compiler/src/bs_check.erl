@@ -27,6 +27,8 @@
          guard_rows/0]).
 %% The emitter builds `ParseAtom<T>` arms from the admitted member list.
 -export([parse_atom_members/1, built_obligations/0, codegen_obligations/0]).
+%% The emitter renames what a switch arm binds and keeps what it only reads.
+-export([pattern_vars/1]).
 
 %% Fault injection reaches otherwise unreachable branches in `as_pasted/2` and
 %% `declared_text/2`.

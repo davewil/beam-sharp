@@ -1483,8 +1483,40 @@ arm({arm, L, P, Guard, Body}, C) ->
     %% test so relational arms cannot accept atoms.
     {[P1], RelTests} = strip_rels([desugar(P, C)], [false]),
     Guard1 = conjoin(RelTests, kind_tested(Guard, #{}), L),
-    Used = used_vars(Body, guard_vars(Guard1)),
-    {clause, L, [pattern(P1, Used)], guard(Guard1, C), [expr(Body, C)]}.
+    %% As `clause/4` does: a pin or a segment size reads a name, and
+    %% `used_vars/2` looks only at the body and guard, so without this the
+    %% binder of `(a, == a)` lowered to `_A` and the pin bound afresh.
+    Read = matched_vars(P1),
+    Used = lists:foldl(fun sets:add_element/2, used_vars(Body, guard_vars(Guard1)), Read),
+    Outer = [var_name(V) || V <- Read, not lists:member(V, bs_check:pattern_vars(P))],
+    own_names({clause, L, [pattern(P1, Used)], guard(Guard1, C), [expr(Body, C)]}, Outer).
+
+%% F7: an arm's names are readable in that arm and nowhere else. An Erlang
+%% `case` exports what its clauses bind, so a second switch binding the same
+%% name, or a later `var` taking it, would read it as an equality test and
+%% fail to match; and the names the emitter mints for an arm's tests would
+%% collide the same way. So every name the arm's pattern binds, written or
+%% minted, takes a suffix unique in the module, in the pattern, the guard and
+%% the body alike. A name the pattern reads without binding, a `== n` pin or
+%% a segment's size, names a value from outside the switch and keeps its name.
+%% The checker refuses an arm that rebinds a name in scope, so no renamed name
+%% was meant to reach outside.
+own_names({clause, _, [Pat], _, _} = Clause, Outer) ->
+    Suffix = "@a" ++ integer_to_list(next_generator()),
+    Renames = maps:from_list([{N, list_to_atom(atom_to_list(N) ++ Suffix)}
+                              || N <- lists:usort(erl_vars(Pat)),
+                                 N =/= '_', not lists:member(N, Outer)]),
+    rename_vars(Clause, Renames).
+
+erl_vars({var, _, N})         -> [N];
+erl_vars(T) when is_tuple(T)  -> erl_vars(tuple_to_list(T));
+erl_vars(Xs) when is_list(Xs) -> lists:append([erl_vars(X) || X <- Xs]);
+erl_vars(_)                   -> [].
+
+rename_vars({var, L, N}, R)         -> {var, L, maps:get(N, R, N)};
+rename_vars(T, R) when is_tuple(T)  -> list_to_tuple(rename_vars(tuple_to_list(T), R));
+rename_vars(Xs, R) when is_list(Xs) -> [rename_vars(X, R) || X <- Xs];
+rename_vars(X, _R)                  -> X.
 
 %% Exact equality agrees with clause heads and `maps:get`; Erlang's `==`
 %% coerces values but not map keys.
