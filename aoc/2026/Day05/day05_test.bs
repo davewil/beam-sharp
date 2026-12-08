@@ -5,10 +5,10 @@
 // A test names the file it reads, and `aoc/bin/day.sh` runs it in this
 // directory.
 
-public :ok PartOne_test()
-PartOne_test() -> Check.Equal(PartOne("example.txt"), 4268)
+test "part one, on the worked example" ->
+    assert PartOne("example.txt") == 4268
 
 // Part two gives what the same row of buttons adds up to with any number of
 // presses, on a screen of four digits.
-public :ok PartTwo_test()
-PartTwo_test() -> Check.Equal(PartTwo("example.txt"), 35332647)
+test "part two, on the worked example" ->
+    assert PartTwo("example.txt") == 35332647

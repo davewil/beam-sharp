@@ -5,10 +5,10 @@
 // A test names the file it reads, and `aoc/bin/day.sh` runs it in this
 // directory.
 
-public :ok PartOne_test()
-PartOne_test() -> Check.Each(Distances("example.txt"), [16, 11, 30, 35])
+test "part one, on the worked example" ->
+    assert Distances("example.txt") == [16, 11, 30, 35]
 
 // Part two gives four different programs and how far each travels once its
 // letters are put in the best order. They go in example2.txt, the same way.
-public :ok PartTwo_test()
-PartTwo_test() -> Check.Each(Furthest("example2.txt"), [32, 33, 55, 103])
+test "part two, on the worked example" ->
+    assert Furthest("example2.txt") == [32, 33, 55, 103]

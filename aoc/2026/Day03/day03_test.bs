@@ -6,10 +6,10 @@
 // A test names the file it reads, and `aoc/bin/day.sh` runs it in this
 // directory.
 
-public :ok PartOne_test()
-PartOne_test() -> Check.Each(Counts("example.txt"), [1, 1, 1, 1, 2, 2, 2, 2, 5, 30])
+test "part one, on the worked example" ->
+    assert Counts("example.txt") == [1, 1, 1, 1, 2, 2, 2, 2, 5, 30]
 
 // Part two gives eight maps and how many squares each holds once a square may
 // be turned to any angle. They go in example2.txt, the same way.
-public :ok PartTwo_test()
-PartTwo_test() -> Check.Each(CountsTurned("example2.txt"), [1, 1, 1, 1, 6, 6, 5, 196])
+test "part two, on the worked example" ->
+    assert CountsTurned("example2.txt") == [1, 1, 1, 1, 6, 6, 5, 196]

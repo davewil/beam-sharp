@@ -95,7 +95,10 @@ check_dir1(Sources0, World, Expect) ->
     {Imports, Env} = declared(Sources0, World, Expect, strict),
     %% F64: an `implements` block becomes the function it defines, after
     %% `declared/4` has refused it by kind.
-    Sources = [{P, desugar_implements(D)} || {P, D} <- Sources0],
+    Sources1 = [{P, desugar_implements(D)} || {P, D} <- Sources0],
+    %% F86: a test becomes the public `'<name>_test'/0` EUnit runs, after
+    %% `--api` and `declared/4` have read the decls without it.
+    {Sources, TestDiags, TestNames} = desugar_tests(Sources1),
     Decls = lists:append([D || {_, D} <- Sources]),
     Module = module_name(Decls),
     PerFile = [{P, collect(D)} || {P, D} <- Sources],
@@ -106,7 +109,8 @@ check_dir1(Sources0, World, Expect) ->
                impls = maps:merge(world_impls(World),
                                   local_impls(lists:append([D || {_, D} <- Sources0]),
                                               Module, Env))},
-    Tagged0 = lists:append([check_file(P, Fs, Ctx) || {P, Fs} <- PerFile]),
+    Tagged0 = TestDiags ++ [{DP, in_test(D, TestNames)}
+                            || {P, Fs} <- PerFile, {DP, D} <- check_file(P, Fs, Ctx)],
     %% Internal notes travel through the diagnostic channel; remove them before
     %% printing diagnostics.
     {Notes, Tagged} = lists:partition(
@@ -217,9 +221,14 @@ no_function_in_index(Path, Decls) when is_list(Path) ->
             %% F64: an `implements` block holds an operation's clauses, so it
             %% is refused here as a function is, under the operation's name.
             Impls = [{index_refusal_name(P), L} || {implements, L, P, _, _, _} <- Decls],
-            case Impls ++ [{N, L} || {signature, L, N, _, _, _, _} <- Decls] of
+            %% F86: a test compiles to a function, and is refused in its
+            %% own words.
+            Tests = [{{test, test_name(N)}, L} || {test, L, N, _} <- Decls],
+            case Impls ++ Tests ++ [{N, L} || {signature, L, N, _, _, _, _} <- Decls] of
                 %% `resolve_error/2` unwraps this file attribution and
                 %% re-dispatches.
+                [{{test, Name}, L} | _] ->
+                    erlang:error({in_file, Path, {test_in_index, Name, L}});
                 [{N, L} | _] ->
                     erlang:error({in_file, Path, {function_in_index, N, L}});
                 []           -> ok
@@ -1512,6 +1521,88 @@ implements_ok({implements, L, P, TArgs, For, Clauses}, Records) ->
             end
     end.
 
+%% F86 (ticket 133). Each `test "name" -> steps` becomes a public function of no
+%% arguments returning `:ok`, named `'name_test'` so that EUnit and `rebar3
+%% eunit` find it as they find an Erlang test. Its `var` lines stay bindings,
+%% and each `assert` line is bound to `_`, so the checker and the
+%% emitter meet an ordinary body. Two tests of one name in a module would be one
+%% function, and are refused, as is a test named for a function already
+%% declared; an `assert` in any function that is not a test is
+%% refused, since catching a raise is a test's alone (ticket 15 §4).
+desugar_tests(Sources) ->
+    Named = [{P, L, N} || {P, D} <- Sources, {test, L, N, _} <- D],
+    Dups = [{P, {error, L, test_fn(N), {duplicate_test, test_name(N)}}}
+            || {P, L, N} <- Named,
+               length([x || {_, _, N2} <- Named, N2 =:= N]) > 1,
+               {P, L} =/= hd([{P2, L2} || {P2, L2, N2} <- Named, N2 =:= N])],
+    %% A test is a function of no arguments, so one named for a function the
+    %% module already declares with none would merge into it.
+    Declared = [Nm || {_, D} <- Sources, {signature, _, Nm, _, [], _, _} <- D],
+    Taken = [{P, {error, L, test_fn(N), {test_name_taken, test_name(N)}}}
+             || {P, L, N} <- Named, lists:member(test_fn(N), Declared)],
+    Outside = [{P, {error, AL, N, assert_outside_test}}
+               || {P, D} <- Sources, {clause, _, N, _, G, B} <- D,
+                  AL <- assert_sites([G, B])],
+    %% A refused test is not compiled, so the refusal is its one report.
+    Later = [{P, L} || {P, {error, L, _, {Tag, _}}} <- Dups ++ Taken,
+                       Tag =:= duplicate_test orelse Tag =:= test_name_taken],
+    {[{P, lists:append([desugar_test(X) || X <- D,
+                                           not is_later_test(X, P, Later)])}
+      || {P, D} <- Sources],
+     Dups ++ Taken ++ Outside,
+     maps:from_list([{test_fn(N), test_name(N)} || {P, L, N} <- Named,
+                                                   not lists:member({P, L}, Later)])}.
+
+%% A diagnostic raised in a test's body names the function it compiles to;
+%% `bs_diag` prints the test's own name in its place, so it is carried here.
+%% Internal notes pass through, since none is an error or a warning.
+in_test({Sev, L, Fn, P} = D, Names) when Sev =:= error; Sev =:= warning ->
+    case maps:find(Fn, Names) of
+        {ok, Name} -> {Sev, L, Fn, {in_test, Name, P}};
+        error      -> D
+    end;
+in_test(D, _Names) ->
+    D.
+
+test_name(N) -> unicode:characters_to_list(iolist_to_binary(N)).
+
+is_later_test({test, L, _, _}, P, Later) -> lists:member({P, L}, Later);
+is_later_test(_, _P, _Later)              -> false.
+
+desugar_test({test, L, N, Steps}) ->
+    Name = test_fn(N),
+    Binds = [test_step(S) || S <- Steps],
+    [{signature, L, Name, {t_atom, ok}, [], public, []},
+     {clause, L, Name, [], none, {e_block, L, Binds, {e_atom, L, ok}}}];
+desugar_test({clause, _, _, _, _, _} = D) ->
+    [refused_asserts(D)];
+desugar_test(D) ->
+    [D].
+
+%% An `assert` outside a test is refused above; marking its text slot lets
+%% `type_of` read it as `none`, so the refusal is its one report rather than
+%% also the `:ok` an `int` function was not declared to return.
+refused_asserts({e_assert, L, Form, _Text}) ->
+    {e_assert, L, refused_asserts(Form), refused};
+refused_asserts(T) when is_tuple(T) ->
+    list_to_tuple(refused_asserts(tuple_to_list(T)));
+refused_asserts(Xs) when is_list(Xs) ->
+    [refused_asserts(X) || X <- Xs];
+refused_asserts(X) ->
+    X.
+
+test_step({e_assert, L, _, _} = A) -> {dbind, L, {p_wild, L}, A};
+test_step(Bind)                    -> Bind.
+
+test_fn(N) -> binary_to_atom(<<(iolist_to_binary(N))/binary, "_test">>, utf8).
+
+%% Every `assert` inside a term, at any depth.
+assert_sites({e_assert, L, _, _} = A) ->
+    [L | assert_sites(tuple_to_list(A) -- [e_assert, L])];
+assert_sites(T) when is_tuple(T) -> assert_sites(tuple_to_list(T));
+assert_sites(Xs) when is_list(Xs) -> lists:append([assert_sites(X) || X <- Xs]);
+assert_sites(_) -> [].
+
 implementation_clauses(Decls) ->
     [C || {implements, _, _, _, _, Cs} <- Decls, C <- Cs].
 
@@ -2737,6 +2828,11 @@ rebinds({e_comp, _, Head, Quals}, Bound, Name) ->
                   {B, Acc ++ rebinds(G, B, Name)}
           end, {Bound, []}, Quals),
     Diags ++ rebinds(Head, Inner, Name);
+%% F86: a `raises` pattern is an arm's pattern, so it is refused what an arm
+%% is: rebinding a name in scope, or reading with `==` one that is not.
+rebinds({e_assert, Line, {raises, E, P, _}, _}, Bound, Name) ->
+    rebinds(E, Bound, Name)
+        ++ arm_rebinds({arm, Line, P, none, {e_atom, Line, ok}}, Bound, Name);
 rebinds(T, Bound, Name) when is_tuple(T) -> rebinds(tuple_to_list(T), Bound, Name);
 rebinds(L, Bound, Name) when is_list(L) ->
     lists:append([rebinds(E, Bound, Name) || E <- L]);
@@ -2819,6 +2915,11 @@ expr_vars({e_apply, _, V, As})         -> [V | lists:append([expr_vars(A) || A <
 %% A generator's names are local to what follows it in the comprehension.
 expr_vars({e_comp, _, Head, Quals})    -> comp_free_vars(Quals, Head);
 expr_vars({e_interp, _, Parts})        -> lists:append([expr_vars(E) || {hole, _, E} <- Parts]);
+%% F86: an assertion reads its operands. A `raises` pattern's names are local
+%% to the pattern, as an arm's are.
+expr_vars({e_assert, _, {eq, A, B, _}, _}) -> expr_vars(A) ++ expr_vars(B);
+expr_vars({e_assert, _, {bool, E}, _}) -> expr_vars(E);
+expr_vars({e_assert, _, {raises, E, _, _}, _}) -> expr_vars(E);
 expr_vars(_)                           -> [].
 
 comp_free_vars([], Head) ->
@@ -3132,6 +3233,14 @@ type_of({e_wild, L}, _S, C) ->
 type_of({e_raise, _, Reason}, S, C) ->
     {_, D} = type_of(Reason, S, C),
     {bs_types:none(), D};
+%% F86: an assertion is `:ok` when it holds and crashes when it does not, so it
+%% types its operands and adds nothing of its own but the `bool` check. Only a
+%% test body may hold one; `assert_outside_test` is found before this runs,
+%% and marks the text of each it refuses.
+type_of({e_assert, L, Form, refused}, S, C) ->
+    {reported(), assert_diags(L, Form, S, C)};
+type_of({e_assert, L, Form, _Text}, S, C) ->
+    {bs_types:atom_lit(ok), assert_diags(L, Form, S, C)};
 type_of({e_tuple, _, Es}, S, C) ->
     {Tys, D} = type_of_all(Es, S, C),
     {bs_types:tuple(Tys), D};
@@ -3671,6 +3780,36 @@ fold_fun(F, Acc, Elem, S, C, N) ->
     end.
 
 bool() -> bs_types:union(bs_types:atom_lit(true), bs_types:atom_lit(false)).
+
+assert_diags(_L, {eq, A, B, _}, S, C) ->
+    {_, DA} = type_of(A, S, C),
+    {_, DB} = type_of(B, S, C),
+    DA ++ DB;
+%% The bare form is a claim that something is true, so what it asserts must be
+%% a `bool`: `assert Total(xs)` is a mistake for `assert Total(xs) == n`. A
+%% type that already carries an error is not refused twice.
+assert_diags(L, {bool, E}, S, C) ->
+    {T, D} = type_of(E, S, C),
+    case has_error(D) orelse bs_types:is_subtype(T, bool()) of
+        true  -> D;
+        false -> D ++ [{error, L, C#ctx.fname, {assert_not_bool, T}}]
+    end;
+%% The raises pattern is typed as an arm's is, which is where a nested type
+%% prefix or relational pattern is refused; the emitter has no form for either.
+%% The refusal is this assert's own, since an arm's advice, a clause of its own
+%% or a `when` guard, has nowhere to go in a test.
+assert_diags(_L, {raises, E, Pat, _}, S, C) ->
+    Nested = try pattern_type(Pat, [], C#ctx.types) of
+                 _ -> []
+             catch
+                 error:{Kind, Line} when Kind =:= type_prefix_nested;
+                                         Kind =:= relational_pattern_nested ->
+                     [{error, Line, C#ctx.fname, {raises_pattern_nested, Kind}}]
+             end,
+    {_, D} = type_of(E, S, C),
+    Nested ++ D.
+
+has_error(Ds) -> lists:any(fun(D) -> element(1, D) =:= error end, Ds).
 
 %% Bottom after a diagnostic satisfies enclosing containment checks,
 %% suppressing cascading errors.

@@ -8,10 +8,14 @@
 -module(bs_diag).
 
 -export([descriptor/2, format/1, message/1, emit/2, json/1, put_json/1]).
+
 -export([channel/0, set_channel/1, contractual/0, prints_a_head/1]).
 
 %% Up to ?RESIDUAL_CASES cases print in full.
 -define(RESIDUAL_CASES, 3).
+
+%% F86: where a test's own name goes in a message; see text/1.
+-define(TEST_NAME, "\0test\0").
 
 %%% --- The channel ---
 %%%
@@ -55,8 +59,7 @@ emit(Chan, Desc) ->
         json -> put_json(Desc);
         _    -> ok
     end,
-    {Fmt, Args} = message(Desc),
-    io:format(standard_error, Fmt, Args).
+    io:format(standard_error, "~ts", [text(Desc)]).
 
 %% Diagnostics and `--api` share one-object-per-line framing. `put_chars`
 %% preserves UTF-8 binaries; `~s` would re-encode their bytes.
@@ -124,6 +127,17 @@ plain_op(Op) ->
     end.
 
 format(Desc) ->
+    text(Desc).
+
+%% F86: the text names a test as the source does, never by `'<name>_test'`.
+%% Most messages print the function with `~s`, which refuses a character past
+%% Latin-1, and a test's name is any text. So the message is formatted with a
+%% placeholder there, and the name replaces it afterwards.
+text(#{test := Name, function := _} = Desc) ->
+    {Fmt, Args} = message(Desc#{function := ?TEST_NAME}),
+    string:replace(io_lib:format(Fmt, Args), ?TEST_NAME,
+                   ["the test \"", Name, "\""], all);
+text(Desc) ->
     {Fmt, Args} = message(Desc),
     io_lib:format(Fmt, Args).
 
@@ -193,6 +207,14 @@ place(Desc) ->
 %% name with `~s` straight before its `(`, so `''` leaves the arm.
 built(Path, {Sev, Line, Fn, {in_block, Payload}}) ->
     (built(Path, {Sev, Line, '', Payload}))#{function := Fn};
+%% F86: a diagnostic in a test's body. `function` stays the emitted name, the
+%% one a BEAM tool sees; `test` carries the name the source gives, and
+%% `format/1` prints that.
+built(Path, {Sev, Line, Fn, {in_test, Name, Payload}}) ->
+    case built(Path, {Sev, Line, Fn, Payload}) of
+        unhandled -> unhandled;
+        Desc      -> Desc#{test => Name}
+    end;
 built(Path, {Sev, Line, Fn, {inexhaustive, Residual, Names}}) ->
     (at(Sev, Path, Line, Fn))#{tag => inexhaustive,
                                residual => residual(Residual),
@@ -280,6 +302,23 @@ built(Path, {Sev, Line, Fn, {interp_hole, _Ty, Records}}) ->
     (at(Sev, Path, Line, Fn))#{tag => interp_hole, type => Named, record => Named};
 built(Path, {Sev, Line, Fn, {interp_in_guard, Part}}) ->
     (at(Sev, Path, Line, Fn))#{tag => interp_in_guard, type => atom_to_list(Part)};
+%% F86 (ticket 133): `assert` and the test declaration. A test's own name is
+%% under `test`; `function` stays the name it compiles to, the one a BEAM tool
+%% sees, and `text/1` prints the test's name in its place.
+built(Path, {Sev, Line, Fn, assert_outside_test}) ->
+    (at(Sev, Path, Line, Fn))#{tag => assert_outside_test};
+built(Path, {Sev, Line, Fn, {assert_not_bool, Ty}}) ->
+    (at(Sev, Path, Line, Fn))#{tag => assert_not_bool, type => bs_types:to_string(Ty)};
+built(Path, {Sev, Line, Fn, {raises_pattern_nested, Kind}}) ->
+    (at(Sev, Path, Line, Fn))#{tag => raises_pattern_nested,
+                               nested => case Kind of
+                                             type_prefix_nested -> "a type";
+                                             relational_pattern_nested -> "a comparison"
+                                         end};
+built(Path, {Sev, Line, Fn, {duplicate_test, Name}}) ->
+    (at(Sev, Path, Line, Fn))#{tag => duplicate_test, test => Name};
+built(Path, {Sev, Line, Fn, {test_name_taken, Name}}) ->
+    (at(Sev, Path, Line, Fn))#{tag => test_name_taken, test => Name};
 built(Path, {Sev, Line, Fn, raise_in_guard}) ->
     (at(Sev, Path, Line, Fn))#{tag => raise_in_guard};
 %% `callee` keeps the author's spelling, not Erlang's name/arity notation.
@@ -705,6 +744,8 @@ built(_Path, {import_cycle, Cycle}) ->
 built(Path, {function_in_index, Name, Line}) ->
     #{tag => function_in_index, severity => error, file => Path, line => Line,
       function => Name};
+built(Path, {test_in_index, Name, Line}) ->
+    #{tag => test_in_index, severity => error, file => Path, line => Line, test => Name};
 %% Module names must match directories, mirroring erlc's module/filename rule.
 built(Path, {module_path_mismatch, Declared, Expected, Line}) ->
     #{tag => module_path_mismatch, severity => error, file => Path, line => Line,
@@ -1149,6 +1190,41 @@ message(#{tag := interp_in_guard, file := P, line := L, column := C, function :=
      "  Compare the value itself in the guard, or build the string~n"
      "  in the body.~n",
      [P, L, C, Fn, article(Part), Part]};
+%% F86: catching a raise is a test's alone (ticket 15 §4, ticket 133), so the
+%% repair names the declaration an assertion belongs in.
+message(#{tag := assert_outside_test, file := P, line := L, column := C, function := Fn}) ->
+    {"~s:~p:~p: error: ~s asserts, and only a test may~n"
+     "  `assert` checks a test's expectation and belongs in a test:~n"
+     "    test \"what it shows\" ->~n"
+     "        assert ...~n"
+     "  A function says what it returns in its signature, and raises~n"
+     "  where it has no honest value to return.~n",
+     [P, L, C, Fn]};
+message(#{tag := assert_not_bool, file := P, line := L, column := C, function := Fn,
+          type := Ty}) ->
+    {"~s:~p:~p: error: ~s asserts a value of type ~s, not a bool~n"
+     "  `assert e` claims that e is true. To check what e is,~n"
+     "  compare it: `assert e == expected`.~n",
+     [P, L, C, Fn, Ty]};
+%% Inside a raises pattern only a value or a pin can be tested: the names the
+%% pattern binds are the assert's own, so nothing after it can test them.
+message(#{tag := raises_pattern_nested, file := P, line := L, column := C, function := Fn,
+          nested := What}) ->
+    {"~s:~p:~p: error: ~s matches a raise against ~s inside its pattern~n"
+     "  A raises pattern may test its whole reason that way, `raises int k`,~n"
+     "  but inside it only values: write the value, `(:odd, 5)`, or pin a~n"
+     "  name bound before the assert, `(:odd, == n)`.~n",
+     [P, L, C, Fn, What]};
+message(#{tag := duplicate_test, file := P, line := L, column := C, test := Name}) ->
+    {"~s:~p:~p: error: two tests in this module are named \"~ts\"~n"
+     "  each test is one function, and two of one name would be one~n"
+     "  test. Rename one of them.~n",
+     [P, L, C, Name]};
+message(#{tag := test_name_taken, file := P, line := L, column := C, test := Name}) ->
+    {"~s:~p:~p: error: test \"~ts\" is the function ~ts_test, which this module already declares~n"
+     "  EUnit runs every function whose name ends in _test, and a test~n"
+     "  is one. Rename the test or the function.~n",
+     [P, L, C, Name, Name]};
 %% Same reason as the switch above: a guard shares the whole expression
 %% grammar, so a raise parses inside one and is refused here rather than in the
 %% grammar. The repair names the body because that is where a crash belongs.
@@ -2178,6 +2254,12 @@ message(#{tag := import_cycle, cycle := Cycle}) ->
      "  cycle has no order to check them in. Break it by moving the~n"
      "  shared declarations into a module both can import.~n",
      [[io_lib:format("    ~s~n", [M]) || M <- Cycle]]};
+message(#{tag := test_in_index, file := P, line := L, column := C, test := Name}) ->
+    {"~s:~p:~p: error: the test \"~ts\" is in index.bs, which holds no tests~n"
+     "  index.bs is the module's DECLARATION file — using, type, record~n"
+     "  and behaviour. Move the test to another file in the same~n"
+     "  directory, such as the one its module's other tests are in.~n",
+     [P, L, C, Name]};
 message(#{tag := function_in_index, file := P, line := L, column := C, function := Name}) ->
     {"~s:~p:~p: error: ~s is a function, and index.bs holds no functions~n"
      "  index.bs is the module's DECLARATION file — using, type, record~n"

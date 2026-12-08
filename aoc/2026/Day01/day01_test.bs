@@ -5,8 +5,8 @@
 // A test names the file it reads, and `aoc/bin/day.sh` runs it in this
 // directory.
 
-public :ok PartOne_test()
-PartOne_test() -> Check.Equal(PartOne("example.txt"), 186276)
+test "part one, on the worked example" ->
+    assert PartOne("example.txt") == 186276
 
-public :ok PartTwo_test()
-PartTwo_test() -> Check.Equal(PartTwo("example.txt"), 193050)
+test "part two, on the worked example" ->
+    assert PartTwo("example.txt") == 193050

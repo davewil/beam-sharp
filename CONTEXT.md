@@ -133,6 +133,17 @@ The construct that deliberately crashes. Typed `none`, and produces the BEAM's *
 not its `throw` class, which is catchable.
 _Avoid_: throw, panic, crash, abort, fail
 
+**test**:
+A declaration, `test "name" ->` and its steps, each a `var` binding or an **assert**. It compiles
+to an exported function `'name_test'/0` of no arguments, which any BEAM runner runs.
+_Avoid_: test function, spec, case
+
+**assert**:
+A test's one assertion: `assert a == b`, `assert e` over a `bool`, or `assert e raises p`. Legal
+only in a test. A failed one raises the term EUnit's own macro raises, with the B# source as the
+expression.
+_Avoid_: check, expect, Assert.Equal
+
 **Pipe**:
 `|>`, the single chaining form. `x |> F(a)` rewrites to `F(x, a)`; the name is always **qualified**,
 so nothing is resolved by the type of `x`. The right operand is a **call**, never a bare name — the

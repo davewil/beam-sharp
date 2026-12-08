@@ -5,12 +5,12 @@
 // A test names the file it reads, and `aoc/bin/day.sh` runs it in this
 // directory.
 
-public :ok PartOne_test()
-PartOne_test() -> Check.Equal(PartOne("example.txt"), 6)
+test "part one, on the worked example" ->
+    assert PartOne("example.txt") == 6
 
 // Part two pins three lights of the same grid to places of its own and says
 // where a fourth then is, as two numbers. The pins are puzzle text too: put
 // them in example2.txt, one to a line as `light-x,y`, with the light asked
 // after on a line of its own below them.
-public :ok PartTwo_test()
-PartTwo_test() -> Check.Each(Where("example.txt", "example2.txt"), [12, 22])
+test "part two, on the worked example" ->
+    assert Where("example.txt", "example2.txt") == [12, 22]

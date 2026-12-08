@@ -22,11 +22,13 @@ Nonterminals
   expr expr_low expr_list elist_items assign_fields assign_field
   switch_arms switch_arm modpath using_decl visibility call
   block_clauses block_clause implements_decl impl_clauses impl_for
+  test_decl test_steps test_step assertion
   .
 
 Terminals
   'module' 'type' 'when' 'using' 'behaviour' 'record' 'with' 'switch' 'var'
   'and' 'or' 'where' 'public' 'private' 'raise' 'fn' 'implements' 'for' 'in'
+  'test' 'assert' 'raises'
   uident lident atom_lit integer float string_lit interp hole_root '_'
   '->' '=>' '==' '!=' '<=' '>=' '<<' '<' '>' '+' '-' '*' '/' '%'
   '=' '|' '|>' '|?>' ',' '(' ')' '[' ']' '{' '}' '..' '.' ':' '?'
@@ -46,7 +48,7 @@ Rootsymbol program.
 %% exceeds it, so yecc shifts the operator instead of reducing the raise. There
 %% is no reading in which a raise should stop early: its operand is a reason,
 %% and a reason is whatever expression the author wrote (ticket 12 §5).
-Nonassoc  40 'raise'.
+Nonassoc  40 'raise' 'assert'.
 Nonassoc  50 '='.
 Left  100 'or'.
 Left  200 'and'.
@@ -104,6 +106,35 @@ decl -> behaviour_decl : '$1'.
 decl -> record_decl : '$1'.
 decl -> using_decl  : '$1'.
 decl -> implements_decl : '$1'.
+decl -> test_decl : '$1'.
+
+%% --- tests (ticket 133, F86) --------------------------------------------------
+%% A test is a name and its steps: `var` bindings and assertions, in order. It
+%% has no final expression, since what a test returns is never read; the checker
+%% writes `:ok` there. A step cannot be a bare expression, which is what keeps
+%% `assert` at a line's start a step and never the start of an expression.
+test_decl -> 'test' string_lit '->' test_steps :
+    {test, line('$1'), value('$2'), '$4'}.
+
+test_steps -> test_step            : ['$1'].
+test_steps -> test_step test_steps : ['$1' | '$2'].
+
+test_step -> 'var' pattern '=' expr : bind(line('$3'), '$2', '$4').
+test_step -> 'assert' assertion     : assertion(line('$1'), '$2').
+
+%% `assert e raises p` expects `e` to raise a reason `p` matches. Its pattern is
+%% the one an arm takes, so `_` and `== name` mean there what they mean in a
+%% `switch`. Measured with `yecc:file/2` and `{report, true}`: 6 shift/reduce
+%% conflicts before these rules, 9 after. The 3 new ones are a pattern ending in
+%% a name or a record pattern, followed by a lowercase name: shifted, so the name
+%% is the pattern's binder, as every earlier conflict on those patterns resolves.
+%% Only a signature with no visibility keyword after the test meets it.
+assertion -> expr_low                : '$1'.
+assertion -> expr_low 'raises' pattern : {raises, '$1', '$3', line('$2')}.
+
+%% An `assert` anywhere else parses, so that the checker can say where it
+%% belongs rather than the parser stopping at the word (`assert_outside_test`).
+expr_low -> 'assert' expr_low : assertion(line('$1'), '$2').
 
 %% Tickets 99 and 91 Q2. The block holds clauses only: the protocol supplies the
 %% signature, so the checker reads the operation's name from each clause. It
@@ -881,6 +912,12 @@ modatom(Segments) -> list_to_atom(dotted(Segments)).
 %% to the author before it has become an atom.
 dotted(Segments) ->
     lists:flatten(lists:join(".", [atom_to_list(S) || S <- Segments])).
+
+%% The text slots are filled by `bs_lower:assert_texts/3`, which holds the
+%% source; a `==` at the top is EUnit's `assertEqual`, anything else `assert`.
+assertion(L, {raises, E, P, RL})      -> {e_assert, L, {raises, E, P, RL}, none};
+assertion(L, {e_op, OL, '==', A, B})  -> {e_assert, L, {eq, A, B, OL}, none};
+assertion(L, E)                       -> {e_assert, L, {bool, E}, none}.
 
 %% A plain name is a `bind`; anything else is a destructuring `dbind` carrying
 %% a real pattern (ticket 34, F5).

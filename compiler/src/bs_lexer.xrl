@@ -78,6 +78,14 @@ var                     : {token, {'var', TokenLoc}}.
 %% syntax error, the same consequence `and` and `or` carry below.
 raise                   : {token, {'raise', TokenLoc}}.
 
+%% `test "name" -> body` declares a test, and `assert` is its one assertion,
+%% legal only in a test body; `raises` ends the form that expects a raise
+%% (ticket 133, F86). Keywords for `raise`'s reason: one token finds every test
+%% and every assertion, and none of the three is a name anywhere in the corpus.
+test                    : {token, {'test', TokenLoc}}.
+assert                  : {token, {'assert', TokenLoc}}.
+raises                  : {token, {'raises', TokenLoc}}.
+
 %% `fn` opens an arrow type, `fn(int) -> int` (ticket 75, F46). A keyword
 %% rather than a lowercase type name because `fn(` in type position would
 %% otherwise read as a builtin applied to a tuple, and because the value side

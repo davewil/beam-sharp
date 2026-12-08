@@ -64,6 +64,11 @@ contexts:
     - match: '\b(raise)\b'
       scope: keyword.control.exception.beam-sharp
 
+    # `test` declares a test, `assert` is its one assertion, and `raises` ends
+    # the form that expects a raise (F86, ticket 133).
+    - match: '\b(test|assert|raises)\b'
+      scope: keyword.other.beam-sharp
+
     # `fn` opens an arrow type, `fn(int) -> int` (F46, ticket 75).
     - match: '\b(fn)\b'
       scope: keyword.type.beam-sharp

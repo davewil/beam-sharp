@@ -22,7 +22,7 @@
 %%% Rationale: compiler/features/F14-pipe-and-valve.md.
 %%% ---------------------------------------------------------------------------
 
--export([pipe_into/3, valves/1, marked/1, form/1]).
+-export([pipe_into/3, valves/1, marked/1, form/1, assert_texts/3]).
 
 %%% ---------------------------------------------------------------------------
 %%% The second form's marker
@@ -123,3 +123,120 @@ lower(X, N) ->
     {X, N}.
 
 name(Prefix, N) -> list_to_atom(Prefix ++ integer_to_list(N)).
+
+%%% ---------------------------------------------------------------------------
+%%% F86: an assertion's source text, for EUnit's report.
+%%%
+%%% EUnit names a failed assertion by the text of its expression, and a parse
+%%% keeps only where each node starts, so the text is cut from the source here,
+%%% where the source and its tokens are both in hand. An assertion's step runs
+%%% from after the word `assert` to the first later token on a later line that
+%%% is no further right than `assert` itself: the next step, or the next
+%%% declaration. `==` and `raises` split it. Lines a span crosses are joined
+%%% with one space.
+%%% ---------------------------------------------------------------------------
+
+assert_texts(Decls, Tokens, Src) ->
+    Lines = list_to_tuple(string:split(Src, "\n", all)),
+    Toks = [{element(1, T), element(2, T)} || T <- Tokens],
+    fill(Decls, Lines, Toks).
+
+fill({e_assert, L, Form, none}, Lines, Toks) ->
+    {e_assert, L, fill(Form, Lines, Toks), assert_text(L, Form, Lines, Toks)};
+fill(T, Lines, Toks) when is_tuple(T) ->
+    list_to_tuple(fill(tuple_to_list(T), Lines, Toks));
+fill(Xs, Lines, Toks) when is_list(Xs) ->
+    [fill(X, Lines, Toks) || X <- Xs];
+fill(X, _Lines, _Toks) ->
+    X.
+
+assert_text({Line, Col} = L, Form, Lines, Toks) ->
+    Start = {Line, Col + length("assert")},
+    End = step_end(L, Lines, Toks),
+    case Form of
+        {eq, _, _, Op}     -> {unopened(span(Start, Op, Lines), opens(Start, Op, Toks)), ""};
+        {bool, _}          -> {span(Start, End, Lines), ""};
+        {raises, _, _, {RLine, RCol} = R} ->
+            {span(Start, R, Lines), span({RLine, RCol + length("raises")}, End, Lines)}
+    end;
+assert_text(_L, _Form, _Lines, _Toks) ->
+    {"", ""}.
+
+step_end({Line, Col}, Lines, Toks) ->
+    case [{TL, TC} || {_, {TL, TC}} <- Toks, TL > Line, TC =< Col] of
+        []    -> {tuple_size(Lines) + 1, 1};
+        Later -> lists:min(Later)
+    end.
+
+span({L1, C1}, {L2, C2}, Lines) when L1 =:= L2 ->
+    tidy(uncomment(slice(line_at(L1, Lines), C1, C2)));
+span({L1, C1}, {L2, C2}, Lines) ->
+    First = slice(line_at(L1, Lines), C1, infinity),
+    Middle = [line_at(N, Lines) || N <- lists:seq(L1 + 1, L2 - 1)],
+    Last = slice(line_at(L2, Lines), 1, C2),
+    tidy(lists:join(" ", [uncomment(P) || P <- [First | Middle] ++ [Last]])).
+
+%% The tree keeps no parentheses, so `assert (a == b)` is the equality form and
+%% its left side is cut as `(a`: each `(` the left side leaves unclosed is
+%% dropped from its front. They are counted as tokens, since a template is one
+%% token and a paren in its text or its holes is not one.
+unopened([$( | T], N) when N > 0 -> unopened(string:trim(T, leading), N - 1);
+unopened(Text, _N)               -> Text.
+
+opens(Start, Op, Toks) ->
+    lists:sum([paren(Cat) || {Cat, Loc} <- Toks, Loc >= Start, Loc < Op]).
+
+paren('(') -> 1;
+paren(')') -> -1;
+paren(_)   -> 0.
+
+%% A span runs to the next token, and the lexer skips a `//` comment, so the
+%% lines a step crosses can carry comments the step's text must not: each piece
+%% loses what follows a `//` outside a string or a quoted atom.
+uncomment(Piece) -> uncomment(Piece, none, []).
+
+uncomment([], _In, Acc) -> lists:reverse(Acc);
+uncomment([$\\, C | T], In, Acc) when In =/= none -> uncomment(T, In, [C, $\\ | Acc]);
+uncomment([Q | T], none, Acc) when Q =:= $"; Q =:= $' -> uncomment(T, Q, [Q | Acc]);
+uncomment([Q | T], Q, Acc) -> uncomment(T, none, [Q | Acc]);
+uncomment([$/, $/ | _], none, Acc) -> lists:reverse(Acc);
+uncomment([C | T], In, Acc) -> uncomment(T, In, [C | Acc]).
+
+line_at(N, Lines) when N >= 1, N =< tuple_size(Lines) -> element(N, Lines);
+line_at(_, _Lines) -> "".
+
+%% `From` and `To` are token columns, which are not positions in the line:
+%% leex advances a column by each character's UTF-8 width and a tab to its
+%% next stop, and a file's source arrives as bytes, so an `é` ahead of a token
+%% puts its column two past its position.
+slice(Line, From, infinity) -> lists:nthtail(position(Line, From) - 1, Line);
+slice(Line, From, To) ->
+    P = position(Line, From),
+    lists:sublist(lists:nthtail(P - 1, Line), max(position(Line, To) - P, 0)).
+
+position(Line, Col) -> position(Line, Col, 1, 1).
+
+position(_Line, Col, C, I) when C >= Col -> I;
+position([], _Col, _C, I)                -> I;
+position([X | T], Col, C, I)             -> position(T, Col, leex_col(X, C), I + 1).
+
+%% leex's own rule, `adjust_col/3` in parsetools' leexinc.hrl, at its tab size of 8.
+leex_col($\t, C)                -> C + 8 - C rem 8 + 1;
+leex_col(X, C) when X =< 16#7F  -> C + 1;
+leex_col(X, C) when X =< 16#7FF -> C + 2;
+leex_col(X, C) when X =< 16#FFFF -> C + 3;
+leex_col(_X, C)                 -> C + 4.
+
+%% The source arrives as bytes from a file and as characters from the REPL;
+%% EUnit prints characters.
+tidy(Text) ->
+    Flat = string:trim(lists:flatten(Text)),
+    Chars = case lists:all(fun(Ch) -> Ch < 256 end, Flat) of
+                true ->
+                    case unicode:characters_to_list(list_to_binary(Flat)) of
+                        Decoded when is_list(Decoded) -> Decoded;
+                        _ -> Flat
+                    end;
+                false -> Flat
+            end,
+    re:replace(Chars, "\\s+", " ", [global, {return, list}, unicode]).

@@ -757,7 +757,7 @@ parse_string(Path, Src) ->
                 %% counter. No later stage sees an unlowered `e_valve`.
                 %% Rationale: compiler/features/F14-pipe-and-valve.md.
                 {ok, Decls} ->
-                    {ok, bs_lower:valves(Decls)}
+                    {ok, bs_lower:assert_texts(bs_lower:valves(Decls), Tokens, Src)}
             end
     end.
 

@@ -336,6 +336,9 @@ run_stages \
   "Under \`FromJson\`, a \`float\` position reads a JSON integer" \
     "cd compiler && ./bin/check-float-reads-integer.sh --self-test && ./bin/check-float-reads-integer.sh" \
 \
+  "A test is a declaration, and \`assert\` raises EUnit's own report" \
+    "cd compiler && ./bin/check-test-declarations.sh --self-test && ./bin/check-test-declarations.sh" \
+\
   "\`FromJson\` takes a \`binary\`, and bytes that are not UTF-8 are not JSON" \
     "cd compiler && ./bin/check-from-json-binary.sh --self-test && ./bin/check-from-json-binary.sh" \
 \

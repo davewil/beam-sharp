@@ -736,6 +736,17 @@ jobs:
         working-directory: compiler
         run: ./bin/check-float-reads-integer.sh
 
+      # F86 / ENG-1159. Six defects: no test emitted, the expression text
+      # missing, `expected` and `value` swapped, a `raises` that catches every
+      # reason, `assert` admitted outside a test, and the test not exported.
+      - name: The test-declarations gate proves it can fail
+        working-directory: compiler
+        run: ./bin/check-test-declarations.sh --self-test
+
+      - name: A test is a declaration, and `assert` raises EUnit's own report
+        working-directory: compiler
+        run: ./bin/check-test-declarations.sh
+
       # F74 / ENG-611. Seven defects: a `binary` argument refused, a `string`
       # one refused in its place, bytes that are not UTF-8 crashing the
       # call, the same reported as `ValidateAs<string>` reported them, the

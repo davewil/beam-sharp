@@ -772,6 +772,11 @@ used_vars({e_valve, _, Switch}, Acc) -> used_vars(Switch, Acc);
 %% body emitted `E`, and `erlc` would reject the module with `variable 'E' is
 %% unbound`.
 used_vars({e_raise, _, Reason}, Acc) -> used_vars(Reason, Acc);
+used_vars({e_assert, _, {eq, A, B, _}, _}, Acc) -> used_vars(B, used_vars(A, Acc));
+used_vars({e_assert, _, {bool, E}, _}, Acc) -> used_vars(E, Acc);
+%% A `raises` pattern's `== name` reads the name, as an arm's does (F86).
+used_vars({e_assert, _, {raises, E, P, _}, _}, Acc) ->
+    used_vars(E, lists:foldl(fun sets:add_element/2, Acc, eq_reads(P)));
 %% A lambda's body reads the clause's names, so a parameter read only inside
 %% one must not be underscored in the head; its own parameters in the set are
 %% harmless, since a lambda may not rebind a name in scope.
@@ -1130,6 +1135,18 @@ expr({e_proj, L, V, Field}, C) ->
             {call, L, {remote, L, {atom, L, erlang}, {atom, L, map_get}},
              [{atom, L, Field}, {var, L, var_name(V)}]}
     end;
+%% F86 (ticket 133). An assertion raises the term EUnit's own macro raises, so
+%% every BEAM runner prints it: `assertEqual` for a `==` at the top, `assert`
+%% for a `bool`, `assertException` for `raises`. The expression and pattern
+%% texts are the B# source, filled in by `bs_lower:assert_texts/3`.
+expr({e_assert, L, Form, Text}, C = #{module := Mod}) ->
+    {ExprText, PatText} = case Text of none -> {"", ""}; T -> T end,
+    {Line, _} = L,
+    Info = [{module, {atom, L, Mod}}, {line, {integer, L, Line}},
+            {expression, erl_parse:abstract(ExprText, [{location, L}])}],
+    N = next_foreign_wrapper(),
+    V = fun(P) -> {var, L, wrapper_var(P, N)} end,
+    assertion(L, Form, Info, erl_parse:abstract(PatText, [{location, L}]), V, C);
 %% `raise` uses the BEAM error class, not its non-local-return throw class.
 expr({e_raise, L, Reason}, C) ->
     {call, L, {remote, L, {atom, L, erlang}, {atom, L, error}}, [expr(Reason, C)]};
@@ -1247,6 +1264,54 @@ foreign_wrapper(L, Call) ->
      []}.
 
 wrapper_var(Prefix, N) -> list_to_atom(Prefix ++ integer_to_list(N)).
+
+assertion(L, {eq, A, B, _}, Info, _Pat, V, C) ->
+    Got = V("bs@ag"), Want = V("bs@aw"),
+    {block, L,
+     [{match, L, Got, expr(A, C)},
+      {match, L, Want, expr(B, C)},
+      {'case', L, {op, L, '=:=', Got, Want},
+       [{clause, L, [{atom, L, true}], [], [{atom, L, ok}]},
+        {clause, L, [{atom, L, false}], [],
+         [assert_error(L, assertEqual, Info ++ [{expected, Want}, {value, Got}])]}]}]};
+assertion(L, {bool, E}, Info, _Pat, V, C) ->
+    Got = V("bs@ag"),
+    {'case', L, expr(E, C),
+     [{clause, L, [{atom, L, true}], [], [{atom, L, ok}]},
+      {clause, L, [Got], [],
+       [assert_error(L, assert, Info ++ [{expected, {atom, L, true}}, {value, Got}])]}]};
+%% An exception raised in a `try`'s `of` clause is not caught by its own
+%% `catch`, so the failure for a call that returned leaves the `try` whole.
+%% The `try` is the body of a fun applied at once: the names its pattern binds
+%% are the assert's own, where a bare `try` would export them as unsafe and a
+%% second assert binding the same name would not compile. A fun still sees
+%% the names bound before it, which is what a `== n` pin compares against.
+assertion(L, {raises, _, _, _} = Form, Info, PatText, V, C) ->
+    {call, L, {'fun', L, {clauses, [{clause, L, [], [],
+                                     [raises(L, Form, Info, PatText, V, C)]}]}}, []}.
+
+raises(L, {raises, E, P, _}, Info, PatText, V, C) ->
+    Got = V("bs@ag"),
+    Class = V("bs@ac"), Reason = V("bs@ar"), Stack = V("bs@as"),
+    Info1 = Info ++ [{pattern, PatText}],
+    {[P1], RelTests} = strip_rels([desugar(P, C)], [false]),
+    Guard = conjoin(RelTests, kind_tested(none, #{}), L),
+    Expected = {clause, L, [{tuple, L, [{atom, L, error}, pattern(P1, guard_vars(Guard)),
+                                        {var, L, '_'}]}],
+                guard(Guard, C), [{atom, L, ok}]},
+    Other = {clause, L, [{tuple, L, [Class, Reason, Stack]}], [],
+             [assert_error(L, assertException,
+                           Info1 ++ [{unexpected_exception, {tuple, L, [Class, Reason, Stack]}}])]},
+    {'try', L, [expr(E, C)],
+     [{clause, L, [Got], [],
+       [assert_error(L, assertException, Info1 ++ [{unexpected_success, Got}])]}],
+     [Expected, Other], []}.
+
+assert_error(L, Kind, Pairs) ->
+    Info = lists:foldr(fun({K, F}, Acc) -> {cons, L, {tuple, L, [{atom, L, K}, F]}, Acc} end,
+                       {nil, L}, Pairs),
+    {call, L, {remote, L, {atom, L, erlang}, {atom, L, error}},
+     [{tuple, L, [{atom, L, Kind}, Info]}]}.
 
 %%% --- Foreign return guards ---
 %%%

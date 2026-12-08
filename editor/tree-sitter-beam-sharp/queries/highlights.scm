@@ -35,6 +35,13 @@
 ; `raise` deliberately crashes (ticket 12 §5).
 "raise" @keyword.exception
 
+; F86 (ticket 133): a test, its one assertion, and the form that expects a raise.
+[
+  "test"
+  "assert"
+  "raises"
+] @keyword
+
 ; `switch` is the only branching construct and `when` the only guard, so between
 ; them these two are the whole of the language's control flow.
 [

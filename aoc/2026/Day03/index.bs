@@ -3,4 +3,3 @@
 module Day03
 
 using Input
-using Check

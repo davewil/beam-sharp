@@ -1697,6 +1697,50 @@ which is why a map lookup is spelled that way.
 compiler writes from your declared return type, and process failure is `monitor` plus `receive`,
 which yields a better reason than `try` does.
 
+**A test is a declaration, and `assert` is its one assertion.** `test "name" ->` is followed by
+steps, each a `var` binding or an `assert`, and an `assert` can stand nowhere else. It takes three
+forms: `assert a == b`, `assert e` over a `bool`, and `assert e raises p`, which passes when `e`
+raises a reason the pattern `p` matches. That last form is the one place your own code catches a
+raise, so a test can say what a function does where it has no honest value to return. **shipped**
+<!-- decided by ticket 133; built by F86 -->
+
+<!-- check:
+public int Halve(int n)
+Halve(n) when n % 2 == 0 -> n / 2
+Halve(n)                 -> raise (:odd, n)
+-->
+```csharp
+test "an even number halves" ->
+    var half = Halve(8)
+    assert half == 4
+    assert half < 8
+
+test "an odd number has no half" ->
+    assert Halve(3) raises (:odd, _)
+```
+
+A test compiles to an exported function named `'<name>_test'` of no arguments, so EUnit and
+`rebar3 eunit` find and run it. A failed assertion raises the term EUnit's own assertion macros
+raise, with the B# source as the expression, so the runner prints both sides. Had the first test
+said `assert half == 5`, in a module `Halves` whose file holds the two tests after `Halve`, the
+run would print:
+
+```
+**error:{assertEqual,[{module,'Halves'},
+              {line,9},
+              {expression,"half"},
+              {expected,5},
+              {value,4}]}
+```
+
+Outside a test, `assert` is refused, and the message says where it belongs:
+
+<!-- diagnoses: assert_outside_test -->
+```csharp
+public int Checked(int n)
+Checked(n) -> assert n > 0
+```
+
 **Shipped**, both halves: the producing half below, and the wrapper in §11.
 
 ### Any absorbed member is refused, not only the failure channel
@@ -3836,7 +3880,7 @@ something else already covers it, not because it was disliked.
 | `;` | the grammar needs no terminator |
 | macros | a large semantic surface that interacts hard with a type system; today the compiler generates code and users do not. **Absent, not refused** — see the map's amendment of 2026-08-15: out of *this map's* scope, and open should a use case arrive that nothing else serves (a DDD/resource surface of Ash's kind is the named candidate) |
 | `async` / `await` | function colouring is a second effect system |
-| `try` | a compiler-written wrapper and `monitor`/`receive` cover it, checked |
+| `try` | a compiler-written wrapper and `monitor`/`receive` cover it, checked, and a test's `assert … raises` checks a raise |
 | method-call syntax (`xs.Map(f)`) | needs type-directed resolution of an unqualified name |
 | LINQ query syntax | same reason — its translation emits unqualified names |
 | type classes | a record's own module implements a protocol instead (§6), dispatched by the tag the term carries |
@@ -4025,6 +4069,7 @@ the parser accepts back exactly what the printer emits. **shipped**
 | `list<T>`, `[]` / `[h, ..t]`, tail calls | **shipped** |
 | abstract-format emission with `-spec` and the failure arm | **shipped** |
 | `bsc` run mode and the `ibs` REPL | **shipped** |
+| `test "name" ->` and `assert` — `==`, a `bool`, and `raises` — run by any BEAM runner | **shipped** — F86 |
 | records — declaration, construction, `with`, the dot, tag dispatch | **shipped** |
 | the brace expression `{ Key = value }`, a field set with no `Kind` | **shipped** — F57, and with string keys F58 |
 | `pid`, `reference`, `port`; `Down` and `Exit` as named views of the tuples OTP sends | **shipped** — F60 |

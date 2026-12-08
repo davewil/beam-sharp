@@ -109,7 +109,26 @@ module.exports = grammar({
       $.import_declaration,
       $.signature,
       $.clause,
+      $.test_declaration,
     ),
+
+    // F86 (ticket 133): `test "name" ->` and its steps, each a `var` binding or
+    // an assertion, as in `bs_parser.yrl`'s `test_steps`. A step is never a bare
+    // expression, so an `assert` at a step's start is always this rule's.
+    test_declaration: $ => prec.right(seq(
+      'test',
+      field('name', $.string),
+      '->',
+      repeat1(choice($.binding, $.assertion)),
+    )),
+
+    // `assert e raises p` expects `e` to raise a reason `p` matches; the pattern
+    // is the one a switch arm takes.
+    assertion: $ => prec.right(PREC.raise, seq(
+      'assert',
+      field('subject', $._expression_low),
+      optional(seq('raises', field('pattern', $.pattern))),
+    )),
 
     // F11 — the module's atom is its full dotted path (ticket 40 §1).
     module_declaration: $ => seq('module', field('name', $.module_path)),
@@ -390,11 +409,14 @@ module.exports = grammar({
     // decided spelling on 2026-09-03, at which point `check-corpus.sh` went
     // red on the flagship record example — the corpus gate measuring what the
     // corpus teaches, and the grammar having never been asked.
-    record_pattern: $ => seq(
+    // `prec.right`: after `assert e raises { … }` at a test step's end, a name
+    // on the next line is read as the binder, as yecc shifts it (F86). Nowhere
+    // else may a name follow a record pattern.
+    record_pattern: $ => prec.right(seq(
       optional(field('type', $.type_identifier)),
       '{', commaSep1($.field_pattern), '}',
       optional(field('binder', $.variable)),
-    ),
+    )),
 
     // `Circle c` — a type and a name, no fields. An empty record pattern with
     // a binder in the compiler; a rule of its own here because the braces are

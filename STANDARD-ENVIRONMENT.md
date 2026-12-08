@@ -162,7 +162,7 @@ rejected.
 | `is_atom/1` and friends | absent by design — the clause head and the checker do this |
 | `hd`, `tl`, `length`, `elem` | **do not exist** (67, 2026-09-03) — the pattern does three of them, `List.Length` the fourth, and the grammar has no call form for a lowercase name |
 | `raise` | **grammar** — a keyword, `raise expr`, of type `none`, lowered to `:erlang.error/1`. Decided 2026-09-03 by 67, correcting 15's *"a prelude function"*; 12 §5's own example had no parentheses. Unbuilt — [ENG-293](https://linear.app/davewil/issue/ENG-293) |
-| `try` | absent — `monitor` + `receive` replaces it for remote failure (15) |
+| `try` | absent — `monitor` + `receive` replaces it for remote failure (15); in a test, `assert e raises p` checks a raise (133, F86) |
 
 **`<` carries an owed prelude entry.** Ticket 16 restricts `<` to **same-type operands**, and keeps
 the BEAM's universal term order — which is total across every type, `1 < :ok` is `true` — as *"a
@@ -191,7 +191,7 @@ land somewhere else. Sorting all 31 against B#:
 | `case/2`, `cond/1` | **grammar** — `switch`, the only branching construct (17 §6) |
 | `alias/2`, `import/2` | **grammar** — `using` (40, 41) |
 | `quote`, `unquote`, `unquote_splicing`, `require/2`, `super/1`, `__CALLER__`, `__aliases__/1`, `__cursor__/1` | **nothing — B# has no macros.** Eight of the thirty-one, and the largest single group |
-| `try/1` | **absent by design** — `monitor` + `receive` replaces it (15) |
+| `try/1` | **absent by design** — `monitor` + `receive` replaces it (15); a test's `assert e raises p` is the one catch (133) |
 | `for/1` | absent |
 | `__MODULE__`, `__DIR__`, `__ENV__`, `__STACKTRACE__` | absent — reflection is undecided, and nobody has asked |
 

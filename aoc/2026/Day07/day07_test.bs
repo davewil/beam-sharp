@@ -5,16 +5,16 @@
 // A test names the file it reads, and `aoc/bin/day.sh` runs it in this
 // directory.
 
-public :ok PartOne_test()
-PartOne_test() -> Check.Each(Shovel("example.txt"), [10185, 13797])
+test "the worked example finds the shovel" ->
+    assert Shovel("example.txt") == [10185, 13797]
 
 // Part two gives no example. These instructions are not the puzzle's: they
 // are written here so that no place can be found by following its own rule.
 // `X` hangs off `Q`, which nothing places directly. `Q` is the far end of a
 // halfway from `P`, and `P` is placed only by what is placed from it. Worked
 // by hand: `P` is 2,4, so `Q` is 10,16, so `X` is 11,15.
-public :ok PartTwo_test()
-PartTwo_test() -> Check.Each(Find(Backwards(), "X"), [11, 15])
+test "X is found by working backwards" ->
+    assert Find(Backwards(), "X") == [11, 15]
 
 private list<string> Backwards()
 Backwards() -> ["X is +1,-1 from Q", "M is between P and Q", "M is at 6,10", "T is +2,+4 from P", "T is at 4,8"]
@@ -29,18 +29,23 @@ Backwards() -> ["X is +1,-1 from Q", "M is between P and Q", "M is at 6,10", "T 
 // Two lines are decoys, as the input has. `J` is halfway between 0,0 and 1,0,
 // which is no whole place, and nobody asks for it, so it must not raise. `Q`
 // and `R` are never placed at all.
-public :ok Knot_test()
-Knot_test() -> Check.Each(Find(Knot(), "X"), [7, 5])
-
-// A line that says again what is already known adds nothing, and is not a
-// contradiction: `B` is placed twice here, at the same place.
-public :ok Agrees_test()
-Agrees_test() -> Check.Each(Find(["A is at 1,1", "B is +0,+0 from A", "B is at 1,1"], "B"), [1, 1])
-
-// The other ways out raise: two lines that put one place in two places, a
-// place asked for that is no whole number, and one nothing pins down. A test
-// here cannot say it expects a raise, as the README's first gap says, so
-// those are not tested here.
+test "two places that wait on each other are found together" ->
+    assert Find(Knot(), "X") == [7, 5]
 
 private list<string> Knot()
 Knot() -> ["X is +1,+1 from A", "M is between A and B", "M is at 9,6", "A is between B and P", "P is at 0,0", "J is between P and K", "K is at 1,0", "Q is +1,+0 from R"]
+
+// A line that says again what is already known adds nothing, and is not a
+// contradiction: `B` is placed twice here, at the same place.
+test "a line that repeats what is known" ->
+    assert Find(["A is at 1,1", "B is +0,+0 from A", "B is at 1,1"], "B") == [1, 1]
+
+// The other ways out raise.
+test "two lines that put one place in two places" ->
+    assert Find(["A is at 1,1", "A is at 2,2"], "A") raises (:contradiction, _, _)
+
+test "a place that is no whole number" ->
+    assert Find(["A is at 0,0", "B is at 1,1", "M is between A and B"], "M") raises (:not_whole, 1, 2)
+
+test "a place nothing pins down" ->
+    assert Find(["X is +1,+1 from Q"], "X") raises (:cannot_place, "X")

@@ -66,7 +66,6 @@ built in is Linear's, and is not kept here.
 
 | Gap | Puzzles that hit it | Workaround in the solution | Where it stands |
 |---|---|---|---|
-| say what a test expected, and crash when it got something else | Day 1 to Day 7, through `Check` | `Check.Equal` and `Check.Each`, which `raise` what was wanted and what was got: `(:expected, want, :got, got)`, or `(:expected_count, m, :got, n)` for two lists of different lengths | [Ticket 24](../../wayfinder/issues/24-testing-story.md) §7's example calls `Assert` and `Fail`. Neither exists: a call to either is refused as one to a function nothing declares, and no ticket says what they are (grepped 2026-12-03). [ENG-1130](https://linear.app/davewil/issue/ENG-1130) |
 | hand a day's tests to a runner | Day 1 to Day 7 | `aoc/bin/day.sh`: `bsc -o`, then `erl -eval` calling `eunit:test/1` | not a gap in the language. Ticket 24 says any BEAM runner runs a B# test, and EUnit does: [ticket 121](../../wayfinder/issues/121-who-finds-a-modules-tests.md), withdrawn, has the transcripts. `bsc` has no command for the step between. [ENG-1131](https://linear.app/davewil/issue/ENG-1131) |
 
 **Gaps the puzzles have closed.** A row moves here when the workaround has left the solution.
@@ -78,6 +77,7 @@ built in is Linear's, and is not kept here.
 | read a file | Day 1 to Day 3, through `Input` | `File.Read`, built 2026-12-03 ([F79](../../compiler/features/F79-file-read.md), [ENG-1128](https://linear.app/davewil/issue/ENG-1128)). `Input` calls it and its `using :file` block is gone; the days after were written with it already there. A file that cannot be read raises `(reason, path)`: [ticket 127](../../wayfinder/issues/127-is-a-standard-operation-ever-written-in-b-sharp.md) |
 | sort by something other than the value itself | Day 1, Day 2 | `Enum.SortBy` over a list, built 2026-12-03 ([F78](../../compiler/features/F78-enum-sort-by.md), [ticket 124](../../wayfinder/issues/124-where-sort-by-lives.md), [ENG-453](https://linear.app/davewil/issue/ENG-453)); the days moved onto it on 2026-12-06. Day 1 swapped each `(id, count)` to `(count, id)` and sorted the pairs; it now sorts by the key `(count, id)`, the ID kept in the key so that two IDs seen equally often still come in the order of the IDs. Day 2 turned each colour into its key, sorted, and turned it back; it now sorts by that key |
 | number the items of a list | Day 3, Day 4 | `Enum.WithIndex`, built 2026-12-05 ([F80](../../compiler/features/F80-enum-with-index.md), [ticket 126](../../wayfinder/issues/126-numbering-a-lists-items.md), [ENG-1133](https://linear.app/davewil/issue/ENG-1133)); the days moved onto it on 2026-12-06. Day 3 zipped its rows with `List.Seq`, and both days carried a count through the clause heads that walk a line's bytes. Those heads now give a list with one mark to a position, and the list is numbered |
+| say what a test expected, and crash when it got something else | Day 1 to Day 7, through `Check` | `test "name" ->` and `assert`, built 2026-12-07 ([F86](../../compiler/features/F86-a-test-is-a-declaration.md), [ticket 133](../../wayfinder/issues/133-a-test-is-a-declaration.md), [ENG-1159](https://linear.app/davewil/issue/ENG-1159)). Every day's tests moved onto it the same day and `Check` is gone. A failure is EUnit's own report, naming the B# expression, what was wanted and what was got, and `assert … raises` gave Day 7 tests for its three raises |
 
 Checked on 2026-12-03 with the compiler built at `e2da295`. `String.Split` compiles and runs.
 `Enum.SortBy`, `List.SortBy` and `Int.FromString` were each compiled and refused. Reading a file
@@ -213,8 +213,10 @@ about this.
   read instructions written into the test file rather than a file beside it, and there are
   more than two: one solved backwards, one knot like the input's, and one line that repeats
   what is known. The solver's three raises (two lines that disagree, a place asked for that is
-  no whole number, a place nothing pins down) have no test, since a test cannot say it expects
-  a raise: the first row of the gaps table. They were run by hand from `erl` on 2026-12-07.
+  no whole number, a place nothing pins down) were first run by hand from `erl`, and this note
+  said a test could not expect a raise. That was wrong: a foreign `:erlang.apply` declared with
+  a `foreign_error` channel catches one ([ticket 133](../../wayfinder/issues/133-a-test-is-a-declaration.md)).
+  Since F86, the same evening, the day's tests cover all three with `assert … raises`.
 - **Days 4, 5 and 6 moved onto `Set.Size`, `Set.ToList` and `Set.Union`** on 2026-12-06 once
   [F84](../../compiler/features/F84-set-size-union-and-to-list.md) ([ticket 130](../../wayfinder/issues/130-set-size-union-and-to-list.md),
   [ENG-1145](https://linear.app/davewil/issue/ENG-1145)) built them over `erlang:map_size/1`,
@@ -275,7 +277,7 @@ Everything that touches the text itself is OTP's:
 One thing it tripped on: a foreign parameter cannot be called `with`, because `with` is a keyword.
 The compiler said *syntax error before: with*, which is accurate and does not say why.
 
-**Running a test: [`../bin/day.sh`](../bin/day.sh) and [`Check/check.bs`](Check/check.bs).**
+**Running a test: [`../bin/day.sh`](../bin/day.sh) and `test "name" ->`.**
 [Ticket 24](../../wayfinder/issues/24-testing-story.md) says a test is ordinary B#, that its crash
 is the assertion, and that any BEAM runner runs it. Measured, that holds: EUnit finds and runs a
 B# test that takes no arguments and is named for it, `Sum_test`. The transcripts are in
@@ -285,24 +287,27 @@ The tests here are that shape since 2026-12-03
 ([ENG-1122](https://linear.app/davewil/issue/ENG-1122)). `PartOne_test` takes no arguments, names
 the worked example it reads, and returns `:ok` or crashes. `day.sh` compiles the day and hands its
 module to EUnit, with the day's directory as the working directory, so a test writes
-`"example.txt"` and no path. Before that day each test took the example's path and returned a
+`"example.txt"` and no path. Since 2026-12-07 a test is written `test "part one, on the worked
+example" ->` with `assert` lines ([F86](../../compiler/features/F86-a-test-is-a-declaration.md)),
+and the compiler emits that same shape, `'part one, on the worked example_test'/0`. Before that day each test took the example's path and returned a
 verdict, and `day.sh` found the tests with `bsc --api` and read what each one printed. A part that
 crashes is still exit 1.
 
 What is left outside the language, measured 2026-12-03 on OTP 28.5 with eunit 2.10.3. A line
 says so where `test-tooling.sh` holds it on every run. The rest was measured by hand.
 
-- **`Check` stands in for `Assert` and `Fail`**, as the table above says.
 - **`day.sh` catches two things EUnit calls green.** Handed a module, EUnit never runs or
   mentions a function named `..._test` that takes an argument, and for a module with no test it
   prints *There were no tests to run* and answers `ok`. The script reports each and exits 1, and
   `test-tooling.sh` holds that much.
-- **A failing test is printed in Erlang's notation**: `**error:{expected,7,got,6}`, which
-  `test-tooling.sh` holds. It is a cost with no workaround in a solution, so it is here and not in
-  the table: [ENG-1131](https://linear.app/davewil/issue/ENG-1131) lists it.
-- **The stack frames of a wrong answer do not name the test's file.** They name `Check`'s own
-  line and then EUnit's modules. A test's call to `Check` is its last, a tail call, and the BEAM
-  keeps no frame for one. The line before the frames does name the test, `Wrong_test...*failed*`.
+- **A failing test is printed in Erlang's notation**, as EUnit's own report:
+  `**error:{assertEqual,[…{expression,"PartOne(\"example.txt\")"},{expected,7},{value,6}]}`, which
+  `test-tooling.sh` holds. The expression is the B# source since F86; the values are still
+  Erlang's. It is a cost with no workaround in a solution, so it is here and not in the table:
+  [ENG-1131](https://linear.app/davewil/issue/ENG-1131) lists it.
+- **The stack frames of a wrong answer name the test's file and line** since F86, because the
+  assertion is the test's own code. Before it they named `Check`'s line, since a test's call to
+  `Check` was a tail call and the BEAM keeps no frame for one.
 - **A missing worked example says which file, in Erlang's notation.** The test crashes with
   `**error:{enoent,<<"example.txt">>}`, which `test-tooling.sh` holds: `Input` reads through
   `File.Read` ([F79](../../compiler/features/F79-file-read.md)), which raises OTP's reason and
@@ -342,6 +347,6 @@ As with the rest of `aoc/`. The inputs and examples are not committed, so CI cou
 tests if a gate existed.
 
 The tooling has tests of its own, [`../bin/test-tooling.sh`](../bin/test-tooling.sh): `day.sh`,
-`fetch.sh`, `Check`, `Input` and `PuzzleText`, each driven from its command line with made-up days
+`fetch.sh`, `Input` and `PuzzleText`, each driven from its command line with made-up days
 and a made-up page, and with a `curl` that makes no request. `bin/verify.sh` does not run it. Run
-it after changing any of the five.
+it after changing any of the four, or how a test compiles.

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Tests for the Advent of Code tooling: aoc/bin/day.sh, aoc/bin/fetch.sh, and
-# the B# modules they run (Check, Input, PuzzleText).
+# the B# modules they run (Input, PuzzleText).
 #
 #   aoc/bin/test-tooling.sh
 #
@@ -90,7 +90,7 @@ mkdir -p "$T/aoc/bin" "$YEAR" "$SHIM" "$T/conf/adventofcode" "$T/home" "$T/beam"
 ln -s "$ROOT/compiler" "$T/compiler"
 ln -s "$ROOT/aoc/tools" "$T/aoc/tools"
 cp "$ROOT/aoc/bin/day.sh" "$ROOT/aoc/bin/fetch.sh" "$T/aoc/bin/"
-cp -R "$ROOT/aoc/2026/Check" "$ROOT/aoc/2026/Input" "$YEAR/"
+cp -R "$ROOT/aoc/2026/Input" "$YEAR/"
 
 failures=0
 out=""
@@ -164,7 +164,7 @@ found_none() {
 new_day() {
   local d="$YEAR/Day$1"
   mkdir -p "$d"
-  printf 'module Day%s\n\nusing Input\nusing Check\n' "$1" > "$d/index.bs"
+  printf 'module Day%s\n\nusing Input\n' "$1" > "$d/index.bs"
   {
     echo 'public int PartOne(string path)'
     echo 'PartOne(path) -> List.Sum(Input.Ints(path))'
@@ -177,20 +177,20 @@ new_day() {
   printf '1\n2\n3\n' > "$d/example.txt"
 }
 
-# a_test NN NAME BODY — add one test to a day: a public function of no
-# arguments, which passes by returning and fails by crashing. It names the file
-# it reads, and day.sh runs it in the day's directory.
+# a_test NN NAME ASSERTION — add one test to a day: `test "NAME"`, which the
+# compiler emits as the public `NAME_test/0` EUnit runs, holding one `assert`
+# line. It names the file it reads, and day.sh runs it in the day's directory.
 a_test() {
-  printf 'public :ok %s()\n%s() -> %s\n\n' "$2" "$2" "$3" >> "$YEAR/Day$1/day$1_test.bs"
+  printf 'test "%s" ->\n    %s\n\n' "$2" "$3" >> "$YEAR/Day$1/day$1_test.bs"
 }
 
 day() { run "$T/aoc/bin/day.sh" 2099 "$1"; }
 
 echo "day.sh: a day whose tests pass"
 new_day 01
-a_test 01 PartOne_test 'Check.Equal(PartOne("example.txt"), 6)'
-a_test 01 PartTwo_test 'Check.Equal(PartTwo("example2.txt"), 2)'
-a_test 01 Each_test 'Check.Each(Input.Ints("example.txt"), [1, 2, 3])'
+a_test 01 PartOne 'assert PartOne("example.txt") == 6'
+a_test 01 PartTwo 'assert PartTwo("example2.txt") == 2'
+a_test 01 Each 'assert Input.Ints("example.txt") == [1, 2, 3]'
 printf '10\n\n20\n' > "$YEAR/Day01/example2.txt"
 printf '4\n5\n' > "$YEAR/Day01/input.txt"
 day 1
@@ -201,16 +201,21 @@ has "part two is answered from input.txt" "part two: 2"
 
 echo "day.sh: a day with failing tests"
 new_day 02
-a_test 02 PartOne_test 'Check.Equal(PartOne("example.txt"), 6)'
-a_test 02 Wrong_test 'Check.Equal(PartOne("example.txt"), 7)'
-a_test 02 Count_test 'Check.Each(Input.Ints("example.txt"), [1, 2])'
-a_test 02 Each_test 'Check.Each(Input.Ints("example.txt"), [1, 5, 3])'
+a_test 02 PartOne 'assert PartOne("example.txt") == 6'
+a_test 02 Wrong 'assert PartOne("example.txt") == 7'
+a_test 02 Count 'assert Input.Ints("example.txt") == [1, 2]'
+a_test 02 Each 'assert Input.Ints("example.txt") == [1, 5, 3]'
 day 2
 status_is "exits 1" 1
 has "a failing test is named" "Wrong_test...*failed*"
-has "a wrong answer is shown as wanted and got" "**error:{expected,7,got,6}"
-has "lists of different lengths are shown as the two lengths" "**error:{expected_count,2,got,3}"
-has "the first answer that differs is the one shown" "**error:{expected,5,got,2}"
+has "a wrong answer is EUnit's own report" "**error:{assertEqual,"
+has "it shows the B# expression" '{expression,"PartOne(\"example.txt\")"}'
+has "its stack names the test's file and the assert's line" "day02_test.bs, line 5)"
+has "and what was wanted" "{expected,7},"
+has "and what was got" "{value,6}"
+has "two lists are shown whole, whatever their lengths" "{expected,[1,2]},"
+has "and the list got beside them" "{value,[1,2,3]}"
+has "a list with one answer wrong is shown whole too" "{expected,[1,5,3]},"
 has "the passing test is counted" "Failed: 3.  Skipped: 0.  Passed: 1."
 has "a day with no input says so" "there is no input.txt"
 
@@ -219,8 +224,8 @@ has "a day with no input says so" "there is no input.txt"
 # to run" and `ok` (measured, eunit 2.10.3). day.sh says so and fails.
 echo "day.sh: a test that takes an argument"
 new_day 03
-a_test 03 PartOne_test 'Check.Equal(PartOne("example.txt"), 6)'
-printf 'public :ok Old_test(string example)\nOld_test(example) -> Check.Equal(PartOne(example), 6)\n\n' \
+a_test 03 PartOne 'assert PartOne("example.txt") == 6'
+printf 'public :ok Old_test(string example)\nOld_test(_) -> :ok\n\n' \
   >> "$YEAR/Day03/day03_test.bs"
 day 3
 status_is "exits 1" 1
@@ -231,8 +236,8 @@ has "the test beside it is still run" "Test passed."
 # still run and counted, and so are the parts.
 echo "day.sh: a test that crashes"
 new_day 08
-a_test 08 Crash_test 'Check.Equal(PartOne("nowhere.txt"), 6)'
-a_test 08 PartOne_test 'Check.Equal(PartOne("example.txt"), 6)'
+a_test 08 Crash 'assert PartOne("nowhere.txt") == 6'
+a_test 08 PartOne 'assert PartOne("example.txt") == 6'
 printf '4\n5\n' > "$YEAR/Day08/input.txt"
 day 8
 status_is "exits 1" 1
@@ -248,7 +253,7 @@ has "says there are none" "none: the module has no test"
 
 echo "day.sh: a part that crashes"
 new_day 04
-a_test 04 PartOne_test 'Check.Equal(PartOne("example.txt"), 6)'
+a_test 04 PartOne 'assert PartOne("example.txt") == 6'
 printf '4\nnot a number\n' > "$YEAR/Day04/input.txt"
 day 4
 status_is "exits 1" 1
@@ -257,7 +262,7 @@ has "the other part is still answered" "part two: 2"
 
 echo "day.sh: a part with a type parameter, which crashes"
 new_day 10 none
-a_test 10 PartOne_test 'Check.Equal(PartOne("example.txt"), 6)'
+a_test 10 PartOne 'assert PartOne("example.txt") == 6'
 printf '\npublic int PartTwo<T>(T path)\nPartTwo(path) -> raise :boom\n' >> "$YEAR/Day10/day10.bs"
 printf '4\n5\n' > "$YEAR/Day10/input.txt"
 day 10
@@ -266,7 +271,7 @@ has "the part is found, and its crash is reported" "part two: CRASHED"
 
 echo "day.sh: a day with part two not written yet"
 new_day 05 none
-a_test 05 PartOne_test 'Check.Equal(PartOne("example.txt"), 6)'
+a_test 05 PartOne 'assert PartOne("example.txt") == 6'
 printf '4\n5\n' > "$YEAR/Day05/input.txt"
 day 5
 status_is "exits 0" 0
@@ -279,7 +284,7 @@ has "part two is reported as not written" "part two: not written yet"
 # beside it (measured).
 echo "day.sh: a day with no worked example"
 new_day 06
-a_test 06 PartOne_test 'Check.Equal(PartOne("example.txt"), 6)'
+a_test 06 PartOne 'assert PartOne("example.txt") == 6'
 rm "$YEAR/Day06/example.txt"
 day 6
 status_is "exits 1" 1
@@ -288,7 +293,7 @@ has "with OTP's reason and the file's name" '**error:{enoent,<<"example.txt">>}'
 
 echo "day.sh: a day with no input"
 new_day 07
-a_test 07 PartOne_test 'Check.Equal(PartOne("example.txt"), 6)'
+a_test 07 PartOne 'assert PartOne("example.txt") == 6'
 day 7
 status_is "exits 0: a missing input is not a failure" 0
 has "says there is no input" "there is no input.txt"
