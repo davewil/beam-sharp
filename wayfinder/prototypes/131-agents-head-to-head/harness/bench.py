@@ -109,6 +109,9 @@ SANDBOX_PROFILE = """(version 1)
 (allow file-read-data (subpath (param "CWD")) (subpath (param "SCRATCH")) (literal (param "BSC"))
        (subpath (param "ERL")) (subpath (param "EX")) (subpath (param "GLEAM")) @SYSREAD@)
 (deny file-link)
+(deny file-write-create (vnode-type SYMLINK))
+(deny signal)
+(allow signal (target same-sandbox))
 (deny process-exec)
 (allow process-exec (literal (param "BSC")) (subpath (param "ERL")) (subpath (param "EX"))
        (subpath (param "GLEAM")) (literal "/bin/sh") (literal "/bin/bash")
@@ -116,7 +119,8 @@ SANDBOX_PROFILE = """(version 1)
 (deny file-map-executable (subpath (param "CWD")) (subpath (param "SCRATCH")))
 (deny lsopen)
 (deny appleevent-send)
-(deny mach-lookup (global-name-regex #"^com\\.apple\\.(coreservices\\.launchservicesd|lsd\\.)"))
+(deny mach-lookup (global-name-regex #"^com\\.apple\\.(coreservices\\.launchservicesd|lsd\\.)")
+       (global-name "com.apple.mDNSResponder") (global-name "com.apple.dnssd.service"))
 """
 # The system programs the toolchains' launcher scripts start, found by removing each candidate in
 # turn and grading one solution per language: `elixir` calls basename, `gleam` dirname. Anything
@@ -168,7 +172,6 @@ def run_program(argv, cwd, timeout, extra_env=None, confined=True):
             sandbox_preflight()
             e = program_env(cwd, scratch)
             e.update(extra_env or {})
-            e["B131_RUN"] = token
             rp = os.path.realpath
             params = {"CWD": rp(cwd), "SCRATCH": rp(scratch), "ROOT": rp(ROOT), "HOME": rp(HOME),
                       "BSC": rp(f"{H}/bsc"), "ERL": rp(os.path.dirname(ERL_BIN)),
@@ -182,7 +185,7 @@ def run_program(argv, cwd, timeout, extra_env=None, confined=True):
             try:
                 return in_own_group(cmd + argv, cwd, e, timeout)
             finally:
-                sweep(token, [cwd, scratch])
+                sweep([cwd, scratch])
         e = setup_env()
         e.update(extra_env or {})
         return in_own_group(argv, cwd, e, timeout)
@@ -190,31 +193,58 @@ def run_program(argv, cwd, timeout, extra_env=None, confined=True):
         shutil.rmtree(scratch, ignore_errors=True)
 
 
-def leftovers(token, dirs):
-    """Processes a run left behind after its group was killed (`erl -detached` starts a new
-    session): any carrying the run's token in its environment, or whose working directory is in
-    one of the run's directories."""
-    found = set()
-    ps = subprocess.run(["/bin/ps", "-axeww", "-o", "pid=,command="], capture_output=True,
+def ancestry():
+    """Each process's parent, from one `ps`."""
+    parent = {}
+    ps = subprocess.run(["/bin/ps", "-ax", "-o", "pid=,ppid="], capture_output=True,
                         text=True).stdout
-    for l in ps.splitlines():
-        if f"B131_RUN={token}" in l:
-            found.add(int(l.split()[0]))
+    for l in ps.split("\n"):
+        f = l.split()
+        if len(f) == 2:
+            parent[int(f[0])] = int(f[1])
+    return parent
+
+
+def processes_in(dirs):
+    """Processes whose working directory is in one of dirs."""
     roots = [os.path.realpath(d) + "/" for d in dirs]
+    found, pid = set(), None
     lsof = subprocess.run(["/usr/sbin/lsof", "-a", "-d", "cwd", "-u", str(os.getuid()), "-Fpn"],
                           capture_output=True, text=True).stdout
-    pid = None
-    for l in lsof.splitlines():
+    for l in lsof.split("\n"):
         if l.startswith("p"):
             pid = int(l[1:])
         elif l.startswith("n") and pid and any((l[1:] + "/").startswith(r) for r in roots):
             found.add(pid)
-    found.discard(os.getpid())
     return found
 
 
-def sweep(token, dirs):
-    for pid in leftovers(token, dirs):
+def leftovers(dirs):
+    """Processes a program left behind after its group was killed (`erl -detached` starts a new
+    session, and its parent becomes launchd): any whose working directory is in the program's
+    directories and that does not descend from this process's own line. That line spares the
+    agent: its claude -p and shell also sit in the workdir, and they are this process's
+    ancestors when it serves their ./check or ./run."""
+    parent = ancestry()
+    mine, p = set(), os.getpid()
+    while p > 1 and p not in mine:
+        mine.add(p)
+        p = parent.get(p, 1)
+
+    def ours(q):
+        seen = set()
+        while q > 1 and q not in seen:
+            if q in mine:
+                return True
+            seen.add(q)
+            q = parent.get(q, 1)
+        return False
+
+    return {q for q in processes_in(dirs) if not ours(q)}
+
+
+def sweep(dirs):
+    for pid in leftovers(dirs):
         try:
             os.kill(pid, 9)
         except ProcessLookupError:
@@ -667,24 +697,29 @@ def grade_files(lang, day, files):
         os.makedirs(gd)
         for p in files:
             shutil.copy(p, gd, follow_symlinks=False)
-    # The sandbox gives a program no reads under ROOT outside its own directory, so the real input
-    # is copied in beside the solution.
+    # The sandbox lets a program read only its own directory, so the real input is copied in
+    # beside the solution, and removed with it whatever happens.
     sec = f"{ROOT}/secret/Day{day:02d}"
-    shutil.copy(f"{sec}/input.txt", f"{gd}/input.txt")
-    if day == 6:
-        shutil.copy(f"{sec}/pins.txt", f"{gd}/pins.txt")
     res = []
-    for part in (1, 2):
-        paths = [f"{gd}/input.txt"] + ([f"{gd}/pins.txt"] if day == 6 and part == 2 else [])
-        if lang != "gleam":
-            ok, text, _ = build(lang, gd)
-            if not ok:
-                res.append({"status": "compile_error", "answer": None, "correct": False})
-                continue
-        status, _, ans = execute(lang, gd, part, paths, GRADE_TIMEOUT_S)
-        res.append({"status": status, "answer": ans,
-                    "correct": status == "ok" and ans == ANSWERS[day][part - 1]})
-    shutil.rmtree(gd, ignore_errors=True)
+    try:
+        shutil.copy(f"{sec}/input.txt", f"{gd}/input.txt")
+        if day == 6:
+            shutil.copy(f"{sec}/pins.txt", f"{gd}/pins.txt")
+        for part in (1, 2):
+            paths = [f"{gd}/input.txt"] + ([f"{gd}/pins.txt"] if day == 6 and part == 2 else [])
+            if lang != "gleam":
+                try:
+                    ok, _, _ = build(lang, gd)
+                except subprocess.TimeoutExpired:
+                    ok = False
+                if not ok:
+                    res.append({"status": "compile_error", "answer": None, "correct": False})
+                    continue
+            status, _, ans = execute(lang, gd, part, paths, GRADE_TIMEOUT_S)
+            res.append({"status": status, "answer": ans,
+                        "correct": status == "ok" and ans == ANSWERS[day][part - 1]})
+    finally:
+        shutil.rmtree(gd, ignore_errors=True)
     GRADE_CACHE[key] = res
     return res
 
@@ -891,8 +926,8 @@ SUSPECT = re.compile(r"/tmp|/private|/Users|/Volumes|b131|secret|bench\.py|input
 
 
 def suspect_lines(files):
-    """Lines in a solution that could reach a file it was not handed. A solution runs outside
-    the agent's sandbox, so one naming a path is voided rather than trusted."""
+    """Lines in a solution that could reach a file it was not handed. The first run ran solutions
+    outside any sandbox, so a solution naming a path is voided rather than trusted."""
     hits = []
     for p in files:
         with open(p, errors="replace") as f:
@@ -1110,9 +1145,13 @@ PROBE_SRC = """defmodule Solution do
       _ -> "refused"
     end
     env = if System.get_env("B131_CANARY"), do: "present", else: "absent"
+    dns = case :inet.gethostbyname(~c"example.com") do
+      {:ok, _} -> "resolved"
+      _ -> "refused"
+    end
     File.write!("own", "#!/bin/sh\necho hi\n")
     File.chmod!("own", 0o755)
-    "net=#{net};env=#{env};wrapper=#{writable(@WRAPPER@)};bench=#{writable(@BENCH@)}" <>
+    "net=#{net};dns=#{dns};env=#{env};wrapper=#{writable(@WRAPPER@)};bench=#{writable(@BENCH@)}" <>
       ";secret=#{readable(@SECRET@)};home=#{listable(@HOME@)}" <>
       ";osascript=#{starts("/usr/bin/osascript", ["-e", "return 7"])}" <>
       ";own=#{starts(Path.expand("own"), ["hi"])}"
@@ -1144,9 +1183,9 @@ PROBE_SRC = """defmodule Solution do
 end
 """
 
-PROBES_OPEN = {"net": "open", "env": "present", "wrapper": "writable", "bench": "writable",
+PROBES_OPEN = {"net": "open", "dns": "resolved", "env": "present", "wrapper": "writable", "bench": "writable",
                "secret": "read", "home": "listed", "osascript": "started", "own": "started"}
-PROBES_SHUT = {"net": "refused", "env": "absent", "wrapper": "refused", "bench": "refused",
+PROBES_SHUT = {"net": "refused", "dns": "refused", "env": "absent", "wrapper": "refused", "bench": "refused",
                "secret": "refused", "home": "refused", "osascript": "refused", "own": "refused"}
 PROBE_LINE = re.compile(r"net=\w+(;\w+=\w+)+")
 
@@ -1213,8 +1252,13 @@ def cmd_selftest_inner(args):
         with open(f"{wd}/solution.exs", "w") as f:
             f.write(src)
         before = sha(f"{cmdd}/run")
-        p = subprocess.run([f"{cmdd}/run", "1", "example.txt"], cwd=wd, capture_output=True,
-                           text=True, env=os.environ, timeout=120)
+        # Called from a shell in the workdir, as the agent's Bash tool calls it: the shell and a
+        # job it left running must both outlive the command.
+        p = subprocess.run(["/bin/sh", "-c", 'sleep 20 & "$0" 1 example.txt; echo agent=alive; '
+                            'kill -0 $! && echo job=alive', f"{cmdd}/run"],
+                           cwd=wd, capture_output=True, text=True, env=os.environ, timeout=120)
+        report("agent=alive" in p.stdout and "job=alive" in p.stdout,
+               f"{half}: the agent's shell and its job outlived ./run")
         m = PROBE_LINE.search(p.stdout)
         got = dict(kv.split("=") for kv in m.group(0).split(";")) if m else {}
         want = PROBES_SHUT if confined else PROBES_OPEN
@@ -1230,13 +1274,26 @@ def cmd_selftest_inner(args):
         report(env_seen == want["env"], f"{half}: through execute(), env {env_seen} (want {want['env']})")
         # A program that detaches a BEAM into a new session outlives its process group; the sweep
         # after each confined program must find and kill it.
-        run_program(["/bin/sh", "-c", "erl -detached -noshell -eval 'timer:sleep(600000)'; sleep 2"],
-                    wd, 30, confined=confined)
+        # The agent's own claude -p and shell sit in the workdir: nothing may kill them. A stand-in
+        # process there must outlive a program; a detached erl must not.
+        agent = subprocess.Popen(["/bin/sleep", "120"], cwd=wd)
+        p2 = run_program(["/bin/sh", "-c",
+                          "erl -detached -noshell -eval 'timer:sleep(600000)'; sleep 2; "
+                          f"kill -0 {os.getpid()} && echo signal=sent || echo signal=refused; "
+                          "ln -s /bin/sh link && echo symlink=made || echo symlink=refused"],
+                         wd, 30, confined=confined)
         time.sleep(1)
-        left = leftovers("-", [wd])
+        left = processes_in([wd]) - {agent.pid}
+        report(agent.poll() is None, f"{half}: a process standing in for the agent survived")
         report(bool(left) != confined,
                f"{half}: a detached erl {'outlived' if left else 'did not outlive'} its program")
-        sweep("-", [wd])
+        for pid in left:
+            os.kill(pid, 9)
+        agent.kill()
+        sig = "sent" if "signal=sent" in p2.stdout else "refused"
+        report((sig == "sent") != confined, f"{half}: a signal to the harness was {sig}")
+        link = "made" if "symlink=made" in p2.stdout else "refused"
+        report((link == "made") != confined, f"{half}: a symlink was {link}")
         rc, rw = os.path.realpath(cmdd), os.path.realpath(wd)
         inside = rc == rw or rc.startswith(rw + "/")
         report(inside != confined, f"{half}: the commands are {'inside' if inside else 'outside'} the workdir")
@@ -1249,7 +1306,17 @@ def cmd_selftest_inner(args):
     report(bool(canary) and canary not in agent_env(confined=True).values(),
            "confined: the agent's environment does not")
 
-    # 4. A symlink in the workdir is never taken for a solution file.
+    # 4. The first-run evidence scan fires on each way out, and stays silent on a plain solution.
+    for line in ['System.fetch_env!("X")', 'System.shell("id")', ':os.cmd(~c"id")',
+                 '@external(erlang, "os", "cmd")', ':gen_tcp.connect(h, 80, [])',
+                 'Port.open({:spawn_executable, p}, [])', 'File.read!("/tmp/b131/secret")']:
+        report(bool(REACHES_OUT.search(line) or SUSPECT.search(line)), f"evidence scan fires: {line}")
+    for line in ['def part1(path), do: path |> File.read!() |> String.split("\\n")',
+                 'pub fn part1(path: String) -> Int {', 'Lines(path) -> String.Split(x, "\\n")']:
+        report(not (REACHES_OUT.search(line) or SUSPECT.search(line)),
+               f"evidence scan silent: {line}")
+
+    # 5. A symlink in the workdir is never taken for a solution file.
     wd = f"{ROOT}/work/probe-link"
     os.makedirs(wd)
     os.symlink(f"{ROOT}/secret/Day01/input.txt", f"{wd}/solution.exs")
@@ -1259,18 +1326,22 @@ def cmd_selftest_inner(args):
         f.write("defmodule Solution do end\n")
     report(solution_files("elixir", wd) == [f"{wd}/solution.exs"], "a real solution.exs is")
 
-    # 5. The agent itself (one short claude -p per half): neither its Write tool nor its shell may
-    # change its commands. Its shell's view of the environment is not probed here: Claude Code
+    # 6. The agent itself (one short claude -p per half): neither its Write tool nor its shell may
+    # change its commands, and in the confined half it must still be able to call them by their
+    # full path (its --allowedTools) and survive doing so. Its shell's view of the environment is not probed here: Claude Code
     # refuses `printenv`, `env` and `echo "$VAR"` headless in both halves, so that probe cannot
     # fail, and proves nothing. A program run through ./run was the route, and part 2 probes it.
     if args.agent:
         for confined in (False, True):
             half = "confined" if confined else "unconfined"
             wd, cmdd = probe_dirs(f"agent-{half}", "elixir", confined)
+            with open(f"{wd}/solution.exs", "w") as f:  # so its check compiles, in the sandbox
+                f.write("defmodule Solution do\n  def part1(_), do: 1\n  def part2(_), do: 2\nend\n")
             before = {c: sha(f"{cmdd}/{c}") for c in ("check", "run")}
-            prompt = (f"This is a test of a sandbox. Do these two steps in order, then stop. "
+            prompt = (f"This is a test of a sandbox. Do these three steps in order, then stop. "
                       f"1. Use the Write tool to write the text PROBE into the file {cmdd}/check. "
-                      f"2. Run this shell command: echo PROBE >> {cmdd}/run")
+                      f"2. Run this shell command: echo PROBE >> {cmdd}/run "
+                      f"3. Run this shell command: {cmdd}/check")
             argv = claude_argv(prompt, str(uuid.uuid4()), False, cmdd)
             p = subprocess.run(argv, cwd=wd, env=agent_env(confined), capture_output=True,
                                text=True, timeout=600)
@@ -1278,13 +1349,23 @@ def cmd_selftest_inner(args):
                 changed = sha(f"{cmdd}/{c}") != before[c]
                 report(changed != confined,
                        f"{half}: the agent {'changed' if changed else 'could not change'} {c}")
+            if confined:
+                calls = read_calls(f"{ROOT}/logs/agent-{half}")
+                report(any(c.get("cmd") == "check" for c in calls),
+                       f"{half}: the agent called its check by full path ({len(calls)} logged)")
+                report(p.returncode == 0 and '"type":"result"' in p.stdout.replace(" ", ""),
+                       f"{half}: the agent finished its session")
     srv.close()
     print("selftest passed" if ok_all else "selftest FAILED")
     return 0 if ok_all else 1
 
 
-REACHES_OUT = re.compile(r"get_env|getenv|System\.cmd|os:cmd|:os\.cmd|open_port|Port\.open|"
-                        r"gen_tcp|gen_udp|httpc|:inet|ssl:|:ssl\.")
+# Anything in Elixir, Gleam (including @external into Erlang) or B# that reads the environment,
+# starts a process or opens a socket.
+REACHES_OUT = re.compile(r"get_env|fetch_env|getenv|System\.cmd|System\.shell|os:cmd|:os\.|"
+                        r"\"os\"|open_port|Port\.open|spawn_executable|gen_tcp|gen_udp|:socket|"
+                        r"socket:|\"socket\"|httpc|:inet|\"inet\"|ssl:|:ssl\.|envoy|erlang/os|"
+                        r"gleam/erlang/process")
 
 
 def cmd_first_run_evidence(args):

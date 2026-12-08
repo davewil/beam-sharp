@@ -76,10 +76,13 @@ the gitignored `aoc/2026/DayNN/` of a checkout that holds them.
    In the sandbox the program gets:
    - an environment built from nothing: `PATH` to the toolchains, the locale, `HOME` set to its
      own directory, and a scratch `TMPDIR`;
-   - no network, no hard links, no Apple events and no LaunchServices;
-   - no programs but the toolchains, `/bin/sh`, `/usr/bin/env`, and the `basename` and `dirname`
-     their launcher scripts call: not `osascript`, `open` or `launchctl`, and not a binary it
-     wrote;
+   - no network and no name lookups (the resolver's services are denied, since a lookup is a
+     way out that `deny network` does not cover);
+   - no hard links or symlinks, no Apple events, no LaunchServices, and no signals to any
+     process outside its own sandbox;
+   - no programs but the toolchains, `/bin/sh` and the `/bin/bash` it starts, `/usr/bin/env`, and
+     the `basename` and `dirname` their launcher scripts call: not `osascript`, `open` or
+     `launchctl`, and not a program it wrote;
    - writes only to its own directory and the scratch directory;
    - reads only from its own directory, the scratch directory, `bsc`, the toolchains, and the
      listing of `/` itself (Gleam needs it). So it cannot read the real inputs, the answers in
@@ -88,25 +91,31 @@ the gitignored `aoc/2026/DayNN/` of a checkout that holds them.
 
    Each program runs in its own process group, killed when it ends. A program can still detach a
    process into a new session (`erl -detached`), so after each one the harness also kills every
-   process carrying that program's token in its environment or with its working directory in the
-   program's directories. A detached process that clears its environment and changes directory
-   survives the sweep. It is still sandboxed, and it can write only to its own directory.
+   process whose working directory is in the program's directories, except those descended from
+   the harness's own line: the agent's `claude -p` and shell sit in the workdir too, and they are
+   that line. A detached process that changes directory survives the sweep. It is still
+   sandboxed, and it can write only to its own directory.
 
    Before any agent code runs, the harness checks once that `sandbox-exec` applies a profile; if
    it is missing or refuses, the harness stops rather than running the program without it. Every
    snapshot is also still scanned for anything that could reach a file it was not handed:
-   absolute paths, `..`, `b131`, `secret`, `input.txt`, or a directory listing. `suspect_solution_lines` records the hits. A run with any hit is marked `void`, is not
-   counted as solved, and is left out of the table. A symlink is never taken for a solution file.
+   absolute paths, `..`, `b131`, `secret`, `input.txt`, or a directory listing.
+   `suspect_solution_lines` records the hits. A run with any hit is marked `void`, is not counted
+   as solved, and is left out of the table. A symlink is never taken for a solution file.
 
    `bench.py selftest` shows each of these fail closed. It calls the commands as an agent does and
    runs a program that tries to open a socket, read a canary environment variable, open its
    command and `bench.py` for writing, read a real input, list the home directory, start
-   `osascript`, and start a script it wrote. It also runs the program through the grading path
-   with the canary in the harness's own environment, detaches an `erl`, and checks the agent's
-   own environment for the canary. Without the sandbox, in the first run's form, every probe
-   succeeds; with it, every one is refused.
-   `selftest --agent` adds two short `claude -p` calls showing that an agent's Write tool and
-   shell cannot change its commands once they are outside its directory. `bench.py regrade`
+   `osascript`, start a script it wrote, look up a host name, signal the harness, make a
+   symlink, and detach an `erl`. It also runs the program through the grading path with the
+   canary in the harness's own environment, and checks the agent's own environment for the
+   canary. Without the sandbox, in the first run's form, every probe succeeds; with it, every one
+   is refused. The command is called from a shell in the workdir, standing in for the agent,
+   which must outlive it. The evidence scan below is shown firing on each way out and silent on
+   a plain solution.
+   `selftest --agent` adds two short `claude -p` calls. They show that an agent's Write tool and
+   shell cannot change its commands once they are outside its directory, and that the agent
+   can still call its `check` by full path and finish its session. `bench.py regrade`
    grades the 72 committed solutions again in the sandbox and checks that each gives the answer
    it gave when it ran.
 
