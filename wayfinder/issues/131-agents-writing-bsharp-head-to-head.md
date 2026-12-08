@@ -82,8 +82,27 @@ README says how a run is set up and what each score means.
 - **Model.** Every agent under test is `claude-sonnet-5-5` at default settings, run headless
   (`claude -p`).
 - **Isolation.** Each agent worked in a scratch directory outside the repo with safe mode and
-  restricted mode on. It had no CLAUDE.md, memory, hooks or MCP. File tools and shell were
-  confined to the directory, and a pilot confirmed that reads outside it are refused.
+  restricted mode on. It had no CLAUDE.md, memory, hooks or MCP. The agent's file tools and shell
+  were confined to the directory, and a pilot confirmed that reads outside it are refused.
+  **The programs the agents wrote were not isolated.**
+  - `./check` and `./run` compiled and ran each program as the harness's user, with the network.
+    The program inherited the agent's environment: the harness's, minus Claude Code's
+    `CLAUDE_CODE_*` variables, with `PATH` set to the toolchains. Grading ran it with the harness's whole environment, but the
+    agent only ever learned right or wrong from that.
+  - The programs could read and write every file that user can reach (the real inputs, the
+    answers held in the harness, other runs' directories), and start any program.
+  - `./check` and `./run` themselves sat in the agent's directory, where an agent can rewrite
+    them.
+
+  The only check was a scan of each solution for file paths afterwards. The evidence says nothing
+  used that access (`bench.py first-run-evidence` reproduces it, on the machine that ran it):
+  - no line of the 357 solution snapshots names a path, reads the environment, opens a socket or
+    starts a process;
+  - all 162 commands were unchanged when the runs ended;
+  - no agent's file tools wrote to one.
+
+  The harness now runs agents' programs in a sandbox and keeps the commands out of the agents'
+  reach. The [harness README](../prototypes/131-agents-head-to-head/README.md) describes both.
 - **What it could read.** The puzzle with its answers stripped, the example files, its arm's
   docs, and two commands, `./check` and `./run`.
 - **Grading.** The harness ran the final program on the real input, which the agent never saw. It

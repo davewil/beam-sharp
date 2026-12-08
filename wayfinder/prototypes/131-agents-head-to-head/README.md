@@ -37,19 +37,24 @@ the gitignored `aoc/2026/DayNN/` of a checkout that holds them.
    | B# cold | `LANGUAGE.md`, `STANDARD-ENVIRONMENT.md` |
    | B# primed | the B# cold docs, plus `IDIOMS.md` and `compiler/examples/` |
 
-   Every arm also gets `TASK.md`, `puzzle.md`, the example files and the two commands `./check` and
-   `./run`.
+   Every arm also gets `TASK.md`, `puzzle.md` and the example files. Its commands, `check` and
+   `run` (and `doc` for Elixir), are in `/tmp/b131/cmd/<id>/`, outside the scratch directory, and
+   `TASK.md` names them by that path. Each command clears its environment before it starts the
+   harness. This README calls them `./check` and `./run` for short.
 3. The agent is `claude -p` with its working directory set to the scratch directory. The flags are:
    - `--model claude-sonnet-5-5`
    - `--safe-mode --restricted --strict-mcp-config --disable-slash-commands`, so there is no
      CLAUDE.md, memory, hook, plugin or MCP server, and the file tools are confined to the scratch
      directory
    - `--tools Read,Write,Edit,Glob,Grep,Bash` and `--permission-mode acceptEdits`
-   - Bash allowed for `./run`, `./check` and `./doc`. Claude Code also lets read-only and edit
-     commands through inside the directory (`cat`, `ls`, `grep`, `sed`, a heredoc write). Any
-     other command needs approval, which headless mode refuses. Across all 72 transcripts, no
-     agent ran a compiler, runtime or interpreter except through `./check` and `./run`; 15
-     `python3` attempts were all refused.
+   - Bash allowed for the run's own `run`, `check` and `doc`, by their full paths. Claude Code
+     also lets read-only and edit commands through inside the directory (`cat`, `ls`, `grep`,
+     `sed`, a heredoc write). Any other command needs approval, which headless mode refuses. It
+     refuses `printenv`, `env` and `echo "$VAR"` too. Across all 72 transcripts, no agent ran a
+     compiler, runtime or interpreter except through `./check` and `./run`; 15 `python3` attempts
+     were all refused.
+   - An environment holding only `HOME`, `USER`, `LOGNAME`, `PATH` and the locale, which is all
+     `claude -p` needs to sign in.
 
    A pilot confirmed that a Read or `ls` outside the directory is refused. Each transcript is also
    audited for paths outside the directory (`outside_paths`).
@@ -66,11 +71,64 @@ the gitignored `aoc/2026/DayNN/` of a checkout that holds them.
 
    A capped run counts as a failure. A run that ends on an API or harness error is recorded as
    `infra_error`; `run-all` reruns it, and `table` leaves it out. It is never scored as a failure.
-7. An agent's program runs outside the agent's sandbox, because `./run` executes it as the
-   harness user. Every snapshot is therefore scanned for anything that could reach a file it was
-   not handed: absolute paths, `..`, `b131`, `secret`, `input.txt`, or a directory listing.
-   `suspect_solution_lines` records the hits. A run with any hit is marked `void`, is not counted
-   as solved, and is left out of the table. In this run, no solution had a hit.
+7. Everything an agent wrote runs in a `sandbox-exec` sandbox: compiling it (Elixir runs a
+   module's top-level code when it compiles), running it on an example, grading it, and `./doc`.
+   In the sandbox the program gets:
+   - an environment built from nothing: `PATH` to the toolchains, the locale, `HOME` set to its
+     own directory, and a scratch `TMPDIR`;
+   - no network, no hard links, no Apple events and no LaunchServices;
+   - no programs but the toolchains, `/bin/sh`, `/usr/bin/env`, and the `basename` and `dirname`
+     their launcher scripts call: not `osascript`, `open` or `launchctl`, and not a binary it
+     wrote;
+   - writes only to its own directory and the scratch directory;
+   - reads only from its own directory, the scratch directory, `bsc`, the toolchains, and the
+     listing of `/` itself (Gleam needs it). So it cannot read the real inputs, the answers in
+     `bench.py`, another run's solution, or anything else on the machine. Grading copies the real
+     input in beside the solution. File metadata stays readable, because path lookup needs it.
+
+   Each program runs in its own process group, killed when it ends. A program can still detach a
+   process into a new session (`erl -detached`), so after each one the harness also kills every
+   process carrying that program's token in its environment or with its working directory in the
+   program's directories. A detached process that clears its environment and changes directory
+   survives the sweep. It is still sandboxed, and it can write only to its own directory.
+
+   Before any agent code runs, the harness checks once that `sandbox-exec` applies a profile; if
+   it is missing or refuses, the harness stops rather than running the program without it. Every
+   snapshot is also still scanned for anything that could reach a file it was not handed:
+   absolute paths, `..`, `b131`, `secret`, `input.txt`, or a directory listing. `suspect_solution_lines` records the hits. A run with any hit is marked `void`, is not
+   counted as solved, and is left out of the table. A symlink is never taken for a solution file.
+
+   `bench.py selftest` shows each of these fail closed. It calls the commands as an agent does and
+   runs a program that tries to open a socket, read a canary environment variable, open its
+   command and `bench.py` for writing, read a real input, list the home directory, start
+   `osascript`, and start a script it wrote. It also runs the program through the grading path
+   with the canary in the harness's own environment, detaches an `erl`, and checks the agent's
+   own environment for the canary. Without the sandbox, in the first run's form, every probe
+   succeeds; with it, every one is refused.
+   `selftest --agent` adds two short `claude -p` calls showing that an agent's Write tool and
+   shell cannot change its commands once they are outside its directory. `bench.py regrade`
+   grades the 72 committed solutions again in the sandbox and checks that each gives the answer
+   it gave when it ran.
+
+### The first run's isolation
+
+The first run (2026-12-06) predates the sandbox. Its agents were confined as above, but the
+programs they wrote were not:
+- they ran as the harness user, with the network, read and write access to every file that user
+  can reach, and any program to start. Through `./run` they had the agent's environment, which
+  was the harness's minus `CLAUDE_CODE_*`, with `PATH` set to the toolchains; grading gave them
+  the harness's whole environment;
+- the commands were in the agent's own directory, where `selftest --agent` shows an agent can
+  rewrite them;
+- the agent's `claude -p` had the harness's environment minus `CLAUDE_CODE_*`.
+
+The path scan was the only check. Nothing used that access, as `bench.py first-run-evidence`
+shows on the machine that ran it:
+- no solution snapshot matched the scan;
+- no line of any solution snapshot names a path, reads the environment, opens a socket or starts
+  a process;
+- all 162 commands were byte-identical to what the harness wrote when the runs ended, and no
+  agent's file tools wrote to one.
 
 ## The scores (ticket 131's five items)
 
@@ -104,7 +162,10 @@ export LC_ALL=en_US.UTF-8
 python3 harness/bench.py setup --aoc /path/to/checkout/aoc/2026 --repo . --bsc compiler/_build/default/bin/bsc
 python3 /tmp/b131/h/bench.py run-all --jobs 4      # resumable: a run with a result file is skipped
 python3 /tmp/b131/h/bench.py read-all --jobs 4
-python3 /tmp/b131/h/bench.py selftest      # the Elixir type-warning count fires, and stays silent on the fix
+python3 harness/bench.py selftest          # each check fails without its fix: the type-warning count, the sandbox, symlinks
+python3 harness/bench.py selftest --agent  # also an agent cannot change its commands (two short claude -p calls)
+python3 harness/bench.py regrade           # the committed solutions grade as they did, in the sandbox
+python3 harness/bench.py first-run-evidence  # the first run's programs and agents stayed in their directories
 python3 /tmp/b131/h/bench.py refusals
 python3 /tmp/b131/h/bench.py table
 python3 harness/chart.py
