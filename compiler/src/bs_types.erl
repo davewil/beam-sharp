@@ -197,14 +197,16 @@ map_members(F, Ms) ->
          {Kind, Fs}  -> {Kind, maps:map(fun(_, C) -> F(C) end, Fs)}
      end || M <- Ms].
 
-%% Neither helper may descend into `any`: it is a tail marker, not a type.
-sp_map(F, {P, closed})      -> {[F(C) || C <- P], closed};
-sp_map(F, {P, {open, any}}) -> {[F(C) || C <- P], {open, any}};
-sp_map(F, {P, {open, T}})   -> {[F(C) || C <- P], {open, F(T)}}.
+%% Neither helper may descend into `any` or `none`: they are tail markers, not types.
+sp_map(F, {P, closed})       -> {[F(C) || C <- P], closed};
+sp_map(F, {P, {open, none}}) -> {[F(C) || C <- P], closed};
+sp_map(F, {P, {open, any}})  -> {[F(C) || C <- P], {open, any}};
+sp_map(F, {P, {open, T}})    -> {[F(C) || C <- P], {open, F(T)}}.
 
-sp_components({P, closed})      -> P;
-sp_components({P, {open, any}}) -> P;
-sp_components({P, {open, T}})   -> P ++ [T].
+sp_components({P, closed})       -> P;
+sp_components({P, {open, none}}) -> P;
+sp_components({P, {open, any}})  -> P;
+sp_components({P, {open, T}})    -> P ++ [T].
 
 %% All component walks rely on this enumeration; include every nested type.
 components(T) ->
@@ -255,6 +257,7 @@ string() -> (none())#{bins => [utf8]}.
 str_lit(S) when is_binary(S) -> (none())#{bins => [{finite, [S]}]}.
 
 %% The strings of a type that is string literals and nothing else, or `none`.
+only_str_lits(#{mu := _} = Ty) -> only_str_lits(unfold(Ty));
 only_str_lits(#{bins := [{finite, Strs}]} = Ty) ->
     case Ty#{bins => []} =:= none() of
         true  -> Strs;
@@ -356,14 +359,16 @@ cons(T) ->
 
 list(T) -> union(nil(), cons(T)).
 
-list_elem(#{lists := Ss}) -> l_elem(Ss).
+list_elem(#{mu := _} = T) -> list_elem(unfold(T));
+list_elem(#{lists := Ss}) -> l_elem(Ss);
+list_elem(_)              -> none().
 
 %% Whether `T` holds one of the variables `Vars` at any depth. A recursive
 %% type is opened once.
 names_var(Vars, T) -> names_var(Vars, T, []).
 
 names_var(Vars, #{mu := _} = M, Seen) ->
-    not lists:member(M, Seen) andalso names_var(Vars, unfold(M), [M | Seen]);
+    not exact_member(M, Seen) andalso names_var(Vars, unfold(M), [M | Seen]);
 names_var(_Vars, #{recvar := _}, _Seen) -> false;
 names_var(Vars, T, Seen) ->
     lists:any(fun(V) -> lists:member(V, Vars) end, maps:get(vars, T))
@@ -376,7 +381,7 @@ names_var(Vars, T, Seen) ->
 flat_elem(T) -> flat_elem(T, []).
 
 flat_elem(T, Seen) ->
-    case lists:member(T, Seen) of
+    case exact_member(T, Seen) of
         true  -> none();
         false ->
             U = unfold(T),
@@ -395,11 +400,17 @@ mk_spine(Prefix, Rest) ->
         false -> (none())#{lists => [{Prefix, Rest}]}
     end.
 
-has_lists(#{lists := Ss}) -> Ss =/= [].
+has_lists(#{mu := _} = T) -> has_lists(unfold(T));
+has_lists(#{lists := Ss}) -> Ss =/= [];
+has_lists(_)              -> false.
 
-has_nil(#{lists := Ss}) -> lists:any(fun({[], _}) -> true; (_) -> false end, Ss).
+has_nil(#{mu := _} = T) -> has_nil(unfold(T));
+has_nil(#{lists := Ss}) -> lists:any(fun({[], _}) -> true; (_) -> false end, Ss);
+has_nil(_)              -> false.
 
-has_cons(#{lists := Ss}) -> lists:any(fun sp_has_cons/1, Ss).
+has_cons(#{mu := _} = T) -> has_cons(unfold(T));
+has_cons(#{lists := Ss}) -> lists:any(fun sp_has_cons/1, Ss);
+has_cons(_)              -> false.
 
 sp_has_cons({[], closed})    -> false;
 sp_has_cons({[], {open, T}}) -> not e_none(T);
@@ -457,6 +468,7 @@ map_dom(K, V) -> (none())#{maps => [{dom, K, V}]}.
 %% is for `list<T>`. A named field contributes its key as `fields_fit/5` reads
 %% it, so the solved key type always admits the field set it came from; an open
 %% member can hold any key and value beyond its fields.
+map_kv(#{mu := _} = T) -> map_kv(unfold(T));
 map_kv(#{maps := top}) -> {term(), term()};
 map_kv(#{maps := Ms}) ->
     Parts = [kv(M) || M <- Ms],
@@ -469,24 +481,30 @@ kv({closed, Fields}) ->
     {union([key_type(K) || K <- maps:keys(Fields)]), union(maps:values(Fields))}.
 
 %% The checker refuses domain-map patterns based on the type.
+is_dom(#{mu := _} = T) -> is_dom(unfold(T));
 is_dom(#{maps := Ms}) when is_list(Ms) ->
     lists:any(fun({dom, _, _}) -> true; (_) -> false end, Ms);
 is_dom(_) -> false.
 
 %%% --- Emptiness ---
 
+%% Exact (`=:=`) membership so signed zeros (`0.0` vs `-0.0`) stay distinct.
+exact_member(X, L) -> lists:any(fun(E) -> E =:= X end, L).
+
 %% Erlang map patterns are partial. The emptiness head must include every part,
 %% or values in an omitted part would be falsely proved absent.
 is_none(T) -> is_none(T, []).
 
 %% Revisited binders are empty for finite-value inhabitation: recursion with no
-%% base case admits no finite values.
-is_none(#{mu := N} = M, Seen) ->
-    lists:member(N, Seen) orelse is_none(unfold(M), [N | Seen]);
-%% Bound variables use the emptiness hypothesis. Free variables stay inhabited
-%% so a resolver defect cannot silently prove a type empty.
-is_none(#{recvar := N}, Seen) ->
-    lists:member(N, Seen);
+%% base case admits no finite values. Track the binder term (not just its name)
+%% so nested synthetic binders like `'$mu0'` cannot collide.
+is_none(#{mu := _} = M, Seen) ->
+    exact_member(M, Seen) orelse is_none(unfold(M), [M | Seen]);
+%% Unfolding replaces every bound variable with its enclosing binder; any
+%% variable still bare here is free and stays inhabited so a resolver defect
+%% cannot silently prove a type empty.
+is_none(#{recvar := _}, _Seen) ->
+    false;
 %% Subtraction can leave assumption variables inside spines; decide their
 %% emptiness here with the assumption chain, not with `sp_empty/1`. Arrows are
 %% always inhabited, so the function part must be absent.
@@ -515,13 +533,26 @@ is_subtype(A, B) -> is_none(subtract(A, B)).
 %%% --- Openness ---
 %%%
 %%% Catch-alls require an open residual: one containing an unbounded top. The
-%%% pattern must include all eight parts because map patterns are partial.
+%%% pattern must include all ten parts because map patterns are partial.
 %%% `none()` is not open; callers requiring enumeration must first exclude it,
 %%% as `bs_check:closed_and_inhabited/1` does.
+is_open(T) -> is_open(T, []).
+
+%% An uninhabited recursive type is not open (like `none()`). An inhabited
+%% recursive type revisited past non-tagged constructors has unbounded depth
+%% (like `list<bool>`) and is open; a tagged record closes on its `Kind` before
+%% recursing into its fields.
+is_open(#{mu := _} = M, Seen) ->
+    case is_none(M) of
+        true  -> false;
+        false -> exact_member(M, Seen) orelse is_open(unfold(M), [M | Seen])
+    end;
+is_open(#{recvar := _}, _Seen) ->
+    true;
 is_open(#{atoms := As, ints := Is, floats := Fl, tuples := Ts, lists := Ls,
-          maps := Ms, bins := Bs, opaques := Os, vars := Vs, funs := Fs}) ->
-    a_open(As) orelse lists:any(fun r_unbounded/1, Is) orelse t_open(Ts)
-        orelse l_open(Ls) orelse m_open(Ms)
+          maps := Ms, bins := Bs, opaques := Os, vars := Vs, funs := Fs}, Seen) ->
+    a_open(As) orelse lists:any(fun r_unbounded/1, Is) orelse t_open(Ts, Seen)
+        orelse l_open(Ls, Seen) orelse m_open(Ms, Seen)
         %% Cofinite float sets cannot be enumerated.
         orelse a_open(Fl)
         %% Binary lengths are unbounded; only a finite set of literals closes.
@@ -541,32 +572,32 @@ r_unbounded({neg_inf, _}) -> true;
 r_unbounded({_, pos_inf}) -> true;
 r_unbounded({_, _})       -> false.
 
-t_open(top) -> true;
-t_open(Ps)  -> lists:any(fun(P) -> lists:any(fun is_open/1, P) end, Ps).
+t_open(top, _Seen) -> true;
+t_open(Ps, Seen)   -> lists:any(fun(P) -> lists:any(fun(C) -> is_open(C, Seen) end, P) end, Ps).
 
 %% Spine openness requires an unbounded length or element type.
-l_open(Ss) -> lists:any(fun sp_open/1, Ss).
+l_open(Ss, Seen) -> lists:any(fun(S) -> sp_open(S, Seen) end, Ss).
 
-sp_open({P, closed})     -> lists:any(fun is_open/1, P);
-sp_open({P, {open, T}})  -> not e_none(T) orelse lists:any(fun is_open/1, P).
+sp_open({P, closed}, Seen)    -> lists:any(fun(C) -> is_open(C, Seen) end, P);
+sp_open({P, {open, T}}, Seen) -> not e_none(T) orelse lists:any(fun(C) -> is_open(C, Seen) end, P).
 
-m_open(top) -> true;
-m_open(Ms)  -> lists:any(fun({dom, _, _}) ->
-                                 %% Domain rules are treated as open residuals.
-                                 true;
-                            ({Kind, Fs} = M) ->
-                                 %% A record closes on its tag whatever its
-                                 %% fields hold: the tag names the case (ticket
-                                 %% 101). A field set closes the same way on a
-                                 %% key that holds only string literals, open
-                                 %% or not (ticket 117 Q1). Otherwise an open
-                                 %% member admits arbitrary extra fields, and a
-                                 %% closed one is as open as its fields.
-                                 discriminator(M) =:= none
-                                     andalso not literal_tagged(Fs)
-                                     andalso (Kind =:= open orelse
-                                              lists:any(fun is_open/1, maps:values(Fs)))
-                         end, Ms).
+m_open(top, _Seen) -> true;
+m_open(Ms, Seen)   ->
+    lists:any(fun({dom, _, _}) ->
+                      %% Domain rules are treated as open residuals.
+                      true;
+                 ({Kind, Fs} = M) ->
+                      %% A record closes on its tag whatever its fields hold:
+                      %% the tag names the case (ticket 101). A field set
+                      %% closes the same way on a key that holds only string
+                      %% literals, open or not (ticket 117 Q1). Otherwise an
+                      %% open member admits arbitrary extra fields, and a
+                      %% closed one is as open as its fields.
+                      discriminator(M) =:= none
+                          andalso not literal_tagged(Fs)
+                          andalso (Kind =:= open orelse
+                                   lists:any(fun(C) -> is_open(C, Seen) end, maps:values(Fs)))
+              end, Ms).
 
 %% One of its keys holds a finite set of string literals and nothing else.
 literal_tagged(Fs) ->
@@ -581,11 +612,20 @@ union([]) -> none();
 union([T]) -> T;
 union([H | T]) -> union(H, union(T)).
 
-%% Idempotence must precede unfolding: bare recursive variables have no parts.
+%% Idempotence and empty-identity must precede unfolding: bare recursive
+%% variables have no parts, and `none()` preserves `mu` wrappers intact.
 %% Union descends only through absorption, whose subtraction owns its
 %% assumption set, so union needs no separate cycle check.
 union(A, A) -> A;
-union(A, B) -> u_parts(open_for(union, A, B), open_for(union, B, A)).
+union(A, B) ->
+    case is_none(A) of
+        true  -> B;
+        false ->
+            case is_none(B) of
+                true  -> A;
+                false -> u_parts(open_for(union, A, B), open_for(union, B, A))
+            end
+    end.
 
 %% A bare recursive variable needs its binder; union cannot represent it beside
 %% an unequal operand. Such operands are a caller defect.
@@ -630,12 +670,17 @@ rec_step(Op, A, B, As, Parts) ->
 nm(D) -> list_to_atom("$mu" ++ integer_to_list(D)).
 
 %% `BS_NO_TYPE_MEMO` disables cycle closure for the recursive-types gate's
-%% self-test. Read it only when comparing recursive types.
+%% self-test. Read it only when comparing recursive types. Use exact (`=:=`)
+%% key lookup so signed zeros (`0.0` vs `-0.0`) cannot alias in assumptions.
 assumed(Key, As) ->
     case os:getenv("BS_NO_TYPE_MEMO") of
-        false -> lists:keyfind(Key, 1, As);
+        false -> find_assumed(Key, As);
         _     -> false
     end.
+
+find_assumed(_Key, []) -> false;
+find_assumed(Key, [{K, _} = Hit | _]) when K =:= Key -> Hit;
+find_assumed(Key, [_ | Rest]) -> find_assumed(Key, Rest).
 
 %%% --- Intersection ---
 
@@ -845,7 +890,10 @@ os(L) -> ordsets:from_list(L).
 i_union(A, B) -> i_norm(A ++ B).
 
 i_intersect(A, B) ->
-    i_norm([R || X <- A, Y <- B, (R = r_meet(X, Y)) =/= empty]).
+    i_norm([R || X <- A, Y <- B, R <- opt_list(r_meet(X, Y))]).
+
+opt_list(empty) -> [];
+opt_list(V)     -> [V].
 
 i_subtract(A, B) -> lists:foldl(fun(Y, Acc) -> i_norm(r_minus_all(Acc, Y)) end, A, B).
 
@@ -874,7 +922,11 @@ r_meet({ALo, AHi}, {BLo, BHi}) ->
     R = {b_max(ALo, BLo), b_min(AHi, BHi)},
     case r_empty(R) of true -> empty; false -> R end.
 
-r_empty({Lo, Hi}) -> b_lt(Hi, Lo).
+%% Open infinities are sentinels, not integers: `{pos_inf, _}` and `{_, neg_inf}`
+%% admit no integer.
+r_empty({pos_inf, _}) -> true;
+r_empty({_, neg_inf}) -> true;
+r_empty({Lo, Hi})     -> b_lt(Hi, Lo).
 
 %% Adjacent ranges merge as well as overlapping ones.
 i_norm(Ranges) ->
@@ -921,7 +973,7 @@ t_intersect(top, Bs, _Asm) -> Bs;
 t_intersect(As, top, _Asm) -> As;
 t_intersect(As, Bs, Asm) ->
     t_absorb([P || A <- As, B <- Bs, length(A) =:= length(B),
-                   (P = product_meet(A, B, Asm)) =/= empty]).
+                   P <- opt_list(product_meet(A, B, Asm))]).
 
 product_meet(A, B, Asm) ->
     Cs = [intersect(X, Y, Asm) || {X, Y} <- lists:zip(A, B)],
@@ -983,7 +1035,7 @@ m_union(As, Bs) -> m_absorb(As ++ Bs).
 m_intersect(top, Bs, _Asm) -> Bs;
 m_intersect(As, top, _Asm) -> As;
 m_intersect(As, Bs, Asm) ->
-    m_absorb([M || A <- As, B <- Bs, (M = m_meet(A, B, Asm)) =/= empty]).
+    m_absorb([M || A <- As, B <- Bs, M <- opt_list(m_meet(A, B, Asm))]).
 
 %% Subtracting `top` is exact and must precede the conservative case. Other
 %% residuals from `top` are unrepresentable and retain `top`.
@@ -1002,10 +1054,17 @@ m_minus_all(As, B, Asm) ->
 
 m_meet({dom, KA, VA}, {dom, KB, VB}, Asm) ->
     m_check({dom, intersect(KA, KB, Asm), intersect(VA, VB, Asm)});
-%% `fields_fit/5` excludes records from domain maps.
-m_meet(A = {Kind, FA}, {dom, KB, VB}, Asm) when Kind =:= closed; Kind =:= open ->
-    case fields_fit(Kind, FA, KB, VB, Asm) of
-        true  -> m_check(A);
+%% Domain rules exclude `Kind`. A closed map meets a domain exactly when every
+%% key fits `KB`, narrowing each field value against `VB`. An empty open map
+%% is all maps, so it meets a domain as the domain itself; a non-empty open map
+%% retains its required keys with values narrowed against `VB` (sound
+%% over-approximation, never falsely empty).
+m_meet({open, FA}, {dom, KB, VB}, _Asm) when map_size(FA) =:= 0 ->
+    m_check({dom, KB, VB});
+m_meet({Kind, FA}, {dom, KB, VB}, Asm) when Kind =:= closed; Kind =:= open ->
+    case not maps:is_key('Kind', FA)
+         andalso lists:all(fun(K) -> sub(key_type(K), KB, Asm) end, maps:keys(FA)) of
+        true  -> m_check({Kind, maps:map(fun(_, VA) -> intersect(VA, VB, Asm) end, FA)});
         false -> empty
     end;
 m_meet(A = {dom, _, _}, B = {Kind, _}, Asm) when Kind =:= closed; Kind =:= open ->
@@ -1099,15 +1158,41 @@ m_decompose(Kind, FA, FB, Asm) ->
 %%% --- Absorption ---
 
 %% Distinct singleton tags cannot contain each other. Compare within a tag
-%% group and against untagged members, which may contain any group.
+%% group and against untagged members, which may contain any group. Foldl
+%% preserves one representative on mutual containment and avoids `lists:usort`
+%% merging signed float zeros (`0.0` vs `-0.0`).
 m_absorb(Ms0) ->
-    %% Deduplicate first: the containment check compares distinct members.
-    Ms = lists:usort([M || M <- Ms0, not m_empty(M)]),
-    Groups = maps:groups_from_list(fun discriminator/1, Ms),
+    Ms = lists:sort([M || M <- Ms0, not m_empty(M)]),
+    Groups = lists:foldl(fun m_absorb_step/2, #{}, Ms),
+    lists:sort(lists:append(maps:values(Groups))).
+
+m_absorb_step(M, Groups) ->
+    Tag = discriminator(M),
     Untagged = maps:get(none, Groups, []),
-    [M || M <- Ms,
-          not lists:any(fun(N) -> N =/= M andalso m_subset(M, N) end,
-                        rivals(M, Groups, Untagged, Ms))].
+    Rivals = case Tag of
+                 none -> lists:append(maps:values(Groups));
+                 _    -> maps:get(Tag, Groups, []) ++ Untagged
+             end,
+    case lists:any(fun(N) -> m_subset(M, N) end, Rivals) of
+        true  -> Groups;
+        false ->
+            Groups1 = case Tag of
+                          none ->
+                              maps:map(fun(_, Members) ->
+                                               [N || N <- Members, not m_subset(N, M)]
+                                       end, Groups);
+                          _ ->
+                              Drop = fun(K, G) ->
+                                             case maps:find(K, G) of
+                                                 {ok, Members} ->
+                                                     G#{K => [N || N <- Members, not m_subset(N, M)]};
+                                                 error -> G
+                                             end
+                                     end,
+                              Drop(none, Drop(Tag, Groups))
+                      end,
+            Groups1#{Tag => maps:get(Tag, Groups1, []) ++ [M]}
+    end.
 
 %% Only singleton `Kind` tags form groups. All other members must be compared
 %% against every group. Every other part must be empty: `:a | binary` is no tag.
@@ -1126,12 +1211,6 @@ kind_tags(Fields) ->
                tuples := [], lists := [], maps := [], bins := [], opaques := [],
                vars := [], funs := []}} -> Tags;
         _ -> none
-    end.
-
-rivals(M, Groups, Untagged, All) ->
-    case discriminator(M) of
-        none -> All;
-        Tag  -> maps:get(Tag, Groups, []) ++ Untagged
     end.
 
 %% Domain clauses come first so mixed pairs cannot reach named-field logic.
@@ -1165,12 +1244,10 @@ fields_fit(closed, Fields, K, V, Asm) ->
                           sub(key_type(Name), K, Asm) andalso sub(T, V, Asm)
                   end, maps:to_list(Fields)).
 
-%% F58: a name key is its atom; a string key is valid UTF-8 by the lexer, and
-%% the algebra has no singleton binary, so its type is `string`. Exact against
-%% every key type a dictionary can declare: `string`, `binary` and `term` hold
-%% it, and `atom` does not.
+%% A name key is its atom literal; a string key is its string literal (F68).
+%% Both fit `string`, `binary`, `term`, or the corresponding literal domain.
 key_type(K) when is_atom(K)   -> atom_lit(K);
-key_type(K) when is_binary(K) -> string().
+key_type(K) when is_binary(K) -> str_lit(K).
 
 same_keys(A, B) -> lists:sort(maps:keys(A)) =:= lists:sort(maps:keys(B)).
 
@@ -1280,20 +1357,20 @@ sp_minus_aligned({P, RA}, {Q, RB}, Asm) ->
     Meet = [intersect(A, B, Asm) || {A, B} <- lists:zip(P, Q)],
     Matches = case lists:any(fun is_none/1, Meet) of
                   true  -> [];
-                  false -> sp_rest_minus(Meet, RA, RB)
+                  false -> sp_rest_minus(Meet, RA, RB, Asm)
               end,
     [S || S <- Differs, not sp_empty(S)] ++ Matches.
 
-sp_rest_minus(_Meet, closed, closed)    -> [];
-sp_rest_minus(_Meet, closed, {open, _}) -> [];
-sp_rest_minus(Meet, {open, TA}, closed) ->
+sp_rest_minus(_Meet, closed, closed, _Asm)    -> [];
+sp_rest_minus(_Meet, closed, {open, _}, _Asm) -> [];
+sp_rest_minus(Meet, {open, TA}, closed, _Asm) ->
     %% Removing length n from lengths >= n leaves lengths >= n+1.
     case e_none(TA) of
         true  -> [];
         false -> [{Meet ++ [e_ty(TA)], {open, TA}}]
     end;
-sp_rest_minus(Meet, {open, TA}, {open, TB}) ->
-    case e_covers(TB, TA) of
+sp_rest_minus(Meet, {open, TA}, {open, TB}, Asm) ->
+    case e_covers(TB, TA, Asm) of
         true  -> [];
         %% A tail with some element outside TB cannot be one spine. Keeping A
         %% under-subtracts and may report false inexhaustiveness. Pattern rests
@@ -1304,9 +1381,16 @@ sp_rest_minus(Meet, {open, TA}, {open, TB}) ->
 
 %%% --- Normalisation ---
 
+%% Keep a maximal antichain without `lists:usort` (which merges `0.0`/`-0.0`)
+%% and without mutual-absorption deletion.
 l_absorb(Ss0) ->
-    Ss = lists:usort([sp_norm(S) || S <- Ss0, not sp_empty(S)]),
-    [S || S <- Ss, not lists:any(fun(Q) -> Q =/= S andalso sp_subset(S, Q) end, Ss)].
+    Ss = lists:sort([sp_norm(S) || S <- Ss0, not sp_empty(S)]),
+    lists:foldl(fun(S, Kept) ->
+                        case lists:any(fun(Q) -> sp_subset(S, Q) end, Kept) of
+                            true  -> Kept;
+                            false -> [Q || Q <- Kept, not sp_subset(Q, S)] ++ [S]
+                        end
+                end, [], Ss).
 
 %% An empty open rest is closed; normalise it for sp_open/1 and equality.
 sp_norm({P, {open, T}}) ->
@@ -1337,12 +1421,13 @@ e_intersect(any, C, _Asm)  -> C;
 e_intersect(C, any, _Asm)  -> C;
 e_intersect(A, B, Asm)     -> intersect(A, B, Asm).
 
-%% Coverage is directional: B covers A.
-e_covers(_, none)  -> true;
-e_covers(none, _)  -> false;
-e_covers(any, _)   -> true;
-e_covers(_, any)   -> false;
-e_covers(B, A)     -> is_none(subtract(A, B)).
+%% Coverage is directional: B covers A. Thread `Asm` so checking `term()`
+%% against a recursive tail closes cycles instead of looping.
+e_covers(_, none, _Asm) -> true;
+e_covers(none, _, _Asm) -> false;
+e_covers(any, _, _Asm)  -> true;
+e_covers(B, any, Asm)   -> is_none(subtract(term(), B, Asm));
+e_covers(B, A, Asm)     -> is_none(subtract(A, B, Asm)).
 
 l_str([]) -> [];
 l_str(Ss0) ->
@@ -1671,8 +1756,12 @@ part_cs(Ps, Mk)  -> [Mk([P]) || P <- Ps].
 
 %% ValidateAs<T> requires separation, not merely reachability. Within a shared
 %% guard bucket, one separable tuple slot, list position or map key suffices.
-%% Unmodelled pairs return true and under-refuse: recursive binders and named
-%% fields beside domains. Both inputs must come from constituents/1.
+%% A type variable could instantiate to any concrete type and is never
+%% separable from an inhabited neighbour. Unmodelled pairs return true and
+%% under-refuse: recursive binders and named fields beside domains. Both inputs
+%% must come from constituents/1.
+separable(#{vars := [_ | _]}, B) -> is_none(B);
+separable(A, #{vars := [_ | _]}) -> is_none(A);
 separable(A, B) ->
     case is_rec(A) orelse is_rec(B) of
         true ->
@@ -1751,14 +1840,14 @@ parts_separable(X, Y) ->
 
 %% Top prints as a binder: `term` in a pattern is merely a variable name.
 %% Recursive types unfold once; repeats and back-references become binders.
-%% Seen must track mu names because unfold/1 reinserts the whole binder, which
-%% would otherwise unfold forever.
+%% Seen tracks binder terms (not names) because unfold/1 reinserts the whole
+%% binder and nested synthetic binders can share a name like `'$mu0'`.
 hd_parts(T, Names, Pos) -> hd_parts(T, Names, Pos, []).
 
-hd_parts(#{mu := N} = T, Names, Pos, Seen) ->
-    case lists:member(N, Seen) of
+hd_parts(#{mu := _} = T, Names, Pos, Seen) ->
+    case exact_member(T, Seen) of
         true  -> [{binder, binder("x")}];
-        false -> hd_parts(unfold(T), Names, Pos, [N | Seen])
+        false -> hd_parts(unfold(T), Names, Pos, [T | Seen])
     end;
 hd_parts(#{recvar := _}, _Names, _Pos, _Seen) -> [{binder, binder("x")}];
 hd_parts(T = #{atoms := As, ints := Is, floats := Fl, tuples := Ts, lists := Ls,
@@ -1872,10 +1961,8 @@ ms_hd(Members, Names) -> lists:append([m_hd(M, Names) || M <- Members]).
 m_hd({dom, K, V}, _Names) ->
     [{annotated, binder("m") ++ ": " ++ dom_str(K, V)}];
 m_hd({_Kind, Fields}, Names) ->
-    case maps:find('Kind', Fields) of
-        {ok, #{atoms := {finite, [Tag]}, ints := [], floats := {finite, []},
-               tuples := [], lists := [], maps := [], bins := [], opaques := [],
-               vars := []}} ->
+    case kind_tags(Fields) of
+        [Tag] ->
             case maps:find(Tag, Names) of
                 {ok, Src} -> [{shape, Src ++ " " ++ binder(initial(Src))}];
                 error     -> [{shape, "{ Kind: " ++ atom_str(Tag) ++ " }"}]
@@ -1976,12 +2063,9 @@ ms_pat(Members) -> [m_pat(M) || M <- Members].
 %% delimiters, and it runs exclusively on the head channel.
 m_pat({dom, K, V}) -> dom_str(K, V);
 m_pat({_Kind, Fields}) ->
-    case maps:find('Kind', Fields) of
-        %% Require an empty binary part so a Kind union containing string
-        %% cannot collapse to a bare atom tag.
-        {ok, #{atoms := {finite, [Tag]}, ints := [], floats := {finite, []},
-               tuples := [], lists := [], maps := [], bins := [], opaques := [],
-               vars := []}} ->
+    case kind_tags(Fields) of
+        %% Require a singleton atom Kind with every other part empty.
+        [Tag] ->
             "{ Kind: " ++ atom_str(Tag) ++ " }";
         _ ->
             Ks = lists:sort(maps:keys(Fields)),
