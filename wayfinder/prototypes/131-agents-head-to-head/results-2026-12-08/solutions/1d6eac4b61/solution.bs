@@ -1,0 +1,159 @@
+module Solution
+
+// Light (r, c) is found from its distances to two adjacent corners A and B,
+// which are `side` = N - 1 apart:
+//   dA = r + c,  dB = r + side - c
+
+public int PartOne(string path)
+PartOne(path) -> Middle(Load(path))
+
+public string PartTwo(string path, string pinsPath)
+PartTwo(path, pinsPath) -> Solve(Positions(Load(path)), Lines(pinsPath))
+
+// ---- input ----
+
+list<string> Lines(string path)
+Lines(path) -> String.Split(Text(ValidateAs<string>(File.Read(path))), "\n")
+    |> List.Filter(l => l != "")
+
+string Text(result<string, ValidationError> r)
+Text((:error, _)) -> raise :not_text
+Text(t) -> String.Replace(t, "\r", "")
+
+map<int, list<int>> Load(string path)
+Load(path) -> List.Fold(Lines(path), Empty(), (g, line) => AddLine(g, String.Split(line, "-")))
+
+map<int, list<int>> Empty()
+Empty() -> Map.FromList([])
+
+map<int, list<int>> AddLine(map<int, list<int>> g, list<string> parts)
+AddLine(g, [from, tos]) ->
+    var a = Int.FromString(from)
+    List.Fold(String.Split(tos, ","), g, (acc, t) => Link(acc, a, Int.FromString(t)))
+AddLine(_, _) -> raise :bad_line
+
+map<int, list<int>> Link(map<int, list<int>> g, int a, int b)
+Link(g, a, b) -> Edge(Edge(g, a, b), b, a)
+
+map<int, list<int>> Edge(map<int, list<int>> g, int a, int b)
+Edge(g, a, b) -> Map.Update(g, a, [b], ns => [b, ..ns])
+
+// ---- breadth-first search ----
+
+map<int, int> Distances(map<int, list<int>> g, int start)
+Distances(g, start) -> Search(g, [start], Map.FromList([(start, 0)]), 1)
+
+map<int, int> Search(map<int, list<int>> g, list<int> frontier, map<int, int> seen, int depth)
+Search(_, [], seen, _) -> seen
+Search(g, frontier, seen, depth) ->
+    var (next, found) = List.Fold(frontier, ([], seen),
+        (acc, node) => Expand(acc, Map.Get(g, node), depth))
+    Search(g, next, found, depth + 1)
+
+(list<int>, map<int, int>) Expand((list<int>, map<int, int>) acc, list<int> neighbours, int depth)
+Expand(acc, neighbours, depth) -> List.Fold(neighbours, acc, (a, n) => Visit(a, n, depth))
+
+(list<int>, map<int, int>) Visit((list<int>, map<int, int>) acc, int node, int depth)
+Visit((next, seen), node, depth) -> Map.Has(seen, node) switch {
+    true => (next, seen),
+    false => ([node, ..next], Map.Put(seen, node, depth))
+}
+
+// ---- corners ----
+
+list<int> Corners(map<int, list<int>> g)
+Corners(g) -> [id for (id, ns) in Map.ToList(g) when List.Length(ns) == 2]
+
+// ---- part one ----
+
+int Middle(map<int, list<int>> g)
+Middle(g) -> MiddleOf(g, Corners(g))
+
+int MiddleOf(map<int, list<int>> g, list<int> corners)
+MiddleOf(g, [a, b, c, d]) ->
+    var da = Distances(g, a)
+    var side = Nearest(da, [b, c, d])
+    var maps = [da, Distances(g, b), Distances(g, c), Distances(g, d)]
+    var ids = [id for (id, _) in Map.ToList(g)]
+    Only(List.Filter(ids, id => List.Length(List.Filter(maps, m => Map.Get(m, id) == side)) == 4))
+MiddleOf(_, _) -> raise :not_four_corners
+
+int Only(list<int> ids)
+Only([id]) -> id
+Only(_) -> raise :no_single_middle
+
+int Nearest(map<int, int> da, list<int> others)
+Nearest(da, others) -> First(List.Sort([Map.Get(da, o) for o in others]))
+
+int First(list<int> xs)
+First([x, .._]) -> x
+First([]) -> raise :empty
+
+// ---- part two ----
+
+map<int, (int, int)> Positions(map<int, list<int>> g)
+Positions(g) -> PositionsFrom(g, Corners(g))
+
+map<int, (int, int)> PositionsFrom(map<int, list<int>> g, list<int> corners)
+PositionsFrom(g, [a, b, c, d]) ->
+    var da = Distances(g, a)
+    var side = Nearest(da, [b, c, d])
+    var other = FirstAt(da, [b, c, d], side)
+    var db = Distances(g, other)
+    Map.FromList([(id, Place(x, Map.Get(db, id), side)) for (id, x) in Map.ToList(da)])
+PositionsFrom(_, _) -> raise :not_four_corners
+
+int FirstAt(map<int, int> da, list<int> others, int side)
+FirstAt(da, others, side) -> First(List.Filter(others, o => Map.Get(da, o) == side))
+
+(int, int) Place(int da, int db, int side)
+Place(da, db, side) -> ((da + db - side) / 2, (da - db + side) / 2)
+
+string Solve(map<int, (int, int)> pos, list<string> lines)
+Solve(pos, [l1, l2, l3, wanted]) ->
+    var pins = [Pin(pos, String.Split(l, "-")) for l in [l1, l2, l3]]
+    var target = Map.Get(pos, Int.FromString(wanted))
+    var fitting = List.Filter(Orientations(), o => Fits(o, pins))
+    var answers = [Apply(o, pins, target) for o in fitting]
+    Agreed(answers)
+Solve(_, _) -> raise :bad_pins
+
+// A pin is (position in the abstract grid, required coordinates).
+((int, int), (int, int)) Pin(map<int, (int, int)> pos, list<string> parts)
+Pin(pos, [id, at]) -> (Map.Get(pos, Int.FromString(id)), Coords(String.Split(at, ",")))
+Pin(_, _) -> raise :bad_pin
+
+(int, int) Coords(list<string> parts)
+Coords([x, y]) -> (Int.FromString(x), Int.FromString(y))
+Coords(_) -> raise :bad_coords
+
+// (swap axes, sign of x, sign of y): the eight rotations and flips.
+list<(bool, int, int)> Orientations()
+Orientations() -> [(swap, sx, sy) for swap in [false, true] for sx in [1, -1] for sy in [1, -1]]
+
+(int, int) Turn((bool, int, int) o, (int, int) p)
+Turn((false, sx, sy), (r, c)) -> (sx * r, sy * c)
+Turn((true, sx, sy), (r, c)) -> (sx * c, sy * r)
+
+(int, int) Shift((bool, int, int) o, ((int, int), (int, int)) pin)
+Shift(o, (p, (x, y))) ->
+    var (tx, ty) = Turn(o, p)
+    (x - tx, y - ty)
+
+bool Fits((bool, int, int) o, list<((int, int), (int, int))> pins)
+Fits(o, pins) -> Set.Size(Set.FromList([Shift(o, pin) for pin in pins])) == 1
+
+string Apply((bool, int, int) o, list<((int, int), (int, int))> pins, (int, int) target)
+Apply(o, [pin, .._], target) ->
+    var (dx, dy) = Shift(o, pin)
+    var (x, y) = Turn(o, target)
+    $"{x + dx},{y + dy}"
+Apply(_, [], _) -> raise :no_pins
+
+// Every orientation that fits the pins must give the same answer.
+string Agreed(list<string> answers)
+Agreed([a, ..rest]) -> List.Filter(rest, b => b != a) switch {
+    [] => a,
+    _ => raise :ambiguous
+}
+Agreed([]) -> raise :no_orientation

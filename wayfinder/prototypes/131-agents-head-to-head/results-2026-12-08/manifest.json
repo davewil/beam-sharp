@@ -1,0 +1,27 @@
+{
+ "repo_commit": "73ba6167991bdc7062334564f39db7bb107012c4",
+ "bsc_sha256": "c78d23d7a46e3efe2040bf62faebeab93c3b78da1368f012e8c1f06600821487",
+ "claude_code": "2.1.339 (Claude Code)",
+ "model": "claude-sonnet-5-5",
+ "arms": [
+  "elixir",
+  "gleam",
+  "bs-cold",
+  "bs-primed"
+ ],
+ "days": [
+  1,
+  2,
+  3,
+  4,
+  5,
+  6
+ ],
+ "reps": 3,
+ "docs_sha256": {
+  "LANGUAGE.md": "d7c134c193d30187e284ef652dc19c03021ab98699d5cb79df53d12343115c76",
+  "STANDARD-ENVIRONMENT.md": "8889f375182bb8f4259438b9c21ad5d5348099745b9e3dcad41d8d6499cf4e11",
+  "IDIOMS.md": "2674b0d4d8a89d74093b1d26896b47aca697e9b9d908ff7c9a170740590de1fe"
+ },
+ "harness_sha256": "d4baa0788f1699c1501904099a16551296c24a0192cf1ace7cb5dfcbf8254f4c"
+}

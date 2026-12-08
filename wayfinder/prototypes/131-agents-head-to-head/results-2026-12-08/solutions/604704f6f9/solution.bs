@@ -1,0 +1,75 @@
+module Solution
+
+type Button = (:append, int, int) | (:mul, int) | (:div, int) | (:replace, string, string) | :oct | :bksp
+
+public int PartOne(string path)
+PartOne(path) -> Total(Press(Load(path), [0], Set.FromList([0]), 3))
+
+public int PartTwo(string path)
+PartTwo(path) -> Total(Closure(Load(path), [0], Set.FromList([0])))
+
+private int Total(set<int> seen)
+Total(seen) -> List.Sum(Set.ToList(seen))
+
+// Part one: at most n presses, no screen limit.
+private set<int> Press(list<Button> buttons, list<int> frontier, set<int> seen, int n)
+Press(buttons, frontier, seen, n) when n <= 0 -> seen
+Press(buttons, frontier, seen, n) ->
+    var next = [Apply(b, v) for v in frontier for b in buttons]
+    var fresh = Set.ToList(Set.FromList([x for x in next when Set.Has(seen, x) == false]))
+    Press(buttons, fresh, Set.Union(seen, Set.FromList(fresh)), n - 1)
+
+// Part two: every reachable value on a four digit screen.
+private set<int> Closure(list<Button> buttons, list<int> frontier, set<int> seen)
+Closure(_, [], seen) -> seen
+Closure(buttons, frontier, seen) ->
+    var next = [Limited(b, v) for v in frontier for b in buttons]
+    var fresh = Set.ToList(Set.FromList([x for x in next when Set.Has(seen, x) == false]))
+    Closure(buttons, fresh, Set.Union(seen, Set.FromList(fresh)))
+
+private int Limited(Button b, int v)
+Limited(b, v) -> Clamp(Apply(b, v), v)
+
+private int Clamp(int result, int old)
+Clamp(result, old) when result > 9999 -> old
+Clamp(result, _) -> result
+
+private int Apply(Button b, int v)
+Apply((:append, a, scale), v) -> v * scale + a
+Apply((:mul, a), v) -> v * a
+Apply((:div, a), v) -> v / a
+Apply((:replace, a, b), v) -> Int.FromString(String.Replace($"{v}", a, b))
+Apply(:oct, v) -> Octal(v)
+Apply(:bksp, v) -> v / 10
+
+private int Octal(int v)
+Octal(v) when v < 8 -> v
+Octal(v) -> Octal(v / 8) * 10 + v % 8
+
+private list<Button> Load(string path)
+Load(path) -> Parse(ValidateAs<string>(File.Read(path)))
+
+private list<Button> Parse(result<string, ValidationError> checked)
+Parse((:error, _)) -> raise :not_text
+Parse(text) ->
+    var clean = text
+        |> String.Replace("\r\n", " ")
+        |> String.Replace("\n", " ")
+        |> String.Replace("\t", " ")
+        |> String.Replace("[", " ")
+        |> String.Replace("]", " ")
+    [ParseButton(t) for t in String.Split(clean, " ") when t != ""]
+
+private Button ParseButton(string token)
+ParseButton("oct") -> :oct
+ParseButton("bksp") -> :bksp
+ParseButton(<<"*", n>>) -> (:mul, Int.FromString(n))
+ParseButton(<<"/", n>>) -> (:div, Int.FromString(n))
+ParseButton(token) -> String.Split(token, "->") switch {
+    [a, b] => (:replace, a, b),
+    _      => (:append, Int.FromString(token), Scale(token))
+}
+
+private int Scale(binary digits)
+Scale(<<_:8, rest>>) -> 10 * Scale(rest)
+Scale(_) -> 1

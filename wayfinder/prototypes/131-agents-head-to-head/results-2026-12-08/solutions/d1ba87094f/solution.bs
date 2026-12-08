@@ -1,0 +1,34 @@
+module Solution
+
+public int PartOne(string path)
+PartOne(path) -> Product(Enum.SortBy(Counts(path), e => MostFirst(e)), 3)
+
+public int PartTwo(string path)
+PartTwo(path) -> Product(Enum.SortBy(Counts(path), e => LeastFirst(e)), 3)
+
+int MostFirst((int, int) entry)
+MostFirst((_, count)) -> 0 - count
+
+int LeastFirst((int, int) entry)
+LeastFirst((_, count)) -> count
+
+list<(int, int)> Counts(string path)
+Counts(path) -> Map.ToList(Tally(Ids(path)))
+
+map<int, int> Tally(list<int> ids)
+Tally(ids) -> List.Fold(ids, Map.FromList([]), (acc, id) => Map.Update(acc, id, 1, n => n + 1))
+
+list<int> Ids(string path)
+Ids(path) -> Parse(ValidateAs<string>(File.Read(path)))
+
+list<int> Parse(result<string, ValidationError> checked)
+Parse((:error, _)) -> raise :not_text
+Parse(text) -> [Int.FromString(f) for f in Fields(text) when f != ""]
+
+list<string> Fields(string text)
+Fields(text) -> text |> String.Replace("\r\n", "\n") |> String.Replace(" ", "\n") |> String.Replace("\t", "\n") |> String.Split("\n")
+
+int Product(list<(int, int)> entries, int wanted)
+Product(_, 0)                   -> 1
+Product([], _)                  -> 1
+Product([(id, _), ..rest], n)   -> id * Product(rest, n - 1)

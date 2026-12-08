@@ -1,0 +1,49 @@
+module Solution
+
+public int PartOne(string path)
+PartOne(path) -> Walk(Parse(File.Read(path)), 0, 0)
+
+public int PartTwo(string path)
+PartTwo(path) -> Greedy(Tally(Parse(File.Read(path)), Map.FromList([(c, 0) for c in List.Seq(0, 5)])), 0, 0)
+
+// Colours as positions 0..5 in the waypoint pattern; other bytes (newlines) are dropped.
+list<int> Parse(binary text)
+Parse(<<c:8, rest>>) -> Prepend(Colour(c), Parse(rest))
+Parse(_)             -> []
+
+list<int> Prepend(option<int> colour, list<int> rest)
+Prepend(:nothing, rest) -> rest
+Prepend(c, rest)        -> [c, ..rest]
+
+option<int> Colour(int byte)
+Colour(114) -> 0
+Colour(111) -> 1
+Colour(121) -> 2
+Colour(103) -> 3
+Colour(98)  -> 4
+Colour(118) -> 5
+Colour(_)   -> :nothing
+
+int Distance(int from, int to)
+Distance(from, to) -> (to - from + 5) % 6 + 1
+
+int Walk(list<int> program, int at, int total)
+Walk([], _, total)         -> total
+Walk([c, ..rest], at, total) -> Walk(rest, c, total + Distance(at, c))
+
+map<int, int> Tally(list<int> program, map<int, int> counts)
+Tally([], counts)          -> counts
+Tally([c, ..rest], counts) -> Tally(rest, Map.Put(counts, c, Map.Get(counts, c) + 1))
+
+// Repeatedly takes the remaining colour that is furthest from the current one.
+int Greedy(map<int, int> counts, int at, int total)
+Greedy(counts, at, total) -> Take(counts, at, total, 6)
+
+int Take(map<int, int> counts, int at, int total, int distance)
+Take(_, _, total, distance) when distance <= 0 -> total
+Take(counts, at, total, distance) when distance > 0 ->
+    var c = (at + distance) % 6
+    Map.Get(counts, c) switch {
+        n when n > 0 => Greedy(Map.Put(counts, c, n - 1), c, total + distance),
+        _            => Take(counts, at, total, distance - 1)
+    }

@@ -1,0 +1,73 @@
+module Solution
+
+type Button = (:app, string) | (:mul, int) | (:div, int) | (:rep, string, string) | :oct | :bksp
+
+public int PartOne(string path)
+PartOne(path) -> Total(Presses(Buttons(path), Set.FromList([0]), 3))
+
+public int PartTwo(string path)
+PartTwo(path) -> Total(Closure(Buttons(path), Set.FromList([0]), [0]))
+
+int Total(set<int> seen)
+Total(seen) -> List.Sum(Set.ToList(seen))
+
+// Part one: at most `left` more presses, with no limit on the display.
+set<int> Presses(list<Button> buttons, set<int> seen, int left)
+Presses(buttons, seen, left) when left <= 0 -> seen
+Presses(buttons, seen, left) when left > 0 ->
+    var next = [Press(b, v) for v in Set.ToList(seen) for b in buttons]
+    Presses(buttons, Set.Union(seen, Set.FromList(next)), left - 1)
+
+// Part two: expand each newly found value until none are left.
+set<int> Closure(list<Button> buttons, set<int> seen, list<int> frontier)
+Closure(_, seen, []) -> seen
+Closure(buttons, seen, frontier) ->
+    var next = [Limited(b, v) for v in frontier for b in buttons]
+    var found = Set.FromList(next)
+    var fresh = [n for n in Set.ToList(found) when Set.Has(seen, n) == false]
+    Closure(buttons, Set.Union(seen, found), fresh)
+
+int Limited(Button button, int value)
+Limited(button, value) -> Cap(Press(button, value), value)
+
+int Cap(int result, int previous)
+Cap(result, previous) when result > 9999 -> previous
+Cap(result, _) -> result
+
+int Press(Button button, int value)
+Press((:app, digits), value) -> Int.FromString($"{value}{digits}")
+Press((:mul, a), value) -> value * a
+Press((:div, a), value) -> value / a
+Press((:rep, from, to), value) -> Int.FromString(String.Replace($"{value}", from, to))
+Press(:oct, value) -> Octal(value)
+Press(:bksp, value) -> value / 10
+
+int Octal(int n)
+Octal(n) when n < 8 -> n
+Octal(n) when n >= 8 -> Octal(n / 8) * 10 + n % 8
+
+list<Button> Buttons(string path)
+Buttons(path) -> Parse(ValidateAs<string>(File.Read(path)))
+
+list<Button> Parse(result<string, ValidationError> checked)
+Parse((:error, _)) -> raise :not_text
+Parse(text) ->
+    var cleaned = text
+        |> String.Replace("\r\n", " ")
+        |> String.Replace("\n", " ")
+        |> String.Replace("\t", " ")
+        |> String.Replace("[", " ")
+        |> String.Replace("]", " ")
+    [ParseButton(t) for t in String.Split(cleaned, " ") when t != ""]
+
+Button ParseButton(string token)
+ParseButton("oct") -> :oct
+ParseButton("bksp") -> :bksp
+ParseButton(<<"*", rest>>) -> (:mul, Int.FromString(rest))
+ParseButton(<<"/", rest>>) -> (:div, Int.FromString(rest))
+ParseButton(token) -> ParseDigits(String.Split(token, "->"))
+
+Button ParseDigits(list<string> parts)
+ParseDigits([digits]) -> (:app, digits)
+ParseDigits([from, to]) -> (:rep, from, to)
+ParseDigits(_) -> raise :bad_button

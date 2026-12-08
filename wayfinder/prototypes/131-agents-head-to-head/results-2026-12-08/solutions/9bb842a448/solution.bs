@@ -1,0 +1,55 @@
+module Solution
+
+// A barcode is its length and its legible colours as (position, colour).
+// The answer for one is the smallest period with no two colours in one slot.
+
+public int PartOne(string path)
+PartOne(path) -> Lines(File.Read(path), 0, [], 0)
+
+public int PartTwo(string path)
+PartTwo(path) -> Giant(File.Read(path), 0, [])
+
+private int Lines(binary b, int len, list<(int, int)> known, int total)
+Lines(<<c:8, rest>>, len, known, total) when c == 10 ->
+    Lines(rest, 0, [], total + Cost(len, known))
+Lines(<<c:8, rest>>, len, known, total) when c == 63 ->
+    Lines(rest, len + 1, known, total)
+Lines(<<c:8, rest>>, len, known, total) when c == 13 or c == 32 ->
+    Lines(rest, len, known, total)
+Lines(<<c:8, rest>>, len, known, total) ->
+    Lines(rest, len + 1, [(len, c), ..known], total)
+Lines(_, len, known, total) -> total + Cost(len, known)
+
+private int Giant(binary b, int len, list<(int, int)> known)
+Giant(<<c:8, rest>>, len, known) when c == 10 or c == 13 or c == 32 ->
+    Giant(rest, len, known)
+Giant(<<c:8, rest>>, len, known) when c == 63 ->
+    Giant(rest, len + 1, known)
+Giant(<<c:8, rest>>, len, known) ->
+    Giant(rest, len + 1, [(len, c), ..known])
+Giant(_, len, known) -> Cost(len, known)
+
+// An empty line is no barcode and costs nothing.
+private int Cost(int len, list<(int, int)> known)
+Cost(0, _) -> 0
+Cost(_, known) -> Search(known, 1)
+
+// Terminates: a period equal to the length never conflicts.
+private int Search(list<(int, int)> known, int period)
+Search(known, period) -> Fits(known, period, Map.FromList([])) switch {
+    true  => period,
+    false => Search(known, period + 1)
+}
+
+private bool Fits(list<(int, int)> known, int period, map<int, int> slots)
+Fits([], _, _) -> true
+Fits([(i, c), ..rest], period, slots) ->
+    var slot = i % period
+    Map.?Get(slots, slot) switch {
+        :nothing => Fits(rest, period, Map.Put(slots, slot, c)),
+        seen     => Same(seen == c, rest, period, slots)
+    }
+
+private bool Same(bool same, list<(int, int)> known, int period, map<int, int> slots)
+Same(false, _, _, _) -> false
+Same(true, known, period, slots) -> Fits(known, period, slots)

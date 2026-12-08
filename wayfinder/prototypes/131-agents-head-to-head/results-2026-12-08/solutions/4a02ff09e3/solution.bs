@@ -1,0 +1,44 @@
+module Solution
+
+public int PartOne(string path)
+PartOne(path) -> List.Sum([Shortest(line) for line in Lines(path)])
+
+public int PartTwo(string path)
+PartTwo(path) -> Shortest(String.Replace(Content(path), "\n", ""))
+
+private list<string> Lines(string path)
+Lines(path) -> String.Split(Content(path), "\n") |> List.Filter(l => l != "")
+
+private string Content(string path)
+Content(path) -> String.Replace(Utf8(ValidateAs<string>(File.Read(path))), "\r", "")
+
+private string Utf8(result<string, ValidationError> r)
+Utf8((:error, _)) -> raise :not_utf8
+Utf8(t)           -> t
+
+private int Shortest(string code)
+Shortest(code) -> Search(1, Known(code, 0, []))
+
+// the (position, color) pairs that are legible, in order; 63 is '?'
+private list<(int, int)> Known(binary b, int i, list<(int, int)> acc)
+Known(<<c:8, rest>>, i, acc) -> (c == 63) switch {
+    true  => Known(rest, i + 1, acc),
+    false => Known(rest, i + 1, [(i, c), ..acc])
+}
+Known(_, i, acc) -> List.Reverse(acc)
+
+// terminates: a period past the last legible position never conflicts
+private int Search(int p, list<(int, int)> known)
+Search(p, known) -> Fits(known, p, Map.FromList([])) switch {
+    true  => p,
+    false => Search(p + 1, known)
+}
+
+private bool Fits(list<(int, int)> known, int p, map<int, int> seen)
+Fits([], p, seen) -> true
+Fits([(i, c), ..rest], p, seen) -> Match(Map.?Get(seen, i % p), i % p, c, rest, p, seen)
+
+private bool Match(option<int> found, int slot, int c, list<(int, int)> rest, int p, map<int, int> seen)
+Match(:nothing, slot, c, rest, p, seen) -> Fits(rest, p, Map.Put(seen, slot, c))
+Match(d, slot, c, rest, p, seen) when d == c -> Fits(rest, p, seen)
+Match(d, slot, c, rest, p, seen) -> false

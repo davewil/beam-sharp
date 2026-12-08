@@ -1,0 +1,76 @@
+module Solution
+
+public int PartOne(string path)
+
+PartOne(path) -> Walk(Colors(path), 0, 0)
+
+public int PartTwo(string path)
+
+PartTwo(path) -> Greedy(Tally(Colors(path)), 0, 6, 0)
+
+// The program as colour indices, red = 0 through violet = 5.
+private list<int> Colors(string path)
+
+Colors(path) -> Parse(Text(ValidateAs<string>(File.Read(path))))
+
+private string Text(result<string, ValidationError> r)
+
+Text((:error, _)) -> raise :not_utf8
+Text(t) -> t
+
+private list<int> Parse(string s)
+
+Parse("") -> []
+Parse(<<"r", rest>>) -> [0, ..Parse(rest)]
+Parse(<<"o", rest>>) -> [1, ..Parse(rest)]
+Parse(<<"y", rest>>) -> [2, ..Parse(rest)]
+Parse(<<"g", rest>>) -> [3, ..Parse(rest)]
+Parse(<<"b", rest>>) -> [4, ..Parse(rest)]
+Parse(<<"v", rest>>) -> [5, ..Parse(rest)]
+Parse(<<"\n", rest>>) -> Parse(rest)
+Parse(<<"\r", rest>>) -> Parse(rest)
+Parse(<<" ", rest>>) -> Parse(rest)
+Parse(_) -> raise :unexpected_character
+
+// Distance from position p to the next waypoint of colour c: 1 to 6.
+private int Distance(int p, int c)
+
+Distance(p, c) -> (c - p % 6 + 5) % 6 + 1
+
+private int Walk(list<int> program, int position, int total)
+
+Walk([], _, total) -> total
+Walk([c, ..rest], position, total) ->
+    var d = Distance(position, c)
+    Walk(rest, position + d, total + d)
+
+private map<int, int> Tally(list<int> program)
+
+Tally(program) -> List.Fold(program, Map.FromList([]), (m, c) => Map.Update(m, c, 1, n => n + 1))
+
+private bool Available(map<int, int> counts, int c)
+
+Available(counts, c) -> Map.Has(counts, c)
+
+// Try distances from 6 down to 1; stop when no instruction is left.
+private int Greedy(map<int, int> counts, int position, int d, int total)
+
+Greedy(_, _, 0, total) -> total
+Greedy(counts, position, d, total) ->
+    var c = (position + d) % 6
+    Take(Available(counts, c), counts, position, d, total)
+
+private int Take(bool found, map<int, int> counts, int position, int d, int total)
+
+Take(false, counts, position, d, total) -> Greedy(counts, position, d - 1, total)
+Take(true, counts, position, d, total) ->
+    var c = (position + d) % 6
+    Greedy(Spend(counts, c), position + d, 6, total + d)
+
+private map<int, int> Spend(map<int, int> counts, int c)
+
+Spend(counts, c) -> Remaining(Map.Update(counts, c, 0, n => n - 1))
+
+private map<int, int> Remaining(map<int, int> counts)
+
+Remaining(counts) ->Map.FromList([(k, n) for (k, n) in Map.ToList(counts) when n > 0])

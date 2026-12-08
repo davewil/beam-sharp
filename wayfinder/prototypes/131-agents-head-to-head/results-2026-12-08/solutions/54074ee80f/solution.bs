@@ -1,0 +1,93 @@
+module Solution
+
+type Button = (:append, string) | (:times, int) | (:over, int) | (:swap, string, string) | :oct | :bksp
+
+public int PartOne(string path)
+
+PartOne(path) ->
+    var buttons = Buttons(path)
+    Set.ToList(Presses(buttons, Set.FromList([0]), 3)) |> List.Sum()
+
+public int PartTwo(string path)
+
+PartTwo(path) ->
+    var buttons = Buttons(path)
+    Set.ToList(Search(buttons, [0], Set.FromList([0]))) |> List.Sum()
+
+// All values reachable with at most `left` more presses.
+set<int> Presses(list<Button> buttons, set<int> seen, int left)
+
+Presses(_, seen, <= 0) -> seen
+Presses(buttons, seen, left) ->
+    var next = List.Flatten([PressAll(buttons, v) for v in Set.ToList(seen)])
+    Presses(buttons, Set.Union(seen, Set.FromList(next)), left - 1)
+
+list<int> PressAll(list<Button> buttons, int v)
+
+PressAll(buttons, v) -> [Press(b, v) for b in buttons]
+
+// Every value reachable at all, on a four-digit screen.
+set<int> Search(list<Button> buttons, list<int> pending, set<int> seen)
+
+Search(_, [], seen) -> seen
+Search(buttons, [v, ..rest], seen) ->
+    var found = [Limited(b, v) for b in buttons]
+    var fresh = Set.ToList(Set.FromList([n for n in found when Set.Has(seen, n) == false]))
+    Search(buttons, List.Concat(fresh, rest), Set.Union(seen, Set.FromList(fresh)))
+
+int Limited(Button b, int v)
+
+Limited(b, v) -> Press(b, v) switch {
+    n when n > 9999 => v,
+    n => n
+}
+
+int Press(Button b, int v)
+
+Press((:append, a), v) -> Int.FromString($"{v}{a}")
+Press((:times, a), v) -> v * a
+Press((:over, a), v) -> v / a
+Press((:swap, a, c), v) -> Int.FromString(String.Replace($"{v}", a, c))
+Press(:oct, v) -> Octal(v)
+Press(:bksp, v) -> v / 10
+
+int Octal(int n)
+
+Octal(n) when n < 8 -> n
+Octal(n) -> Octal(n / 8) * 10 + n % 8
+
+list<Button> Buttons(string path)
+
+Buttons(path) ->
+    var text = Text(ValidateAs<string>(File.Read(path)))
+    var flat = String.Replace(String.Replace(String.Replace(text, "\r", " "), "\n", " "), "\t", " ")
+    var bare = String.Replace(String.Replace(flat, "[", " "), "]", " ")
+    [Parse(t) for t in String.Split(bare, " ") when t != ""]
+
+string Text(result<string, ValidationError> r)
+
+Text((:error, _)) -> raise :not_utf8
+Text(t) -> t
+
+Button Parse(string t)
+
+Parse("oct") -> :oct
+Parse("bksp") -> :bksp
+Parse(t) -> String.Split(t, "*") switch {
+    ["", a] => (:times, Int.FromString(a)),
+    _ => ParseOver(t)
+}
+
+Button ParseOver(string t)
+
+ParseOver(t) -> String.Split(t, "/") switch {
+    ["", a] => (:over, Int.FromString(a)),
+    _ => ParseSwap(t)
+}
+
+Button ParseSwap(string t)
+
+ParseSwap(t) -> String.Split(t, "->") switch {
+    [a, b] => (:swap, a, b),
+    _ => (:append, t)
+}

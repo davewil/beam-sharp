@@ -1,0 +1,51 @@
+module Solution
+
+public int PartOne(string path)
+PartOne(path) -> Travel(Colors(File.Read(path), []), 0, 0)
+
+public int PartTwo(string path)
+PartTwo(path) -> Greedy(Tally(Colors(File.Read(path), [])), 0, 0)
+
+// Colour letters as indices 0..5, in file order. Other bytes (newlines) are skipped.
+private list<int> Colors(binary b, list<int> acc)
+Colors(<<"r", rest>>, acc) -> Colors(rest, [0, ..acc])
+Colors(<<"o", rest>>, acc) -> Colors(rest, [1, ..acc])
+Colors(<<"y", rest>>, acc) -> Colors(rest, [2, ..acc])
+Colors(<<"g", rest>>, acc) -> Colors(rest, [3, ..acc])
+Colors(<<"b", rest>>, acc) -> Colors(rest, [4, ..acc])
+Colors(<<"v", rest>>, acc) -> Colors(rest, [5, ..acc])
+Colors(<<c:8, rest>>, acc) -> Colors(rest, acc)
+Colors(_, acc) -> List.Reverse(acc)
+
+// Distance from a waypoint of colour `at` to the next one of colour `to` (1..6).
+private int Distance(int at, int to)
+Distance(at, to) -> (to - at + 5) % 6 + 1
+
+private int Travel(list<int> program, int at, int total)
+Travel([], at, total) -> total
+Travel([c, ..rest], at, total) -> Travel(rest, c, total + Distance(at, c))
+
+private map<int, int> Tally(list<int> program)
+Tally(program) -> List.Fold(program, Map.FromList([]), (m, c) => Map.Update(m, c, 1, n => n + 1))
+
+private int Greedy(map<int, int> counts, int at, int total)
+Greedy(counts, at, total) -> Step(counts, at, total, Furthest(counts, at, 6))
+
+private int Step(map<int, int> counts, int at, int total, (:go, int, int) | :done next)
+Step(counts, at, total, :done) -> total
+Step(counts, at, total, (:go, c, d)) -> Greedy(Map.Update(counts, c, 0, n => n - 1), c, total + d)
+
+// The longest move still available: distance d lands on colour (at + d) % 6.
+private (:go, int, int) | :done Furthest(map<int, int> counts, int at, int d)
+Furthest(counts, at, <= 0) -> :done
+Furthest(counts, at, d) -> Pick(counts, at, d, (at + d) % 6)
+
+private (:go, int, int) | :done Pick(map<int, int> counts, int at, int d, int c)
+Pick(counts, at, d, c) -> Map.?Get(counts, c) switch {
+    :nothing => Furthest(counts, at, d - 1),
+    n => Available(counts, at, d, c, n)
+}
+
+private (:go, int, int) | :done Available(map<int, int> counts, int at, int d, int c, int n)
+Available(counts, at, d, c, > 0) -> (:go, c, d)
+Available(counts, at, d, c, <= 0) -> Furthest(counts, at, d - 1)

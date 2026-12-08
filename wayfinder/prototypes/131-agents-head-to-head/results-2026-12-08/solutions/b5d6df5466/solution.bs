@@ -1,0 +1,26 @@
+module Solution
+
+public int PartOne(string path)
+PartOne(path) -> ProductOfThree(Enum.SortBy(Counts(path), ((id, n)) => 0 - n))
+
+public int PartTwo(string path)
+PartTwo(path) -> ProductOfThree(Enum.SortBy(Counts(path), ((id, n)) => n))
+
+private list<(int, int)> Counts(string path)
+Counts(path) ->
+    var ids = [Int.FromString(l) for l in Lines(path)]
+    Map.ToList(List.Fold(ids, Map.FromList([]), (m, id) => Map.Update(m, id, 1, n => n + 1)))
+
+private int ProductOfThree(list<(int, int)> ranked)
+ProductOfThree([(a, _), (b, _), (c, _), .._]) -> a * b * c
+ProductOfThree(_) -> raise :fewer_than_three_ids
+
+private list<string> Lines(string path)
+Lines(path) -> String.Split(String.Replace(Text(File.Read(path)), "\r", ""), "\n") |> List.Filter(l => l != "")
+
+private string Text(binary b)
+Text(b) -> Utf8(ValidateAs<string>(b))
+
+private string Utf8(result<string, ValidationError> r)
+Utf8((:error, _)) -> raise :not_utf8
+Utf8(t)           -> t

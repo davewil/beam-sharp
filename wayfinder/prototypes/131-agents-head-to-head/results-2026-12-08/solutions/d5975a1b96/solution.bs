@@ -1,0 +1,53 @@
+module Solution
+
+// Each non-empty line is a program starting at red; the answers are summed
+// (the real input is a single program).
+
+public int PartOne(string path)
+PartOne(path) -> List.Sum([Travel(p, 0, 0) for p in Programs(File.Read(path))])
+
+public int PartTwo(string path)
+PartTwo(path) -> List.Sum([Greedy(Tally(p), 0, 0) for p in Programs(File.Read(path))])
+
+private list<list<int>> Programs(binary text)
+Programs(text) -> Parse(text, [], [])
+
+private list<list<int>> Parse(binary text, list<int> current, list<list<int>> done)
+Parse(<<"r", rest>>, cur, done)  -> Parse(rest, [0, ..cur], done)
+Parse(<<"o", rest>>, cur, done)  -> Parse(rest, [1, ..cur], done)
+Parse(<<"y", rest>>, cur, done)  -> Parse(rest, [2, ..cur], done)
+Parse(<<"g", rest>>, cur, done)  -> Parse(rest, [3, ..cur], done)
+Parse(<<"b", rest>>, cur, done)  -> Parse(rest, [4, ..cur], done)
+Parse(<<"v", rest>>, cur, done)  -> Parse(rest, [5, ..cur], done)
+Parse(<<"\n", rest>>, cur, done) -> Parse(rest, [], [List.Reverse(cur), ..done])
+Parse(<<_:8, rest>>, cur, done)  -> Parse(rest, cur, done)
+Parse(_, cur, done)              -> [List.Reverse(cur), ..done]
+
+// Distance from one color to the next waypoint of another, in 1..6.
+private int Distance(int from, int to)
+Distance(from, to) -> (to - from + 5) % 6 + 1
+
+private int Travel(list<int> program, int at, int total)
+Travel([], _, total)          -> total
+Travel([c, ..rest], at, total) -> Travel(rest, c, total + Distance(at, c))
+
+private map<int, int> Tally(list<int> program)
+Tally(program) -> List.Fold(program, Map.FromList([(0, 0)]), (counts, c) => Map.Update(counts, c, 1, n => n + 1))
+
+private int Greedy(map<int, int> counts, int at, int total)
+Greedy(counts, at, total) -> Pick(counts, at, 6) switch {
+    :nothing => total,
+    c        => Greedy(Map.Update(counts, c, 0, n => n - 1), c, total + Distance(at, c))
+}
+
+// The available color with the largest distance, trying 6 down to 1.
+private int | :nothing Pick(map<int, int> counts, int at, int d)
+Pick(_, _, d) when d <= 0 -> :nothing
+Pick(counts, at, d) -> Check(counts, at, d, (at + d) % 6)
+
+private int | :nothing Check(map<int, int> counts, int at, int d, int color)
+Check(counts, at, d, color) -> Map.?Get(counts, color) switch {
+    :nothing        => Pick(counts, at, d - 1),
+    n when n > 0    => color,
+    _               => Pick(counts, at, d - 1)
+}

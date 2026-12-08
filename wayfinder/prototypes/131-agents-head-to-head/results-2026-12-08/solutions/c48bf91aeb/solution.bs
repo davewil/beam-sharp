@@ -1,0 +1,41 @@
+module Solution
+
+public int PartOne(string path)
+PartOne(path) -> CountAligned(Load(path))
+
+public int PartTwo(string path)
+PartTwo(path) -> CountRotated(Load(path))
+
+private list<(int, int)> Load(string path)
+Load(path) -> Scan(File.Read(path), 0, 0, [])
+
+private list<(int, int)> Scan(binary data, int row, int col, list<(int, int)> acc)
+Scan(<<"#", rest>>, row, col, acc)  -> Scan(rest, row, col + 1, [(row, col), ..acc])
+Scan(<<"\n", rest>>, row, col, acc) -> Scan(rest, row + 1, 0, acc)
+Scan(<<"\r", rest>>, row, col, acc) -> Scan(rest, row, col, acc)
+Scan(<<c:8, rest>>, row, col, acc)  -> Scan(rest, row, col + 1, acc)
+Scan(_, _, _, acc)                  -> acc
+
+private int CountAligned(list<(int, int)> spots)
+CountAligned(spots) ->
+    var trees = Set.FromList(spots)
+    List.Sum([List.Sum([Aligned(trees, a, b) for b in spots]) for a in spots])
+
+private int Aligned(set<(int, int)> trees, (int, int) a, (int, int) b)
+Aligned(trees, (r, c), (r2, c2)) when r2 == r and c2 > c -> Both(trees, (r + c2 - c, c), (r + c2 - c, c2))
+Aligned(_, _, _)                                         -> 0
+
+// Each square is found once per edge, walking its edges in one direction.
+private int CountRotated(list<(int, int)> spots)
+CountRotated(spots) ->
+    var trees = Set.FromList(spots)
+    List.Sum([List.Sum([Rotated(trees, a, b) for b in spots]) for a in spots]) / 4
+
+private int Rotated(set<(int, int)> trees, (int, int) a, (int, int) b)
+Rotated(trees, (r, c), (r2, c2)) when r2 != r or c2 != c ->
+    Both(trees, (r2 + c2 - c, c2 - (r2 - r)), (r + c2 - c, c - (r2 - r)))
+Rotated(_, _, _) -> 0
+
+private int Both(set<(int, int)> trees, (int, int) p, (int, int) q)
+Both(trees, p, q) when Set.Has(trees, p) and Set.Has(trees, q) -> 1
+Both(_, _, _)                                                  -> 0

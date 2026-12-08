@@ -218,6 +218,60 @@ A harder task set, where answers can come out wrong, is what would test the half
 says the checker catches faults Elixir finds only at runtime. Here there were almost no such faults
 to catch.
 
+## Second run: the same design, 2026-12-08
+
+Same tasks, arms, model, caps and scoring, three runs per cell, in
+[`results-2026-12-08/`](../prototypes/131-agents-head-to-head/results-2026-12-08/manifest.json)
+beside the first. Its manifest records the commit, `bsc` and Claude Code versions and the docs'
+hashes. No run was capped, void or an infrastructure error, and no log shows a sandbox refusal.
+
+**What differed from the first run.**
+
+- **The sandbox.** The agents' programs ran sandboxed, the commands sat outside the agent's
+  directory and were named by full path, and the agent's environment was an allowlist.
+- **`bsc` and its docs.** `bsc` came from current master, which adds two features since the first
+  run: five standard operations allowed in a guard
+  ([ticket 132](132-a-standard-operation-in-a-guard.md)), and test declarations. `LANGUAGE.md`
+  gained 77 lines describing them. `IDIOMS.md` was not changed, so it still says a guard uses
+  "operators and comparisons only".
+- **Claude Code** was 2.1.339, against 2.1.333.
+
+| | Elixir | Gleam | B# cold | B# primed |
+|---|---|---|---|---|
+| Both answers right, first submission | 18 / 18 | 18 / 18 | 18 / 18 | 18 / 18 |
+| 1. Compiled at the first attempt | 18 (18) | 17 (9) | 17 (6) | 10 (8) |
+| 2. Versions to a correct answer, mean | 1.0 (1.0) | 1.1 (1.5) | 1.1 (2.2) | 1.6 (2.1) |
+| 3a. Versions the compiler refused | 0 (0) | 1 (9) | 2 (19) | 10 (17) |
+| 3b. Versions that crashed | 0 (0) | 0 (0) | 0 (1) | 0 (1) |
+| 4. Lines, median non-blank | 37 (36.5) | 72 (66.5) | 39 (44) | 49 (52) |
+| 5. One pass enough / account correct | 18 / 18 | 18 / 17 | 18 / 18 | 18 / 18 |
+| Model cost per run | $0.05 ($0.04) | $0.06 ($0.07) | $0.32 ($0.34) | $0.17 ($0.23) |
+| Wall time per run, median | 25 s (18 s) | 32 s (25 s) | 36 s (46 s) | 41 s (49 s) |
+
+The first run's figure is in brackets.
+
+**Where it differs, and why.**
+
+- **B# cold went from the most attempts to level with Gleam.** It averaged 1.1 versions against
+  2.2, and compiled at the first attempt 17 times against 6. Its distinct refusals fell from 25
+  (12 of them exhaustiveness) to 2: a function declared twice and a call with the wrong arity.
+- **The compiler explains almost none of it.** Every B# version the first run refused was
+  compiled again with today's `bsc`. 34 of the 36 are still refused, and the 2 now accepted are
+  primed versions with a `Set.Size` guard, which ticket 132 allowed. The cold arm's 19 refusals
+  are all still refusals. So the cold agents wrote different programs: their solutions use 22
+  `switch` expressions against 68, and 48 comprehensions against 20.
+- **Gleam moved the same way without any change to its compiler.** Gleam compiled first time 17
+  times against 9, and its calls before any solution file existed fell from 17 to 0. Elixir was
+  already at the floor.
+- **What made the agents change is not isolated.** The new Claude Code version, the sandboxed
+  commands named by full path, and run-to-run variation at three runs per cell all differ
+  together. Nothing in this run separates them.
+- **B# primed now trails B# cold.** It took 1.6 versions to cold's 1.1 and compiled first time 10
+  times to cold's 17. Five of its 12 distinct refusals are still calls in a guard: three to
+  `Map.Get`, which ticket 132 left refused, and two to the agent's own functions.
+
+![Six panels comparing the four arms in the second run](../prototypes/131-agents-head-to-head/results-2026-12-08/agents-head-to-head.svg)
+
 ## Decisions entry
 
 Not yet resolved.

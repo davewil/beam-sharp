@@ -1,0 +1,143 @@
+module Solution
+
+type Graph = map<int, set<int>>
+type Dist = map<int, int>
+type Point = (int, int)
+type Matrix = (int, int, int, int)
+type Pin = (int, Point)
+type Frame = (Dist, Dist, int)
+
+public int PartOne(string path)
+PartOne(path) ->
+    var g = Load(path)
+    var corners = Corners(g)
+    var dists = [Distances(g, c) for c in corners]
+    var side = Side(g, corners)
+    First(List.Filter(Map.Keys(g), k => IsMiddle(dists, k, side)))
+
+public string PartTwo(string path, string pinsPath)
+PartTwo(path, pinsPath) ->
+    var g = Load(path)
+    var corners = Corners(g)
+    var da = Distances(g, First(corners))
+    var side = Side(g, corners)
+    var adjacent = First(List.Filter(corners, c => Map.Get(da, c) == side))
+    var frame = (da, Distances(g, adjacent), side)
+    var (pins, target) = ParsePins(Lines(pinsPath))
+    var answers = List.Flatten([Answers(m, pins, frame, target) for m in Symmetries()])
+    Show(Set.ToList(Set.FromList(answers)))
+
+private string Show(list<Point> found)
+Show([(x, y)]) -> $"{x},{y}"
+Show(other)    -> raise (:not_unique, other)
+
+private int First(list<int> xs)
+First([x, ..]) -> x
+First([])      -> raise :empty
+
+private list<string> Lines(string path)
+Lines(path) -> Split(ValidateAs<string>(File.Read(path)))
+
+private list<string> Split(result<string, ValidationError> checked)
+Split((:error, _)) -> raise :not_text
+Split(text)        -> [l for l in String.Split(String.Replace(text, "\r", ""), "\n") when l != ""]
+
+private Graph Load(string path)
+Load(path) -> List.Fold(Lines(path), EmptyGraph(), (g, line) => AddLine(g, String.Split(line, "-")))
+
+private Graph EmptyGraph()
+EmptyGraph() -> Map.FromList([])
+
+private Graph AddLine(Graph g, list<string> parts)
+AddLine(g, [from, tos]) ->
+    var f = Int.FromString(from)
+    List.Fold(String.Split(tos, ","), g, (acc, t) => Link(acc, f, Int.FromString(t)))
+AddLine(_, _) -> raise :bad_line
+
+private Graph Link(Graph g, int a, int b)
+Link(g, a, b) -> AddEdge(AddEdge(g, a, b), b, a)
+
+private Graph AddEdge(Graph g, int a, int b)
+AddEdge(g, a, b) -> Map.Put(g, a, Set.Union(Neighbours(g, a), Set.FromList([b])))
+
+private set<int> Neighbours(Graph g, int a)
+Neighbours(g, a) -> Map.?Get(g, a) switch {
+    :nothing => Set.FromList([]),
+    s        => s
+}
+
+private list<int> Corners(Graph g)
+Corners(g) -> List.Filter(Map.Keys(g), k => Set.Size(Map.Get(g, k)) == 2)
+
+private Dist Distances(Graph g, int start)
+Distances(g, start) -> Bfs(g, [start], Map.FromList([(start, 0)]), 1)
+
+private Dist Bfs(Graph g, list<int> frontier, Dist seen, int d)
+Bfs(_, [], seen, _) -> seen
+Bfs(g, frontier, seen, d) ->
+    var (next, grown) = List.Fold(frontier, Start(seen), (st, n) => Expand(g, st, n, d))
+    Bfs(g, next, grown, d + 1)
+
+private (list<int>, Dist) Start(Dist seen)
+Start(seen) -> ([], seen)
+
+private (list<int>, Dist) Expand(Graph g, (list<int>, Dist) st, int n, int d)
+Expand(g, st, n, d) -> List.Fold(Set.ToList(Map.Get(g, n)), st, (acc, m) => Visit(acc, m, d))
+
+private (list<int>, Dist) Visit((list<int>, Dist) st, int m, int d)
+Visit((next, seen), m, d) when Map.Has(seen, m) -> (next, seen)
+Visit((next, seen), m, d) -> ([m, ..next], Map.Put(seen, m, d))
+
+// side length minus one: distance from a corner to its nearest other corner
+private int Side(Graph g, list<int> corners)
+Side(g, corners) ->
+    var a = First(corners)
+    var da = Distances(g, a)
+    First(List.Sort([Map.Get(da, c) for c in List.Filter(corners, c => c != a)]))
+
+// the middle light is exactly one side length from every corner
+private bool IsMiddle(list<Dist> dists, int k, int side)
+IsMiddle(dists, k, side) -> List.Length(List.Filter(dists, d => Map.Get(d, k) != side)) == 0
+
+// grid position of a light, from its distances to two adjacent corners
+private Point Local(Frame frame, int node)
+Local((da, db, side), node) ->
+    var p = Map.Get(da, node)
+    var q = Map.Get(db, node)
+    ((p - q + side) / 2, (p + q - side) / 2)
+
+private (list<Pin>, int) ParsePins(list<string> lines)
+ParsePins([one, two, three, target]) ->
+    ([ParsePin(String.Split(l, "-")) for l in [one, two, three]], Int.FromString(target))
+ParsePins(_) -> raise :bad_pins
+
+private Pin ParsePin(list<string> parts)
+ParsePin([id, coords]) -> (Int.FromString(id), Coords(String.Split(coords, ",")))
+ParsePin(_)            -> raise :bad_pin
+
+private Point Coords(list<string> parts)
+Coords([x, y]) -> (Int.FromString(x), Int.FromString(y))
+Coords(_)      -> raise :bad_coords
+
+private list<Matrix> Symmetries()
+Symmetries() -> [(1, 0, 0, 1), (-1, 0, 0, 1), (1, 0, 0, -1), (-1, 0, 0, -1),
+                 (0, 1, 1, 0), (0, -1, 1, 0), (0, 1, -1, 0), (0, -1, -1, 0)]
+
+private Point Turn(Matrix m, Point p)
+Turn((a, b, c, d), (x, y)) -> (a * x + b * y, c * x + d * y)
+
+// the translation that puts this pinned light on its coordinates
+private Point Offset(Matrix m, Frame frame, Pin pin)
+Offset(m, frame, (id, (px, py))) ->
+    var (x, y) = Turn(m, Local(frame, id))
+    (px - x, py - y)
+
+// the target's coordinates under one orientation, or nothing if the pins disagree
+private list<Point> Answers(Matrix m, list<Pin> pins, Frame frame, int target)
+Answers(m, pins, frame, target) ->
+    var offsets = Set.ToList(Set.FromList([Offset(m, frame, p) for p in pins]))
+    Shift(offsets, Turn(m, Local(frame, target)))
+
+private list<Point> Shift(list<Point> offsets, Point p)
+Shift([(ox, oy)], (x, y)) -> [(x + ox, y + oy)]
+Shift(_, _)               -> []

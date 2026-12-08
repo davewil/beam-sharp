@@ -1,0 +1,69 @@
+module Solution
+
+using :erlang {
+    int band(int a, int b)
+    int bor(int a, int b)
+    int bxor(int a, int b)
+    int bsl(int a, int n)
+    int bsr(int a, int n)
+}
+
+public int PartOne(string path)
+PartOne(path) -> List.Sum([Shortest(line) for line in Lines(path)])
+
+public int PartTwo(string path)
+PartTwo(path) -> Shortest(List.Fold(Lines(path), "", (acc, line) => $"{acc}{line}"))
+
+private list<string> Lines(string path)
+Lines(path) ->
+    String.Split(String.Replace(Text(File.Read(path)), "\r", ""), "\n") |> List.Filter(l => l != "")
+
+private string Text(binary b)
+Text(b) -> Utf8(ValidateAs<string>(b))
+
+private string Utf8(result<string, ValidationError> r)
+Utf8((:error, _)) -> raise :not_utf8
+Utf8(t)           -> t
+
+// The fewest instructions for one barcode: the smallest period with no color clash.
+private int Shortest(binary code)
+Shortest(code) -> Scan(code, 0, 0, Map.FromList([]))
+
+// colors maps each color to a bitmask of its positions; known is the union of those masks.
+// 63 is '?'.
+private int Scan(binary code, int length, int known, map<int, int> colors)
+Scan(<<63:8, rest>>, length, known, colors) -> Scan(rest, length + 1, known, colors)
+Scan(<<c:8, rest>>, length, known, colors) ->
+    var bit = :erlang.bsl(1, length)
+    Scan(rest, length + 1, :erlang.bor(known, bit),
+         Map.Update(colors, c, bit, mask => :erlang.bor(mask, bit)))
+Scan(_, length, known, colors) ->
+    var pairs = [(mask, :erlang.bxor(known, mask)) for mask in Map.Values(colors)]
+    Search(1, length, pairs)
+
+private int Search(int period, int length, list<(int, int)> pairs)
+Search(period, length, pairs) when period >= length -> period
+Search(period, length, pairs) -> Try(Fits(period, period, length, pairs), period, length, pairs)
+
+private int Try(bool fits, int period, int length, list<(int, int)> pairs)
+Try(true, period, length, pairs)  -> period
+Try(false, period, length, pairs) -> Search(period + 1, length, pairs)
+
+// No two positions a multiple of period apart may hold different colors.
+private bool Fits(int distance, int period, int length, list<(int, int)> pairs)
+Fits(distance, period, length, pairs) when distance >= length -> true
+Fits(distance, period, length, pairs) ->
+    Next(Clashes(distance, pairs), distance, period, length, pairs)
+
+private bool Next(bool clash, int distance, int period, int length, list<(int, int)> pairs)
+Next(true, distance, period, length, pairs)  -> false
+Next(false, distance, period, length, pairs) -> Fits(distance + period, period, length, pairs)
+
+// Each pair is (positions of one color, positions of all other colors).
+private bool Clashes(int distance, list<(int, int)> pairs)
+Clashes(distance, []) -> false
+Clashes(distance, [(mine, others), ..rest]) ->
+    :erlang.band(mine, :erlang.bsr(others, distance)) switch {
+        0 => Clashes(distance, rest),
+        _ => true
+    }

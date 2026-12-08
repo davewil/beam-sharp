@@ -1,0 +1,74 @@
+module Solution
+
+public int PartOne(string path)
+PartOne(path) -> List.Sum([Aligned(block) for block in Blocks(path)])
+
+public int PartTwo(string path)
+PartTwo(path) -> List.Sum([Rotated(block) for block in Blocks(path)])
+
+// Blank lines separate independent maps; a single map is one block.
+private list<string> Blocks(string path)
+Blocks(path) -> String.Split(String.Replace(Text(File.Read(path)), "\r", ""), "\n\n")
+
+private string Text(binary b)
+Text(b) -> Utf8(ValidateAs<string>(b))
+
+private string Utf8(result<string, ValidationError> r)
+Utf8((:error, _)) -> raise :not_utf8
+Utf8(t)           -> t
+
+private list<(int, int)> Trees(string block)
+Trees(block) ->
+    List.Fold(Enum.WithIndex(String.Split(block, "\n")), [], (acc, (line, y)) => Scan(line, 0, y, acc))
+
+private list<(int, int)> Scan(binary line, int x, int y, list<(int, int)> acc)
+Scan(<<"#", rest>>, x, y, acc) -> Scan(rest, x + 1, y, [(x, y), ..acc])
+Scan(<<_:8, rest>>, x, y, acc) -> Scan(rest, x + 1, y, acc)
+Scan(_, _, _, acc)             -> acc
+
+// A coordinate as one integer; the stride is far wider than any map.
+private int Key(int x, int y)
+Key(x, y) -> y * 1000000 + x
+
+private set<int> Index(list<(int, int)> trees)
+Index(trees) -> Set.FromList([Key(x, y) for (x, y) in trees])
+
+// Each aligned square is counted once, from its top edge.
+private int Aligned(string block)
+Aligned(block) ->
+    var trees = Trees(block)
+    var index = Index(trees)
+    var rows = List.Fold(trees, Map.FromList([]), (m, (x, y)) => Map.Update(m, y, [x], xs => [x, ..xs]))
+    List.Fold(Map.ToList(rows), 0, (acc, (y, xs)) => acc + Row(xs, y, index, 0))
+
+private int Row(list<int> xs, int y, set<int> index, int count)
+Row([], _, _, count) -> count
+Row([x, ..rest], y, index, count) ->
+    Row(rest, y, index, List.Fold(rest, count, (n, other) => n + Below(x, other, y, index)))
+
+private int Below(int a, int b, int y, set<int> index)
+Below(a, b, y, index) when a > b -> Square(a - b, 0, (b, y), index)
+Below(a, b, y, index)            -> Square(b - a, 0, (a, y), index)
+
+// Every square has exactly one edge whose direction has dx > 0 and dy >= 0.
+private int Rotated(string block)
+Rotated(block) ->
+    var trees = Trees(block)
+    var index = Index(trees)
+    List.Fold(trees, 0, (total, p) => List.Fold(trees, total, (n, q) => n + Edge(p, q, index)))
+
+private int Edge((int, int) p, (int, int) q, set<int> index)
+Edge((px, py), (qx, qy), index) when qx > px and qy >= py -> Square(qx - px, qy - py, (px, py), index)
+Edge(_, _, _) -> 0
+
+// 1 if the edge from (x, y) along (dx, dy) has both opposite corners, else 0.
+private int Square(int dx, int dy, (int, int) start, set<int> index)
+Square(dx, dy, (x, y), index) ->
+    Both(Set.Has(index, Key(x - dy, y + dx)), index, Key(x + dx - dy, y + dy + dx))
+
+private int Both(bool first, set<int> index, int second)
+Both(false, _, _) -> 0
+Both(true, index, second) -> Set.Has(index, second) switch {
+    true  => 1,
+    false => 0
+}

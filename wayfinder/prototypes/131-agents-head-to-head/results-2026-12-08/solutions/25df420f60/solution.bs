@@ -1,0 +1,83 @@
+module Solution
+
+type Button = (:append, string) | (:mul, int) | (:div, int) | (:swap, string, string) | :oct | :bksp
+
+public int PartOne(string path)
+PartOne(path) -> Enum.Sum(Set.ToList(Within(Buttons(path), [0], Set.FromList([0]), 3)))
+
+public int PartTwo(string path)
+PartTwo(path) -> Enum.Sum(Set.ToList(Closure(Buttons(path), [0], Set.FromList([0]))))
+
+// Breadth-first, a fixed number of presses.
+private set<int> Within(list<Button> buttons, list<int> frontier, set<int> seen, int presses)
+Within(_, _, seen, 0) -> seen
+Within(buttons, frontier, seen, presses) ->
+    var found = [Press(b, v) for v in frontier for b in buttons]
+    var fresh = Unseen(found, seen)
+    Within(buttons, fresh, Set.Union(seen, Set.FromList(fresh)), presses - 1)
+
+// The distinct values not met before.
+private list<int> Unseen(list<int> found, set<int> seen)
+Unseen(found, seen) -> Set.ToList(Set.FromList([n for n in found when Set.Has(seen, n) == false]))
+
+// Breadth-first until nothing new appears, with the four-digit screen.
+private set<int> Closure(list<Button> buttons, list<int> frontier, set<int> seen)
+Closure(_, [], seen) -> seen
+Closure(buttons, frontier, seen) ->
+    var found = [Limited(v, Press(b, v)) for v in frontier for b in buttons]
+    var fresh = Unseen(found, seen)
+    Closure(buttons, fresh, Set.Union(seen, Set.FromList(fresh)))
+
+private int Limited(int before, int after)
+Limited(before, after) when after > 9999 -> before
+Limited(_, after) -> after
+
+private int Press(Button button, int value)
+Press((:append, digits), 0) -> Int.FromString(digits)
+Press((:append, digits), v) -> Int.FromString($"{v}{digits}")
+Press((:mul, n), v) -> v * n
+Press((:div, n), v) -> v / n
+Press((:swap, from, to), v) -> Number(String.Replace($"{v}", from, to))
+Press(:oct, v) -> Octal(v, 1, 0)
+Press(:bksp, v) -> v / 10
+
+private int Number(string text)
+Number("") -> 0
+Number(text) -> Int.FromString(text)
+
+// The octal digits of a number, read as a decimal number.
+private int Octal(int n, int place, int total)
+Octal(0, _, total) -> total
+Octal(n, place, total) -> Octal(n / 8, place * 10, total + (n % 8) * place)
+
+private list<Button> Buttons(string path)
+Buttons(path) ->
+    var text = Text(ValidateAs<string>(File.Read(path)))
+    var flat = text
+        |> String.Replace("\r", " ")
+        |> String.Replace("\n", " ")
+        |> String.Replace("\t", " ")
+        |> String.Replace("[", " ")
+        |> String.Replace("]", " ")
+    [Parse(t) for t in String.Split(flat, " ") when t != ""]
+
+private string Text(result<string, ValidationError> checked)
+Text((:error, _)) -> raise :not_text
+Text(text) -> text
+
+private Button Parse(string token)
+Parse("oct") -> :oct
+Parse("bksp") -> :bksp
+Parse(token) -> Swap(String.Split(token, "->"), token)
+
+private Button Swap(list<string> parts, string token)
+Swap([from, to], _) -> (:swap, from, to)
+Swap(_, token) -> Times(String.Split(token, "*"), token)
+
+private Button Times(list<string> parts, string token)
+Times(["", n], _) -> (:mul, Int.FromString(n))
+Times(_, token) -> Over(String.Split(token, "/"), token)
+
+private Button Over(list<string> parts, string token)
+Over(["", n], _) -> (:div, Int.FromString(n))
+Over(_, token) -> (:append, token)

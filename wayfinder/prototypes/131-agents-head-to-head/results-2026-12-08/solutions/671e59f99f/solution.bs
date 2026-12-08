@@ -1,0 +1,129 @@
+module Solution
+
+public int PartOne(string path)
+PartOne(path) ->
+    var adj = Graph(Lines(path))
+    var dists = [Distances(adj, c) for c in Corners(adj)]
+    Single(List.Filter(Map.Keys(adj), k => Equidistant(dists, k)))
+
+public string PartTwo(string path, string pinsPath)
+PartTwo(path, pinsPath) -> Solve(Graph(Lines(path)), Lines(pinsPath))
+
+private string Solve(map<int, list<int>> adj, list<string> pinLines)
+Solve(adj, [p1, p2, p3, target]) ->
+    var corners = Corners(adj)
+    var a = Head(corners)
+    var da = Distances(adj, a)
+    var others = Enum.SortBy(List.Filter(corners, c => c != a), c => Map.Get(da, c))
+    var b = Head(others)
+    var db = Distances(adj, b)
+    var side = Map.Get(da, b)
+    var pins = [Located(Pin(p), da, db, side) for p in [p1, p2, p3]]
+    var t = Local(da, db, side, Int.FromString(target))
+    var turns = [(1, 0, 0, 1), (-1, 0, 0, 1), (1, 0, 0, -1), (-1, 0, 0, -1),
+                 (0, 1, 1, 0), (0, -1, 1, 0), (0, 1, -1, 0), (0, -1, -1, 0)]
+    Answer([Place(m, pins, t) for m in turns])
+Solve(_, _) -> raise :bad_pins
+
+private string Answer(list<option<(int, int)>> found)
+Answer([(x, y), ..]) -> $"{x},{y}"
+Answer([:nothing, ..rest]) -> Answer(rest)
+Answer([]) -> raise :no_orientation
+
+private option<(int, int)> Place((int, int, int, int) m, list<((int, int), (int, int))> pins, (int, int) t)
+Place(m, [(p, w), ..rest], t) ->
+    var offset = Minus(w, Turn(m, p))
+    var fits = List.Filter(rest, pin => Fits(m, offset, pin))
+    (List.Length(fits) == List.Length(rest)) switch {
+        true  => Plus(offset, Turn(m, t)),
+        false => :nothing
+    }
+Place(_, [], _) -> :nothing
+
+private bool Fits((int, int, int, int) m, (int, int) offset, ((int, int), (int, int)) pin)
+Fits(m, offset, (p, w)) -> Plus(offset, Turn(m, p)) == w
+
+private (int, int) Turn((int, int, int, int) m, (int, int) p)
+Turn((a, b, c, d), (u, v)) -> (a * u + b * v, c * u + d * v)
+
+private (int, int) Plus((int, int) p, (int, int) q)
+Plus((a, b), (c, d)) -> (a + c, b + d)
+
+private (int, int) Minus((int, int) p, (int, int) q)
+Minus((a, b), (c, d)) -> (a - c, b - d)
+
+private (int, (int, int)) Pin(string line)
+Pin(line) -> PinParts(String.Split(line, "-"))
+
+private (int, (int, int)) PinParts(list<string> parts)
+PinParts([id, at]) -> (Int.FromString(id), Point(String.Split(at, ",")))
+PinParts(_) -> raise :bad_pin
+
+private (int, int) Point(list<string> parts)
+Point([x, y]) -> (Int.FromString(x), Int.FromString(y))
+Point(_) -> raise :bad_point
+
+private ((int, int), (int, int)) Located((int, (int, int)) pin, map<int, int> da, map<int, int> db, int side)
+Located((id, world), da, db, side) -> (Local(da, db, side, id), world)
+
+private (int, int) Local(map<int, int> da, map<int, int> db, int side, int id)
+Local(da, db, side, id) ->
+    var a = Map.Get(da, id)
+    var u = (a - Map.Get(db, id) + side) / 2
+    (u, a - u)
+
+private int Head(list<int> xs)
+Head([x, ..]) -> x
+Head([]) -> raise :empty
+
+private int Single(list<int> xs)
+Single([x]) -> x
+Single(_) -> raise :no_unique_middle
+
+private bool Equidistant(list<map<int, int>> dists, int k)
+Equidistant(dists, k) -> Same([Map.Get(d, k) for d in dists])
+
+private bool Same(list<int> xs)
+Same([x, ..rest]) -> List.Length(List.Filter(rest, y => y != x)) == 0
+Same([]) -> false
+
+private list<int> Corners(map<int, list<int>> adj)
+Corners(adj) -> List.Filter(Map.Keys(adj), k => List.Length(Map.Get(adj, k)) == 2)
+
+private map<int, int> Distances(map<int, list<int>> adj, int start)
+Distances(adj, start) -> Search(adj, [start], 1, Map.FromList([(start, 0)]))
+
+private map<int, int> Search(map<int, list<int>> adj, list<int> frontier, int depth, map<int, int> seen)
+Search(_, [], _, seen) -> seen
+Search(adj, frontier, depth, seen) ->
+    var (next, grown) = List.Fold(frontier, ([], seen), (acc, node) => Expand(acc, Map.Get(adj, node), depth))
+    Search(adj, next, depth + 1, grown)
+
+private (list<int>, map<int, int>) Expand((list<int>, map<int, int>) acc, list<int> neighbours, int depth)
+Expand(acc, neighbours, depth) -> List.Fold(neighbours, acc, (state, n) => Visit(state, n, depth))
+
+private (list<int>, map<int, int>) Visit((list<int>, map<int, int>) state, int n, int depth)
+Visit((next, seen), n, depth) when Map.Has(seen, n) -> (next, seen)
+Visit((next, seen), n, depth) -> ([n, ..next], Map.Put(seen, n, depth))
+
+private map<int, list<int>> Graph(list<string> lines)
+Graph(lines) -> List.Fold(lines, Map.FromList([]), (adj, line) => AddLine(adj, String.Split(line, "-")))
+
+private map<int, list<int>> AddLine(map<int, list<int>> adj, list<string> parts)
+AddLine(adj, [id, targets]) ->
+    var from = Int.FromString(id)
+    List.Fold(String.Split(targets, ","), adj, (acc, t) => Connect(acc, from, Int.FromString(t)))
+AddLine(_, _) -> raise :bad_line
+
+private map<int, list<int>> Connect(map<int, list<int>> adj, int a, int b)
+Connect(adj, a, b) -> Arc(Arc(adj, a, b), b, a)
+
+private map<int, list<int>> Arc(map<int, list<int>> adj, int a, int b)
+Arc(adj, a, b) -> Map.Update(adj, a, [b], old => [b, ..old])
+
+private list<string> Lines(string path)
+Lines(path) -> Split(ValidateAs<string>(File.Read(path)))
+
+private list<string> Split(result<string, ValidationError> checked)
+Split((:error, _)) -> raise :not_text
+Split(text) -> List.Filter(String.Split(String.Replace(text, "\r", ""), "\n"), l => l != "")

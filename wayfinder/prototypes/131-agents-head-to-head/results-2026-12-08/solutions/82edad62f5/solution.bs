@@ -1,0 +1,62 @@
+module Solution
+
+type Button = (:append, string) | (:mul, int) | (:div, int) | (:replace, string, string) | :oct | :bksp
+
+public int PartOne(string path)
+PartOne(path) ->
+    var buttons = Load(path)
+    Total(Search(buttons, [0], Set.FromList([0]), 3, n => true))
+
+public int PartTwo(string path)
+PartTwo(path) ->
+    var buttons = Load(path)
+    Total(Search(buttons, [0], Set.FromList([0]), -1, n => n <= 9999))
+
+private int Total(set<int> seen)
+Total(seen) -> List.Sum(Set.ToList(seen))
+
+// Breadth-first search. A negative depth never reaches zero, so it is unlimited.
+private set<int> Search(list<Button> buttons, list<int> frontier, set<int> seen, int depth, fn(int) -> bool fits)
+Search(_, [], seen, _, _) -> seen
+Search(_, _, seen, 0, _) -> seen
+Search(buttons, frontier, seen, depth, fits) ->
+    var reached = [Press(b, v) for v in frontier for b in buttons]
+    var fresh = Set.ToList(Set.FromList([n for n in reached when Set.Has(seen, n) == false]))
+    var next = List.Filter(fresh, fits)
+    Search(buttons, next, Set.Union(seen, Set.FromList(next)), depth - 1, fits)
+
+private int Press(Button button, int v)
+Press((:append, a), v) -> Int.FromString($"{v}{a}")
+Press((:mul, a), v) -> v * a
+Press((:div, a), v) -> v / a
+Press((:replace, a, b), v) -> Int.FromString(String.Replace($"{v}", a, b))
+Press(:oct, v) -> Octal(v)
+Press(:bksp, v) -> v / 10
+
+private int Octal(int n)
+Octal(n) when n < 8 -> n
+Octal(n) -> Octal(n / 8) * 10 + n % 8
+
+private list<Button> Load(string path)
+Load(path) -> Parse(ValidateAs<string>(File.Read(path)))
+
+private list<Button> Parse(result<string, ValidationError> checked)
+Parse((:error, _)) -> raise :not_text
+Parse(text) ->
+    var clean = text
+        |> String.Replace("\n", " ")
+        |> String.Replace("\r", " ")
+        |> String.Replace("\t", " ")
+        |> String.Replace("[", " ")
+        |> String.Replace("]", " ")
+    [ParseButton(t) for t in String.Split(clean, " ") when t != ""]
+
+private Button ParseButton(string token)
+ParseButton("oct") -> :oct
+ParseButton("bksp") -> :bksp
+ParseButton(<<"*", a>>) -> (:mul, Int.FromString(a))
+ParseButton(<<"/", a>>) -> (:div, Int.FromString(a))
+ParseButton(token) -> String.Split(token, "->") switch {
+    [a, b] => (:replace, a, b),
+    _      => (:append, token)
+}

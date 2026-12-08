@@ -1,0 +1,114 @@
+[
+ {
+  "runid": "1d6eac4b61",
+  "arm": "bs-primed",
+  "day": 6,
+  "line": 116,
+  "message": "Solve calls Fits in a guard",
+  "class": "guard calls a function"
+ },
+ {
+  "runid": "25df420f60",
+  "arm": "bs-primed",
+  "day": 5,
+  "line": 16,
+  "message": "beam-sharp has no `!`",
+  "class": "other type or form refusal"
+ },
+ {
+  "runid": "25df420f60",
+  "arm": "bs-primed",
+  "day": 5,
+  "line": 15,
+  "message": "syntax error before: ','",
+  "class": "syntax"
+ },
+ {
+  "runid": "3bddc48128",
+  "arm": "bs-primed",
+  "day": 6,
+  "line": 70,
+  "message": "Survey calls Map.Get in a guard",
+  "class": "guard calls a function"
+ },
+ {
+  "runid": "3bddc48128",
+  "arm": "bs-primed",
+  "day": 6,
+  "line": 86,
+  "message": "Middle calls Map.Get in a guard",
+  "class": "guard calls a function"
+ },
+ {
+  "runid": "4a02ff09e3",
+  "arm": "bs-primed",
+  "day": 4,
+  "line": 26,
+  "message": "Known discards cases the compiler can name",
+  "class": "exhaustiveness"
+ },
+ {
+  "runid": "54074ee80f",
+  "arm": "bs-primed",
+  "day": 5,
+  "line": 22,
+  "message": "syntax error before: ','",
+  "class": "syntax"
+ },
+ {
+  "runid": "54074ee80f",
+  "arm": "bs-primed",
+  "day": 5,
+  "line": 35,
+  "message": "beam-sharp has no `not`",
+  "class": "other type or form refusal"
+ },
+ {
+  "runid": "56e30cace6",
+  "arm": "bs-cold",
+  "day": 6,
+  "line": 33,
+  "message": "Head/1 is declared more than once",
+  "class": "other type or form refusal"
+ },
+ {
+  "runid": "578f4e62ec",
+  "arm": "bs-cold",
+  "day": 6,
+  "line": 12,
+  "message": "PartOne calls Side with 2 arguments, and it takes 1",
+  "class": "other type or form refusal"
+ },
+ {
+  "runid": "5e2c64579f",
+  "arm": "bs-primed",
+  "day": 3,
+  "line": 44,
+  "message": "Both discards cases the compiler can name",
+  "class": "exhaustiveness"
+ },
+ {
+  "runid": "72c08ac2d6",
+  "arm": "bs-primed",
+  "day": 3,
+  "line": 20,
+  "message": "Scan discards cases the compiler can name",
+  "class": "exhaustiveness"
+ },
+ {
+  "runid": "9daf4343fc",
+  "arm": "bs-primed",
+  "day": 6,
+  "line": 36,
+  "message": "Place calls Shift in a guard",
+  "class": "guard calls a function"
+ },
+ {
+  "runid": "9daf4343fc",
+  "arm": "bs-primed",
+  "day": 6,
+  "line": 77,
+  "message": "Layout calls Map.Get in a guard",
+  "class": "guard calls a function"
+ }
+]

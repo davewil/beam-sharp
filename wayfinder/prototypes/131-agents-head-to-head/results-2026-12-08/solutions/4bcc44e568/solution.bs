@@ -1,0 +1,44 @@
+module Solution
+
+public int PartOne(string path)
+PartOne(path) -> List.Sum([Shortest(Codes(line), 1) for line in Lines(path) when line != ""])
+
+public int PartTwo(string path)
+PartTwo(path) -> Shortest(Codes(Joined(path)), 1)
+
+private string Joined(string path)
+Joined(path) -> Join(Lines(path), "")
+
+private string Join(list<string> lines, string acc)
+Join([], acc)               -> acc
+Join([line, ..rest], acc)   -> Join(rest, $"{acc}{line}")
+
+private list<string> Lines(string path)
+Lines(path) -> SplitLines(ValidateAs<string>(File.Read(path)))
+
+private list<string> SplitLines(result<string, ValidationError> checked)
+SplitLines((:error, _)) -> raise :not_text
+SplitLines(text)        -> String.Split(String.Replace(text, "\r", ""), "\n")
+
+private list<int> Codes(binary text)
+Codes(<<c:8, rest>>) -> [c, ..Codes(rest)]
+Codes(_)             -> []
+
+// Smallest period at which no two known colors in the same slot disagree.
+private int Shortest(list<int> codes, int period)
+Shortest(codes, period) -> Fits(codes, period, 0, Map.FromList([])) switch {
+    true  => period,
+    false => Shortest(codes, period + 1)
+}
+
+private bool Fits(list<int> codes, int period, int index, map<int, int> slots)
+Fits([], _, _, _)                       -> true
+Fits([63, ..rest], period, index, slots) -> Fits(rest, period, index + 1, slots)
+Fits([c, ..rest], period, index, slots) -> Map.?Get(slots, index % period) switch {
+    :nothing => Fits(rest, period, index + 1, Map.Put(slots, index % period, c)),
+    seen     => Agrees(seen == c, rest, period, index, slots)
+}
+
+private bool Agrees(bool same, list<int> rest, int period, int index, map<int, int> slots)
+Agrees(true, rest, period, index, slots) -> Fits(rest, period, index + 1, slots)
+Agrees(false, _, _, _, _)                -> false

@@ -1,0 +1,48 @@
+module Solution
+
+public int PartOne(string path)
+PartOne(path) -> Lines(File.Read(path), 0, [], 0)
+
+public int PartTwo(string path)
+PartTwo(path) -> Whole(File.Read(path), 0, [])
+
+// One barcode per line. i is the position in the current line.
+private int Lines(binary data, int i, list<(int, int)> known, int total)
+Lines(<<c:8, rest>>, i, known, total) -> c switch {
+    10 => Lines(rest, 0, [], total + Cost(i, known)),
+    13 => Lines(rest, i, known, total),
+    63 => Lines(rest, i + 1, known, total),
+    x  => Lines(rest, i + 1, [(i, x), ..known], total)
+}
+Lines(_, i, known, total) -> total + Cost(i, known)
+
+// The whole document is one barcode.
+private int Whole(binary data, int i, list<(int, int)> known)
+Whole(<<c:8, rest>>, i, known) -> c switch {
+    10 => Whole(rest, i, known),
+    13 => Whole(rest, i, known),
+    63 => Whole(rest, i + 1, known),
+    x  => Whole(rest, i + 1, [(i, x), ..known])
+}
+Whole(_, i, known) -> Cost(i, List.Reverse(known))
+
+private int Cost(int length, list<(int, int)> known)
+Cost(0, _)          -> 0
+Cost(length, known) -> Shortest(known, 1)
+
+// Terminates: a period of the full length never conflicts.
+private int Shortest(list<(int, int)> known, int p)
+Shortest(known, p) -> Fits(known, p, Map.FromList([])) switch {
+    true  => p,
+    false => Shortest(known, p + 1)
+}
+
+private bool Fits(list<(int, int)> known, int p, map<int, int> seen)
+Fits([], _, _) -> true
+Fits([(i, c), ..rest], p, seen) when p != 0 -> Place(Map.?Get(seen, i % p), i % p, c, rest, p, seen)
+Fits(_, _, _) -> false
+
+private bool Place(option<int> held, int slot, int c, list<(int, int)> rest, int p, map<int, int> seen)
+Place(:nothing, slot, c, rest, p, seen) -> Fits(rest, p, Map.Put(seen, slot, c))
+Place(d, _, c, rest, p, seen) when d == c -> Fits(rest, p, seen)
+Place(_, _, _, _, _, _) -> false

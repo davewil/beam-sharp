@@ -1,0 +1,29 @@
+module Solution
+
+public int PartOne(string path)
+PartOne(path) -> Product(Enum.SortBy(Counts(path), Descending))
+
+public int PartTwo(string path)
+PartTwo(path) -> Product(Enum.SortBy(Counts(path), Ascending))
+
+list<(int, int)> Counts(string path)
+Counts(path) -> Tally(Lines(ValidateAs<string>(File.Read(path))))
+
+list<string> Lines(result<string, ValidationError> checked)
+Lines((:error, _)) -> raise :not_text
+Lines(text)        -> String.Split(String.Replace(text, "\r\n", "\n"), "\n")
+
+list<(int, int)> Tally(list<string> lines)
+Tally(lines) ->
+    var ids = [Int.FromString(line) for line in lines when line != ""]
+    Map.ToList(List.Fold(ids, Map.FromList([]), (counts, id) => Map.Update(counts, id, 1, n => n + 1)))
+
+int Ascending((int, int) entry)
+Ascending((_, count)) -> count
+
+int Descending((int, int) entry)
+Descending((_, count)) -> 0 - count
+
+int Product(list<(int, int)> ranked)
+Product([(a, _), (b, _), (c, _), ..]) -> a * b * c
+Product(_)                            -> raise :fewer_than_three_ids

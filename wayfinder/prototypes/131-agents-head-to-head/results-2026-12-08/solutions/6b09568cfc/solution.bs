@@ -1,0 +1,46 @@
+module Solution
+
+public int PartOne(string path)
+PartOne(path) -> Travel(Program(File.Read(path), []), 0, 0)
+
+public int PartTwo(string path)
+PartTwo(path) ->
+    var program = Program(File.Read(path), [])
+    var counts = Map.FromList([(0, 0), (1, 0), (2, 0), (3, 0), (4, 0), (5, 0)])
+    Greedy(Tally(program, counts), 0, 6, 0)
+
+// Colours are numbered r=0, o=1, y=2, g=3, b=4, v=5. Other bytes (newlines) are skipped.
+// The list comes out reversed, so it is turned back at the end.
+private list<int> Program(binary text, list<int> acc)
+Program(<<c:8, rest>>, acc) -> Program(rest, Add(c, acc))
+Program(_, acc)             -> List.Reverse(acc)
+
+private list<int> Add(int c, list<int> acc)
+Add(114, acc) -> [0, ..acc]
+Add(111, acc) -> [1, ..acc]
+Add(121, acc) -> [2, ..acc]
+Add(103, acc) -> [3, ..acc]
+Add(98, acc)  -> [4, ..acc]
+Add(118, acc) -> [5, ..acc]
+Add(_, acc)   -> acc
+
+private int Travel(list<int> program, int at, int total)
+Travel([], _, total) -> total
+Travel([c, ..rest], at, total) ->
+    var d = (c - at + 11) % 6 + 1
+    Travel(rest, c, total + d)
+
+private map<int, int> Tally(list<int> program, map<int, int> counts)
+Tally([], counts) -> counts
+Tally([c, ..rest], counts) -> Tally(rest, Map.Put(counts, c, Map.Get(counts, c) + 1))
+
+// Try distances from 6 down to 1; take the first whose colour is still available.
+// Reaching 0 means no instructions are left.
+private int Greedy(map<int, int> counts, int at, int d, int total)
+Greedy(counts, at, d, total) when d <= 0 -> total
+Greedy(counts, at, d, total) when d > 0 ->
+    var c = (at + d) % 6
+    Map.Get(counts, c) switch {
+        n when n > 0 => Greedy(Map.Put(counts, c, n - 1), c, 6, total + d),
+        _            => Greedy(counts, at, d - 1, total)
+    }

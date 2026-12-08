@@ -1,0 +1,162 @@
+module Solution
+
+type Graph = map<int, list<int>>
+type Dists = map<int, int>
+type Point = (int, int)
+
+public int PartOne(string path)
+PartOne(path) ->
+    var g = Build(Lines(path))
+    var corners = Corners(g)
+    var fields = [Bfs(g, c) for c in corners]
+    Single(Map.Keys(g), fields, Side(g, corners))
+
+public string PartTwo(string path, string pinsPath)
+PartTwo(path, pinsPath) ->
+    var g = Build(Lines(path))
+    Place(g, Corners(g), Lines(pinsPath))
+
+// ---- input ----
+
+private list<string> Lines(string path)
+Lines(path) -> NonEmpty(ValidateAs<string>(File.Read(path)))
+
+private list<string> NonEmpty(result<string, ValidationError> checked)
+NonEmpty((:error, _)) -> raise :not_text
+NonEmpty(text) -> [l for l in String.Split(String.Replace(text, "\r\n", "\n"), "\n") when l != ""]
+
+private Graph Build(list<string> lines)
+Build(lines) -> List.Fold(lines, Map.FromList([]), (g, line) => AddLine(g, String.Split(line, "-")))
+
+private Graph AddLine(Graph g, list<string> parts)
+AddLine(g, [from, tos]) -> AddAll(g, Int.FromString(from), [Int.FromString(t) for t in String.Split(tos, ",")])
+AddLine(_, _) -> raise :bad_line
+
+private Graph AddAll(Graph g, int a, list<int> bs)
+AddAll(g, _, []) -> g
+AddAll(g, a, [b, ..rest]) -> AddAll(Link(Link(g, a, b), b, a), a, rest)
+
+private Graph Link(Graph g, int a, int b)
+Link(g, a, b) -> Map.Update(g, a, [b], ns => Include(ns, b))
+
+private list<int> Include(list<int> ns, int b)
+Include(ns, b) -> List.Contains(ns, b) switch {
+    true  => ns,
+    false => [b, ..ns]
+}
+
+// ---- distances ----
+
+private list<int> Corners(Graph g)
+Corners(g) -> [k for (k, ns) in Map.ToList(g) when List.Length(ns) == 2]
+
+private Dists Bfs(Graph g, int start)
+Bfs(g, start) -> Spread(g, [start], 1, Map.Put(Map.FromList([]), start, 0))
+
+private Dists Spread(Graph g, list<int> frontier, int d, Dists seen)
+Spread(_, [], _, seen) -> seen
+Spread(g, frontier, d, seen) ->
+    var (next, marked) = List.Fold(frontier, ([], seen), (acc, n) => Visit(acc, Map.Get(g, n), d))
+    Spread(g, next, d + 1, marked)
+
+private (list<int>, Dists) Visit((list<int>, Dists) acc, list<int> ns, int d)
+Visit(acc, [], _) -> acc
+Visit((next, seen), [n, ..rest], d) when Map.Has(seen, n) -> Visit((next, seen), rest, d)
+Visit((next, seen), [n, ..rest], d) -> Visit(([n, ..next], Map.Put(seen, n, d)), rest, d)
+
+// Side length minus one: the shortest distance between two different corners.
+private int Side(Graph g, list<int> corners)
+Side(g, [a, ..others]) ->
+    var fromA = Bfs(g, a)
+    Smallest(List.Sort([Map.Get(fromA, c) for c in others]))
+Side(_, []) -> raise :no_corners
+
+private int Smallest(list<int> xs)
+Smallest([x, ..]) -> x
+Smallest([]) -> raise :empty
+
+// ---- part one ----
+
+// The middle light is `side` steps from every corner.
+private int Single(list<int> nodes, list<Dists> fields, int side)
+Single([], _, _) -> raise :no_middle
+Single([n, ..rest], fields, side) -> AllAt(fields, n, side) switch {
+    true  => n,
+    false => Single(rest, fields, side)
+}
+
+private bool AllAt(list<Dists> fields, int n, int side)
+AllAt([], _, _) -> true
+AllAt([f, ..rest], n, side) -> (Map.Get(f, n) == side) switch {
+    true  => AllAt(rest, n, side),
+    false => false
+}
+
+// ---- part two ----
+
+private string Place(Graph g, list<int> corners, list<string> pins)
+Place(g, [a, ..others], [p1, p2, p3, target]) ->
+    var fromA = Bfs(g, a)
+    var side = Side(g, [a, ..others])
+    var b = Neighbour(others, fromA, side)
+    var fromB = Bfs(g, b)
+    var pinned = [Pin(String.Split(p, "-"), fromA, fromB, side) for p in [p1, p2, p3]]
+    var goal = Local(Int.FromString(target), fromA, fromB, side)
+    Orient(Turns(), pinned, goal)
+Place(_, _, _) -> raise :bad_input
+
+// A corner adjacent along one side to the first corner.
+private int Neighbour(list<int> corners, Dists fromA, int side)
+Neighbour([], _, _) -> raise :no_neighbour
+Neighbour([c, ..rest], fromA, side) -> (Map.Get(fromA, c) == side) switch {
+    true  => c,
+    false => Neighbour(rest, fromA, side)
+}
+
+// Coordinates with corner A at 0,0 and corner B at side,0.
+private Point Local(int n, Dists fromA, Dists fromB, int side)
+Local(n, fromA, fromB, side) ->
+    var da = Map.Get(fromA, n)
+    var db = Map.Get(fromB, n)
+    ((da - db + side) / 2, (da + db - side) / 2)
+
+private (Point, Point) Pin(list<string> parts, Dists fromA, Dists fromB, int side)
+Pin([id, at], fromA, fromB, side) -> (Local(Int.FromString(id), fromA, fromB, side), ParsePoint(String.Split(at, ",")))
+Pin(_, _, _, _) -> raise :bad_pin
+
+private Point ParsePoint(list<string> parts)
+ParsePoint([x, y]) -> (Int.FromString(x), Int.FromString(y))
+ParsePoint(_) -> raise :bad_point
+
+private list<(int, int, int, int)> Turns()
+Turns() -> [(1, 0, 0, 1), (-1, 0, 0, 1), (1, 0, 0, -1), (-1, 0, 0, -1),
+            (0, 1, 1, 0), (0, -1, 1, 0), (0, 1, -1, 0), (0, -1, -1, 0)]
+
+private Point Turn((int, int, int, int) m, Point p)
+Turn((a, b, c, d), (x, y)) -> (a * x + b * y, c * x + d * y)
+
+private string Orient(list<(int, int, int, int)> turns, list<(Point, Point)> pinned, Point goal)
+Orient([], _, _) -> raise :no_orientation
+Orient([m, ..rest], pinned, goal) -> Shifts(m, pinned) switch {
+    [first, ..others] => Same(others, first) switch {
+        true  => Show(Turn(m, goal), first),
+        false => Orient(rest, pinned, goal)
+    },
+    [] => raise :no_pins
+}
+
+private list<Point> Shifts((int, int, int, int) m, list<(Point, Point)> pinned)
+Shifts(m, pinned) -> [Minus(at, Turn(m, local)) for (local, at) in pinned]
+
+private Point Minus(Point a, Point b)
+Minus((ax, ay), (bx, by)) -> (ax - bx, ay - by)
+
+private bool Same(list<Point> points, Point p)
+Same([], _) -> true
+Same([q, ..rest], p) -> (q == p) switch {
+    true  => Same(rest, p),
+    false => false
+}
+
+private string Show(Point p, Point shift)
+Show((x, y), (dx, dy)) -> $"{x + dx},{y + dy}"

@@ -1,0 +1,41 @@
+module Solution
+
+type Spot = (int, int)
+
+public int PartOne(string path)
+PartOne(path) -> List.Sum([Aligned(List.Sort(m), Set.FromList(m), 0) for m in Load(path)])
+
+public int PartTwo(string path)
+PartTwo(path) -> List.Sum([Rotated(List.Sort(m), Set.FromList(m), 0) for m in Load(path)])
+
+// Each blank-line-separated block of the file is its own map.
+list<list<Spot>> Load(string path)
+Load(path) -> Text(ValidateAs<string>(File.Read(path)))
+
+list<list<Spot>> Text(result<string, ValidationError> checked)
+Text((:error, _)) -> raise :not_text
+Text(text) -> Scan(text, 0, 0, [], [])
+
+list<list<Spot>> Scan(string s, int r, int c, list<Spot> trees, list<list<Spot>> maps)
+Scan(<<"#", rest>>, r, c, trees, maps)  -> Scan(rest, r, c + 1, [(r, c), ..trees], maps)
+Scan(<<".", rest>>, r, c, trees, maps)  -> Scan(rest, r, c + 1, trees, maps)
+Scan(<<"\r", rest>>, r, c, trees, maps) -> Scan(rest, r, c, trees, maps)
+Scan(<<"\n", rest>>, r, 0, trees, maps) -> Scan(rest, 0, 0, [], [trees, ..maps])
+Scan(<<"\n", rest>>, r, c, trees, maps) -> Scan(rest, r + 1, 0, trees, maps)
+Scan("", _, _, trees, maps)             -> [trees, ..maps]
+Scan(_, _, _, _, _)                     -> raise :bad_character
+
+// p is the top-left corner; q is a later tree in the same row.
+int Aligned(list<Spot> spots, set<Spot> trees, int acc)
+Aligned([], _, acc) -> acc
+Aligned([(r, c), ..rest], trees, acc) ->
+    var found = [1 for (r2, c2) in rest when r2 == r and Set.Has(trees, (r + c2 - c, c)) and Set.Has(trees, (r + c2 - c, c2))]
+    Aligned(rest, trees, acc + List.Length(found))
+
+// Every square has exactly one edge p -> q (going round it) with dr >= 0 and dc > 0.
+// The other two corners are p and q shifted by (dc, -dr).
+int Rotated(list<Spot> spots, set<Spot> trees, int acc)
+Rotated([], _, acc) -> acc
+Rotated([(r, c), ..rest], trees, acc) ->
+    var found = [1 for (r2, c2) in rest when c2 > c and Set.Has(trees, (r + c2 - c, c - r2 + r)) and Set.Has(trees, (r2 + c2 - c, c2 - r2 + r))]
+    Rotated(rest, trees, acc + List.Length(found))

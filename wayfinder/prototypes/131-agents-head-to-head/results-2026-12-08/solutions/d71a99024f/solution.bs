@@ -1,0 +1,37 @@
+module Solution
+
+public int PartOne(string path)
+PartOne(path) -> Product(Enum.SortBy(Counts(path), e => Descending(e)))
+
+public int PartTwo(string path)
+PartTwo(path) -> Product(Enum.SortBy(Counts(path), e => Ascending(e)))
+
+private int Descending((int, int) entry)
+Descending((_, n)) -> 0 - n
+
+private int Ascending((int, int) entry)
+Ascending((_, n)) -> n
+
+private int Product(list<(int, int)> ranked)
+Product([(a, _), (b, _), (c, _), ..]) -> a * b * c
+Product(_)                            -> raise :fewer_than_three_ids
+
+private list<(int, int)> Counts(string path)
+Counts(path) ->
+    Ids(path)
+        |> List.Fold(Map.FromList([]), (acc, id) => Map.Update(acc, id, 1, n => n + 1))
+        |> Map.ToList()
+
+private list<int> Ids(string path)
+Ids(path) -> Parse(ValidateAs<string>(File.Read(path)))
+
+private list<int> Parse(result<string, ValidationError> checked)
+Parse((:error, _)) -> raise :not_text
+Parse(text) -> [Int.FromString(s) for s in Lines(text) when s != ""]
+
+private list<string> Lines(string text)
+Lines(text) ->
+    text
+        |> String.Replace("\r\n", "\n")
+        |> String.Replace(" ", "")
+        |> String.Split("\n")

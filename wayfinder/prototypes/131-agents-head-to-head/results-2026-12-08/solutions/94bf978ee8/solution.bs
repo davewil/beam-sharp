@@ -1,0 +1,30 @@
+module Solution
+
+public int PartOne(string path)
+PartOne(path) -> ProductOfThree(Ranked(path, -1))
+
+public int PartTwo(string path)
+PartTwo(path) -> ProductOfThree(Ranked(path, 1))
+
+// IDs ordered by how often they appear: direction 1 is rarest first, -1 is commonest first.
+private list<int> Ranked(string path, int direction)
+Ranked(path, direction) ->
+    var counts = List.Fold(Ids(path), Map.FromList([]), (m, id) => Map.Update(m, id, 1, n => n + 1))
+    var sorted = Enum.SortBy(Map.ToList(counts), ((id, count)) => count * direction)
+    [id for (id, count) in sorted]
+
+private int ProductOfThree(list<int> ids)
+ProductOfThree([a, b, c, ..rest]) -> a * b * c
+ProductOfThree(_) -> raise :fewer_than_three_ids
+
+private list<int> Ids(string path)
+Ids(path) ->
+    var text = String.Replace(Text(File.Read(path)), "\r", "")
+    [Int.FromString(l) for l in String.Split(text, "\n") when l != ""]
+
+private string Text(binary b)
+Text(b) -> Utf8(ValidateAs<string>(b))
+
+private string Utf8(result<string, ValidationError> r)
+Utf8((:error, _)) -> raise :not_utf8
+Utf8(t)           -> t

@@ -1,0 +1,29 @@
+module Solution
+
+public int PartOne(string path)
+PartOne(path) -> ProductOfFirstThree(List.Reverse(ByFrequency(path)))
+
+public int PartTwo(string path)
+PartTwo(path) -> ProductOfFirstThree(ByFrequency(path))
+
+// IDs ordered from least to most common.
+private list<int> ByFrequency(string path)
+ByFrequency(path) ->
+    var ids = [Int.FromString(l) for l in Lines(path)]
+    var counts = List.Fold(ids, Map.FromList([]), (m, id) => Map.Update(m, id, 1, n => n + 1))
+    var sorted = Enum.SortBy(Map.ToList(counts), ((id, count)) => count)
+    [id for (id, count) in sorted]
+
+private int ProductOfFirstThree(list<int> ids)
+ProductOfFirstThree([a, b, c, ..rest]) -> a * b * c
+ProductOfFirstThree(_)                 -> raise :fewer_than_three_ids
+
+private list<string> Lines(string path)
+Lines(path) -> String.Split(Text(File.Read(path)), "\n") |> List.Filter(l => l != "")
+
+private string Text(binary b)
+Text(b) -> Utf8(ValidateAs<string>(b))
+
+private string Utf8(result<string, ValidationError> r)
+Utf8((:error, _)) -> raise :not_utf8
+Utf8(t)           -> t

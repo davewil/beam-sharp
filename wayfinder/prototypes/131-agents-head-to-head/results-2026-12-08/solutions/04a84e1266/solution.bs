@@ -1,0 +1,79 @@
+module Solution
+
+type Button = (:append, string) | (:mul, int) | (:div, int) | (:sub, string, string) | :oct | :bksp
+
+type Limit = int | :unlimited
+
+public int PartOne(string path)
+PartOne(path) -> Search(Buttons(path), :unlimited, 3, [0], Set.FromList([0]))
+
+public int PartTwo(string path)
+PartTwo(path) -> Search(Buttons(path), 9999, -1, [0], Set.FromList([0]))
+
+// Breadth-first by number of presses. A negative depth never runs out.
+private int Search(list<Button> buttons, Limit limit, int depth, list<int> frontier, set<int> seen)
+Search(_, _, 0, _, seen) -> List.Sum(Set.ToList(seen))
+Search(_, _, _, [], seen) -> List.Sum(Set.ToList(seen))
+Search(buttons, limit, depth, frontier, seen) ->
+    var reached = List.Flatten([[Limited(limit, v, Press(b, v)) for b in buttons] for v in frontier])
+    var distinct = Set.ToList(Set.FromList(reached))
+    var fresh = [x for x in distinct when Set.Has(seen, x) == false]
+    Search(buttons, limit, depth - 1, fresh, Set.Union(seen, Set.FromList(fresh)))
+
+private int Limited(Limit limit, int old, int next)
+Limited(:unlimited, _, next) -> next
+Limited(max, old, next) -> (next > max) switch {
+    true => old,
+    false => next
+}
+
+private int Press(Button button, int v)
+Press((:append, a), v) -> Int.FromString($"{v}{a}")
+Press((:mul, n), v) -> v * n
+Press((:div, n), v) -> Divide(v, n)
+Press((:sub, a, b), v) -> Int.FromString(String.Replace($"{v}", a, b))
+Press(:oct, v) -> Octal(v)
+Press(:bksp, v) -> v / 10
+
+// Division rounds down; the screen never shows a negative value.
+private int Divide(int v, int n)
+Divide(v, 0) -> v
+Divide(v, n) -> v / n
+
+private int Octal(int n)
+Octal(n) -> (n < 8) switch {
+    true => n,
+    false => Octal(n / 8) * 10 + n % 8
+}
+
+private list<Button> Buttons(string path)
+Buttons(path) ->
+    var text = Text(ValidateAs<string>(File.Read(path)))
+    var spaced = text
+        |> String.Replace("\n", " ")
+        |> String.Replace("\r", " ")
+        |> String.Replace("\t", " ")
+        |> String.Replace("[", " ")
+        |> String.Replace("]", " ")
+    [Parse(t) for t in String.Split(spaced, " ") when t != ""]
+
+private string Text(result<string, ValidationError> r)
+Text((:error, _)) -> raise :not_utf8
+Text(t) -> t
+
+private Button Parse(string t)
+Parse("oct") -> :oct
+Parse("bksp") -> :bksp
+Parse(t) -> Arrow(String.Split(t, "->"), t)
+
+private Button Arrow(list<string> parts, string t)
+Arrow([a, b], _) -> (:sub, a, b)
+Arrow(_, t) -> Times(String.Split(t, "*"), t)
+
+private Button Times(list<string> parts, string t)
+Times(["", n], _) -> (:mul, Int.FromString(n))
+Times(_, t) -> Slash(String.Split(t, "/"), t)
+
+private Button Slash(list<string> parts, string t)
+Slash(["", n], _) -> (:div, Int.FromString(n))
+Slash(_, t) -> (:append, t)

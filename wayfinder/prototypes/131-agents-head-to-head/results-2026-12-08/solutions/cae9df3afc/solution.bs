@@ -1,0 +1,48 @@
+module Solution
+
+public int PartOne(string path)
+PartOne(path) -> Walk(Colors(File.Read(path), []), 0, 0)
+
+public int PartTwo(string path)
+PartTwo(path) ->
+    var colors = Colors(File.Read(path), [])
+    var counts = List.Fold(colors, Map.FromList([]), (m, c) => Map.Update(m, c, 1, n => n + 1))
+    Greedy(counts, List.Length(colors), 0, 0)
+
+// Colors as indices 0..5, in reverse order of reading; other bytes are skipped.
+private list<int> Colors(binary b, list<int> acc)
+Colors(<<"r", rest>>, acc) -> Colors(rest, [0, ..acc])
+Colors(<<"o", rest>>, acc) -> Colors(rest, [1, ..acc])
+Colors(<<"y", rest>>, acc) -> Colors(rest, [2, ..acc])
+Colors(<<"g", rest>>, acc) -> Colors(rest, [3, ..acc])
+Colors(<<"b", rest>>, acc) -> Colors(rest, [4, ..acc])
+Colors(<<"v", rest>>, acc) -> Colors(rest, [5, ..acc])
+Colors(<<c:8, rest>>, acc) -> Colors(rest, acc)
+Colors(_, acc) -> List.Reverse(acc)
+
+private int Walk(list<int> colors, int pos, int total)
+Walk([], pos, total) -> total
+Walk([c, ..rest], pos, total) -> Walk(rest, c, total + Distance(pos, c))
+
+private int Distance(int from, int to)
+Distance(from, to) when to > from -> to - from
+Distance(from, to) -> to - from + 6
+
+// Each step takes the longest distance whose color still has instructions left.
+private int Greedy(map<int, int> counts, int left, int pos, int total)
+Greedy(counts, 0, pos, total) -> total
+Greedy(counts, left, pos, total) ->
+    var d = Furthest(counts, pos, 6)
+    var c = (pos + d) % 6
+    Greedy(Map.Update(counts, c, 0, n => n - 1), left - 1, c, total + d)
+
+private int Furthest(map<int, int> counts, int pos, int d)
+Furthest(counts, pos, d) ->
+    Count(Map.?Get(counts, (pos + d) % 6)) switch {
+        0 => Furthest(counts, pos, d - 1),
+        _ => d
+    }
+
+private int Count(option<int> n)
+Count(:nothing) -> 0
+Count(n) -> n

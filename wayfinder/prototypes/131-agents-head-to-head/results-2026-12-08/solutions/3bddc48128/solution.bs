@@ -1,0 +1,145 @@
+module Solution
+
+public int PartOne(string path)
+
+PartOne(path) ->
+    var graph = Graph(Lines(path))
+    Middle(Survey(graph))
+
+public string PartTwo(string path, string pinsPath)
+
+PartTwo(path, pinsPath) ->
+    var survey = Survey(Graph(Lines(path)))
+    Place(survey, Lines(pinsPath))
+
+// Input
+
+list<string> Lines(string path)
+
+Lines(path) -> Split(ValidateAs<string>(File.Read(path)))
+
+list<string> Split(result<string, ValidationError> checked)
+
+Split((:error, _)) -> raise :not_text
+Split(text) ->
+    String.Split(String.Replace(text, "\r", ""), "\n") |> List.Filter(l => l != "")
+
+map<int, list<int>> Graph(list<string> lines)
+
+Graph(lines) -> List.Fold(lines, Map.FromList([]), (g, line) => AddLine(g, String.Split(line, "-")))
+
+map<int, list<int>> AddLine(map<int, list<int>> g, list<string> parts)
+
+AddLine(g, [from, tos]) ->
+    var a = Int.FromString(from)
+    List.Fold(String.Split(tos, ","), g, (acc, t) => Connect(acc, a, Int.FromString(t)))
+AddLine(_, _) -> raise :bad_line
+
+map<int, list<int>> Connect(map<int, list<int>> g, int a, int b)
+
+Connect(g, a, b) ->
+    var one = Map.Update(g, a, [b], ns => [b, ..ns])
+    Map.Update(one, b, [a], ns => [a, ..ns])
+
+// Distances (breadth first, one ring at a time)
+
+map<int, int> Distances(map<int, list<int>> g, int start)
+
+Distances(g, start) -> Spread(g, [start], Map.FromList([(start, 0)]), 1)
+
+map<int, int> Spread(map<int, list<int>> g, list<int> frontier, map<int, int> seen, int d)
+
+Spread(_, [], seen, _) -> seen
+Spread(g, frontier, seen, d) ->
+    var around = List.Flatten([Map.Get(g, u) for u in frontier])
+    var next = Set.ToList(Set.FromList([n for n in around when Map.Has(seen, n) == false]))
+    var marked = List.Fold(next, seen, (m, n) => Map.Put(m, n, d))
+    Spread(g, next, marked, d + 1)
+
+// The grid: corner A at (0,0), corner B at (side,0)
+
+type Survey = (int, map<int, int>, map<int, int>)
+
+Survey Survey(map<int, list<int>> g)
+
+Survey(g) ->
+    var corners = [id for (id, ns) in Map.ToList(g) when List.Length(ns) == 2]
+    var a = Head(corners)
+    var fromA = Distances(g, a)
+    var side = List.Fold(Map.Values(fromA), 0, (m, v) => Bigger(m, v)) / 2
+    var across = [(c, Map.Get(fromA, c)) for c in corners]
+    var b = Head([c for (c, d) in across when d == side])
+    (side, fromA, Distances(g, b))
+
+int Head(list<int> xs)
+
+Head([x, .._]) -> x
+Head([]) -> raise :nothing_found
+
+int Bigger(int a, int b)
+
+Bigger(a, b) when a >= b -> a
+Bigger(_, b) -> b
+
+int Middle(Survey s)
+
+Middle((side, fromA, fromB)) ->
+    var both = [(id, d, Map.Get(fromB, id)) for (id, d) in Map.ToList(fromA)]
+    Head([id for (id, da, db) in both when da == side and db == side])
+
+(int, int) Position(Survey s, int id)
+
+Position((side, fromA, fromB), id) ->
+    var da = Map.Get(fromA, id)
+    var db = Map.Get(fromB, id)
+    ((da - db + side) / 2, (da + db - side) / 2)
+
+// Orientation
+
+(int, (int, int)) Pin(string line)
+
+Pin(line) -> PinParts(String.Split(line, "-"))
+
+(int, (int, int)) PinParts(list<string> parts)
+
+PinParts([id, at]) -> (Int.FromString(id), Point(String.Split(at, ",")))
+PinParts(_) -> raise :bad_pin
+
+(int, int) Point(list<string> parts)
+
+Point([x, y]) -> (Int.FromString(x), Int.FromString(y))
+Point(_) -> raise :bad_point
+
+string Place(Survey s, list<string> lines)
+
+Place(s, [first, second, third, wanted]) ->
+    var pins = [Pin(first), Pin(second), Pin(third)]
+    var placed = [(Position(s, id), at) for (id, at) in pins]
+    var target = Position(s, Int.FromString(wanted))
+    var turns = [(1, 0, 0, 1), (-1, 0, 0, 1), (1, 0, 0, -1), (-1, 0, 0, -1),
+                 (0, 1, 1, 0), (0, -1, 1, 0), (0, 1, -1, 0), (0, -1, -1, 0)]
+    Solve(turns, placed, target)
+Place(_, _) -> raise :bad_pins_file
+
+(int, int) Turn((int, int, int, int) m, (int, int) p)
+
+Turn((a, b, c, d), (x, y)) -> (a * x + b * y, c * x + d * y)
+
+string Solve(list<(int, int, int, int)> turns, list<((int, int), (int, int))> placed, (int, int) target)
+
+Solve([], _, _) -> raise :no_orientation
+Solve([m, ..rest], placed, target) ->
+    var offsets = [Offset(Turn(m, grid), at) for (grid, at) in placed]
+    Set.Size(Set.FromList(offsets)) switch {
+        1 => Show(Turn(m, target), offsets),
+        _ => Solve(rest, placed, target)
+    }
+
+(int, int) Offset((int, int) turned, (int, int) at)
+
+Offset((x, y), (px, py)) -> (px - x, py - y)
+
+string Show((int, int) turned, list<(int, int)> offsets)
+
+Show((x, y), [(dx, dy), .._]) -> $"{x + dx},{y + dy}"
+Show(_, []) -> raise :no_pins

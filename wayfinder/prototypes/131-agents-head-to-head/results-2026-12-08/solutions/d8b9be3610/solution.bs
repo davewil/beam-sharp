@@ -1,0 +1,47 @@
+module Solution
+
+// A barcode is its length and its legible colors as (position, color).
+type Known = list<(int, int)>
+type Barcode = (int, Known)
+
+public int PartOne(string path)
+PartOne(path) -> List.Sum([Shortest(b, 1) for b in Lines(File.Read(path), 0, [], [])])
+
+public int PartTwo(string path)
+PartTwo(path) -> Shortest(Whole(File.Read(path), 0, []), 1)
+
+// One barcode per non-empty line. 10 is newline, 13 carriage return, 63 '?'.
+list<Barcode> Lines(binary b, int len, Known known, list<Barcode> done)
+Lines(<<10:8, rest>>, len, known, done) -> Lines(rest, 0, [], Finish(len, known, done))
+Lines(<<13:8, rest>>, len, known, done) -> Lines(rest, len, known, done)
+Lines(<<63:8, rest>>, len, known, done) -> Lines(rest, len + 1, known, done)
+Lines(<<c:8, rest>>, len, known, done)  -> Lines(rest, len + 1, [(len, c), ..known], done)
+Lines(_, len, known, done)              -> Finish(len, known, done)
+
+list<Barcode> Finish(int len, Known known, list<Barcode> done)
+Finish(0, _, done)       -> done
+Finish(len, known, done) -> [(len, known), ..done]
+
+// The whole document as a single barcode, newlines removed.
+Barcode Whole(binary b, int len, Known known)
+Whole(<<10:8, rest>>, len, known) -> Whole(rest, len, known)
+Whole(<<13:8, rest>>, len, known) -> Whole(rest, len, known)
+Whole(<<63:8, rest>>, len, known) -> Whole(rest, len + 1, known)
+Whole(<<c:8, rest>>, len, known)  -> Whole(rest, len + 1, [(len, c), ..known])
+Whole(_, len, known)              -> (len, known)
+
+// The smallest period, starting at p, with no two colors in one slot.
+int Shortest(Barcode barcode, int p)
+Shortest((len, known), p) when p >= len -> len
+Shortest((len, known), p) -> Fits(known, p, Map.FromList([])) switch {
+    true  => p,
+    false => Shortest((len, known), p + 1)
+}
+
+bool Fits(Known known, int p, map<int, int> slots)
+Fits([], _, _) -> true
+Fits([(i, c), ..rest], p, slots) -> Map.?Get(slots, i % p) switch {
+    :nothing => Fits(rest, p, Map.Put(slots, i % p, c)),
+    d when d == c => Fits(rest, p, slots),
+    _             => false
+}

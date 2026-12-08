@@ -1,0 +1,59 @@
+module Solution
+
+public int PartOne(string path)
+PartOne(path) -> List.Sum([Aligned(g) for g in Grids(path)])
+
+public int PartTwo(string path)
+PartTwo(path) -> List.Sum([Rotated(g) for g in Grids(path)])
+
+// Each blank-line-separated map is counted on its own, as a list of tree positions.
+list<list<(int, int)>> Grids(string path)
+Grids(path) -> Split(ValidateAs<string>(File.Read(path)))
+
+list<list<(int, int)>> Split(result<string, ValidationError> checked)
+Split((:error, _)) -> raise :not_text
+Split(text) ->
+    var lines = String.Split(String.Replace(text, "\r\n", "\n"), "\n")
+    Group(lines, 0, [], [])
+
+list<list<(int, int)>> Group(list<string> lines, int row, list<(int, int)> current, list<list<(int, int)>> done)
+Group([], _, current, done) -> [current, ..done]
+Group(["", ..rest], _, current, done) -> Group(rest, 0, [], [current, ..done])
+Group([line, ..rest], row, current, done) ->
+    Group(rest, row + 1, Row(line, row, 0, current), done)
+
+list<(int, int)> Row(binary line, int row, int col, list<(int, int)> acc)
+Row(<<"#", rest>>, row, col, acc) -> Row(rest, row, col + 1, [(row, col), ..acc])
+Row(<<_:8, rest>>, row, col, acc) -> Row(rest, row, col + 1, acc)
+Row(_, _, _, acc) -> acc
+
+// Part one: take each pair on one row as the top edge, then look below.
+int Aligned(list<(int, int)> trees)
+Aligned(trees) ->
+    var all = Set.FromList(trees)
+    List.Fold(trees, 0, (acc, p) => List.Fold(trees, acc, (n, q) => n + Below(all, p, q)))
+
+int Below(set<(int, int)> all, (int, int) p, (int, int) q)
+Below(all, (r, a), (s, b)) when r == s and b > a ->
+    var d = b - a
+    Both(Set.Has(all, (r + d, a)), Set.Has(all, (r + d, b)))
+Below(_, _, _) -> 0
+
+int Both(bool x, bool y)
+Both(true, true) -> 1
+Both(true, false) -> 0
+Both(false, _) -> 0
+
+// Part two: every directed pair is a side; turn it the same way to find the
+// other two corners. Each square is found once per side, so four times.
+int Rotated(list<(int, int)> trees)
+Rotated(trees) ->
+    var all = Set.FromList(trees)
+    List.Fold(trees, 0, (acc, p) => List.Fold(trees, acc, (n, q) => n + Side(all, p, q))) / 4
+
+int Side(set<(int, int)> all, (int, int) p, (int, int) q)
+Side(_, (r, a), (s, b)) when r == s and a == b -> 0
+Side(all, (r, a), (s, b)) ->
+    var dr = s - r
+    var dc = b - a
+    Both(Set.Has(all, (s - dc, b + dr)), Set.Has(all, (r - dc, a + dr)))

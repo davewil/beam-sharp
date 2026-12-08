@@ -16,6 +16,7 @@ written up in the ticket.
 | `results/summary.json` | The per-arm aggregate that `bench.py table` writes. |
 | `results/bsharp-refusals.json` | Every distinct B# compile refusal the agents saw, with its class, written by `bench.py refusals`. |
 | `results/agents-head-to-head.svg` | The chart in the ticket, drawn from `summary.json` by `harness/chart.py`. |
+| `results-2026-12-08/` | The second run, laid out as `results/`, plus `manifest.json`: the commit, `bsc` and Claude Code versions and the docs' hashes it ran from. |
 
 Puzzle text, example inputs and real inputs are not in the repository. `setup` copies them from
 the gitignored `aoc/2026/DayNN/` of a checkout that holds them.
@@ -168,16 +169,17 @@ at run time, while Elixir and B# fail at compile time, so counting it would misf
 
 ```bash
 export LC_ALL=en_US.UTF-8
-python3 harness/bench.py setup --aoc /path/to/checkout/aoc/2026 --repo . --bsc compiler/_build/default/bin/bsc
-python3 /tmp/b131/h/bench.py run-all --jobs 4      # resumable: a run with a result file is skipped
-python3 /tmp/b131/h/bench.py read-all --jobs 4
+B131_ROOT=/tmp/b131b python3 harness/bench.py setup --aoc /path/to/checkout/aoc/2026 --repo . \
+    --bsc compiler/_build/default/bin/bsc --results results-2026-12-08   # a new root and directory per run
+python3 /tmp/b131b/h/bench.py run-all --jobs 4      # resumable: a run with a result file is skipped
+python3 /tmp/b131b/h/bench.py read-all --jobs 4
 python3 harness/bench.py selftest          # each check fails without its fix: the type-warning count, the sandbox, symlinks
 python3 harness/bench.py selftest --agent  # also an agent cannot change its commands (two short claude -p calls)
 python3 harness/bench.py regrade           # the committed solutions grade as they did, in the sandbox
 python3 harness/bench.py first-run-evidence  # the first run's programs and agents stayed in their directories
-python3 /tmp/b131/h/bench.py refusals
-python3 /tmp/b131/h/bench.py table
-python3 harness/chart.py
+python3 /tmp/b131b/h/bench.py refusals
+python3 /tmp/b131b/h/bench.py table
+python3 harness/chart.py results-2026-12-08
 ```
 
 The toolchains are pinned in `bench.py`: Erlang/OTP 28.5, Elixir 1.20.1, and Gleam 1.18.1 from

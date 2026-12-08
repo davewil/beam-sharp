@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 600" width="760" height="600" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif">
+<style>.t{fill:#191919}.s{fill:#666666}.g{stroke:#e3e3e3}@media (prefers-color-scheme: dark){.bg{fill:#191919}.t{fill:#efefef}.s{fill:#9c9c9c}.g{stroke:#383838}}</style>
+<rect class="bg" width="760" height="600" fill="#ffffff"/>
+<text class="t" x="20" y="30" font-size="17" font-weight="600">Agents writing AoC 2026 Days 1–6: Elixir, Gleam, B# cold, B# primed</text>
+<text class="s" x="20" y="50" font-size="12">claude-sonnet-5-5, 18 runs per arm; 72 of 72 runs reached both correct answers</text>
+<text class="t" x="20" y="84" font-size="13" font-weight="600">Attempts to a correct answer</text>
+<text class="s" x="20" y="100" font-size="11">mean source versions per run (lower is better)</text>
+<line class="g" x1="92" y1="110" x2="92" y2="214" stroke-width="1"/>
+<text class="t" x="84" y="128" font-size="12" text-anchor="end">Elixir</text>
+<path d="M92,116 h132.25 a4,4 0 0 1 4,4 v10 a4,4 0 0 1 -4,4 h-132.25 z" fill="#257de0"><title>Elixir: 1.0</title></path>
+<text class="t" x="234.25" y="128" font-size="12">1.0</text>
+<text class="t" x="84" y="154" font-size="12" text-anchor="end">Gleam</text>
+<path d="M92,142 h145.875 a4,4 0 0 1 4,4 v10 a4,4 0 0 1 -4,4 h-145.875 z" fill="#f47230"><title>Gleam: 1.1</title></path>
+<text class="t" x="247.875" y="154" font-size="12">1.1</text>
+<text class="t" x="84" y="180" font-size="12" text-anchor="end">B# cold</text>
+<path d="M92,168 h145.875 a4,4 0 0 1 4,4 v10 a4,4 0 0 1 -4,4 h-145.875 z" fill="#00b894"><title>B# cold: 1.1</title></path>
+<text class="t" x="247.875" y="180" font-size="12">1.1</text>
+<text class="t" x="84" y="206" font-size="12" text-anchor="end">B# primed</text>
+<path d="M92,194 h214.0 a4,4 0 0 1 4,4 v10 a4,4 0 0 1 -4,4 h-214.0 z" fill="#f2a600"><title>B# primed: 1.6</title></path>
+<text class="t" x="316.0" y="206" font-size="12">1.6</text>
+<text class="t" x="380" y="84" font-size="13" font-weight="600">Compiled at the first attempt</text>
+<text class="s" x="380" y="100" font-size="11">runs that compiled at their first version</text>
+<line class="g" x1="452" y1="110" x2="452" y2="214" stroke-width="1"/>
+<text class="t" x="444" y="128" font-size="12" text-anchor="end">Elixir</text>
+<path d="M452,116 h214.0 a4,4 0 0 1 4,4 v10 a4,4 0 0 1 -4,4 h-214.0 z" fill="#257de0"><title>Elixir: 18</title></path>
+<text class="t" x="676.0" y="128" font-size="12">18</text>
+<text class="t" x="444" y="154" font-size="12" text-anchor="end">Gleam</text>
+<path d="M452,142 h201.88888888888889 a4,4 0 0 1 4,4 v10 a4,4 0 0 1 -4,4 h-201.88888888888889 z" fill="#f47230"><title>Gleam: 17</title></path>
+<text class="t" x="663.8888888888889" y="154" font-size="12">17</text>
+<text class="t" x="444" y="180" font-size="12" text-anchor="end">B# cold</text>
+<path d="M452,168 h201.88888888888889 a4,4 0 0 1 4,4 v10 a4,4 0 0 1 -4,4 h-201.88888888888889 z" fill="#00b894"><title>B# cold: 17</title></path>
+<text class="t" x="663.8888888888889" y="180" font-size="12">17</text>
+<text class="t" x="444" y="206" font-size="12" text-anchor="end">B# primed</text>
+<path d="M452,194 h117.11111111111111 a4,4 0 0 1 4,4 v10 a4,4 0 0 1 -4,4 h-117.11111111111111 z" fill="#f2a600"><title>B# primed: 10</title></path>
+<text class="t" x="579.1111111111111" y="206" font-size="12">10</text>
+<text class="t" x="20" y="254" font-size="13" font-weight="600">Faults the compiler caught</text>
+<text class="s" x="20" y="270" font-size="11">versions refused at compile time, all runs</text>
+<line class="g" x1="92" y1="280" x2="92" y2="384" stroke-width="1"/>
+<text class="t" x="84" y="298" font-size="12" text-anchor="end">Elixir</text>
+<text class="t" x="98" y="298" font-size="12">0</text>
+<text class="t" x="84" y="324" font-size="12" text-anchor="end">Gleam</text>
+<path d="M92,312 h17.8 a4,4 0 0 1 4,4 v10 a4,4 0 0 1 -4,4 h-17.8 z" fill="#f47230"><title>Gleam: 1</title></path>
+<text class="t" x="119.8" y="324" font-size="12">1</text>
+<text class="t" x="84" y="350" font-size="12" text-anchor="end">B# cold</text>
+<path d="M92,338 h39.6 a4,4 0 0 1 4,4 v10 a4,4 0 0 1 -4,4 h-39.6 z" fill="#00b894"><title>B# cold: 2</title></path>
+<text class="t" x="141.6" y="350" font-size="12">2</text>
+<text class="t" x="84" y="376" font-size="12" text-anchor="end">B# primed</text>
+<path d="M92,364 h214.0 a4,4 0 0 1 4,4 v10 a4,4 0 0 1 -4,4 h-214.0 z" fill="#f2a600"><title>B# primed: 10</title></path>
+<text class="t" x="316.0" y="376" font-size="12">10</text>
+<text class="t" x="380" y="254" font-size="13" font-weight="600">Faults found only by running</text>
+<text class="s" x="380" y="270" font-size="11">versions that compiled and then crashed</text>
+<line class="g" x1="452" y1="280" x2="452" y2="384" stroke-width="1"/>
+<text class="t" x="444" y="298" font-size="12" text-anchor="end">Elixir</text>
+<text class="t" x="458" y="298" font-size="12">0</text>
+<text class="t" x="444" y="324" font-size="12" text-anchor="end">Gleam</text>
+<text class="t" x="458" y="324" font-size="12">0</text>
+<text class="t" x="444" y="350" font-size="12" text-anchor="end">B# cold</text>
+<text class="t" x="458" y="350" font-size="12">0</text>
+<text class="t" x="444" y="376" font-size="12" text-anchor="end">B# primed</text>
+<text class="t" x="458" y="376" font-size="12">0</text>
+<text class="t" x="20" y="424" font-size="13" font-weight="600">Cost per run</text>
+<text class="s" x="20" y="440" font-size="11">US dollars of model use</text>
+<line class="g" x1="92" y1="450" x2="92" y2="554" stroke-width="1"/>
+<text class="t" x="84" y="468" font-size="12" text-anchor="end">Elixir</text>
+<path d="M92,456 h27.46782608695652 a4,4 0 0 1 4,4 v10 a4,4 0 0 1 -4,4 h-27.46782608695652 z" fill="#257de0"><title>Elixir: $0.05</title></path>
+<text class="t" x="129.4678260869565" y="468" font-size="12">$0.05</text>
+<text class="t" x="84" y="494" font-size="12" text-anchor="end">Gleam</text>
+<path d="M92,482 h37.70434782608696 a4,4 0 0 1 4,4 v10 a4,4 0 0 1 -4,4 h-37.70434782608696 z" fill="#f47230"><title>Gleam: $0.06</title></path>
+<text class="t" x="139.70434782608697" y="494" font-size="12">$0.06</text>
+<text class="t" x="84" y="520" font-size="12" text-anchor="end">B# cold</text>
+<path d="M92,508 h214.0 a4,4 0 0 1 4,4 v10 a4,4 0 0 1 -4,4 h-214.0 z" fill="#00b894"><title>B# cold: $0.32</title></path>
+<text class="t" x="316.0" y="520" font-size="12">$0.32</text>
+<text class="t" x="84" y="546" font-size="12" text-anchor="end">B# primed</text>
+<path d="M92,534 h112.01391304347828 a4,4 0 0 1 4,4 v10 a4,4 0 0 1 -4,4 h-112.01391304347828 z" fill="#f2a600"><title>B# primed: $0.17</title></path>
+<text class="t" x="214.01391304347828" y="546" font-size="12">$0.17</text>
+<text class="t" x="380" y="424" font-size="13" font-weight="600">Wall time per run</text>
+<text class="s" x="380" y="440" font-size="11">median seconds</text>
+<line class="g" x1="452" y1="450" x2="452" y2="554" stroke-width="1"/>
+<text class="t" x="444" y="468" font-size="12" text-anchor="end">Elixir</text>
+<path d="M452,456 h129.990243902439 a4,4 0 0 1 4,4 v10 a4,4 0 0 1 -4,4 h-129.990243902439 z" fill="#257de0"><title>Elixir: 25s</title></path>
+<text class="t" x="591.990243902439" y="468" font-size="12">25s</text>
+<text class="t" x="444" y="494" font-size="12" text-anchor="end">Gleam</text>
+<path d="M452,482 h163.4878048780488 a4,4 0 0 1 4,4 v10 a4,4 0 0 1 -4,4 h-163.4878048780488 z" fill="#f47230"><title>Gleam: 32s</title></path>
+<text class="t" x="625.4878048780488" y="494" font-size="12">32s</text>
+<text class="t" x="444" y="520" font-size="12" text-anchor="end">B# cold</text>
+<path d="M452,508 h185.81951219512197 a4,4 0 0 1 4,4 v10 a4,4 0 0 1 -4,4 h-185.81951219512197 z" fill="#00b894"><title>B# cold: 36s</title></path>
+<text class="t" x="647.819512195122" y="520" font-size="12">36s</text>
+<text class="t" x="444" y="546" font-size="12" text-anchor="end">B# primed</text>
+<path d="M452,534 h214.0 a4,4 0 0 1 4,4 v10 a4,4 0 0 1 -4,4 h-214.0 z" fill="#f2a600"><title>B# primed: 41s</title></path>
+<text class="t" x="676.0" y="546" font-size="12">41s</text>
+</svg>

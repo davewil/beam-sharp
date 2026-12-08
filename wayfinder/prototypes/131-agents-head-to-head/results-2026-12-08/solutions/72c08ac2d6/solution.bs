@@ -1,0 +1,58 @@
+module Solution
+
+// The input is one map, or several maps separated by blank lines
+// (as in the example files); counts are summed over the maps.
+
+public int PartOne(string path)
+PartOne(path) -> List.Sum([Aligned(m) for m in Maps(path)])
+
+public int PartTwo(string path)
+PartTwo(path) -> List.Sum([Rotated(m) for m in Maps(path)])
+
+private list<list<(int, int)>> Maps(string path)
+Maps(path) -> Scan(File.Read(path), 0, 0, [], [])
+
+private list<list<(int, int)>> Scan(binary b, int row, int col, list<(int, int)> trees, list<list<(int, int)>> maps)
+Scan(<<ch:8, rest>>, row, col, trees, maps) -> Cell(ch, rest, row, col, trees, maps)
+Scan(_, _, _, trees, maps) -> [trees, ..maps]
+
+// 35 is '#', 46 is '.', 10 is newline; other bytes (such as '\r') are skipped.
+private list<list<(int, int)>> Cell(int ch, binary rest, int row, int col, list<(int, int)> trees, list<list<(int, int)>> maps)
+Cell(35, rest, row, col, trees, maps) -> Scan(rest, row, col + 1, [(row, col), ..trees], maps)
+Cell(46, rest, row, col, trees, maps) -> Scan(rest, row, col + 1, trees, maps)
+Cell(10, rest, row, col, trees, maps) -> NewLine(rest, row, col, trees, maps)
+Cell(ch, rest, row, col, trees, maps) when ch != 35 and ch != 46 and ch != 10 ->
+    Scan(rest, row, col, trees, maps)
+
+private list<list<(int, int)>> NewLine(binary b, int row, int col, list<(int, int)> trees, list<list<(int, int)>> maps)
+NewLine(b, _, 0, trees, maps) -> Scan(b, 0, 0, [], [trees, ..maps])
+NewLine(b, row, _, trees, maps) -> Scan(b, row + 1, 0, trees, maps)
+
+// Grid-aligned: each square is found once, from its top edge.
+private int Aligned(list<(int, int)> trees)
+Aligned(trees) ->
+    var set = Set.FromList(trees)
+    List.Fold(trees, 0, (total, p) => List.Fold(trees, total, (n, q) => n + Top(set, p, q)))
+
+private int Top(set<(int, int)> set, (int, int) p, (int, int) q)
+Top(set, (r, c), (qr, qc)) when qr == r and qc > c ->
+    Closes(set, (r + qc - c, c), (r + qc - c, qc))
+Top(_, _, _) -> 0
+
+// Any rotation: of a square's four edges, exactly one points with
+// dr >= 0 and dc > 0. Count each square from that edge only.
+private int Rotated(list<(int, int)> trees)
+Rotated(trees) ->
+    var set = Set.FromList(trees)
+    List.Fold(trees, 0, (total, p) => List.Fold(trees, total, (n, q) => n + Edge(set, p, q)))
+
+private int Edge(set<(int, int)> set, (int, int) p, (int, int) q)
+Edge(set, (r, c), (qr, qc)) when qr >= r and qc > c ->
+    var dr = qr - r
+    var dc = qc - c
+    Closes(set, (r + dc, c - dr), (qr + dc, qc - dr))
+Edge(_, _, _) -> 0
+
+private int Closes(set<(int, int)> set, (int, int) a, (int, int) b)
+Closes(set, a, b) when Set.Has(set, a) and Set.Has(set, b) -> 1
+Closes(_, _, _) -> 0

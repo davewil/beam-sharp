@@ -1,0 +1,145 @@
+module Solution
+
+public int PartOne(string path)
+PartOne(path) ->
+    var graph = Graph(path)
+    var side = Side(Map.Size(graph), 1)
+    var mid = (side - 1) / 2
+    var found = [id for (id, p) in Map.ToList(Layout(graph, side)) when p == (mid, mid)]
+    Only(found)
+
+public string PartTwo(string path, string pinsPath)
+PartTwo(path, pinsPath) ->
+    var graph = Graph(path)
+    var layout = Layout(graph, Side(Map.Size(graph), 1))
+    Solve(layout, Lines(pinsPath))
+
+private string Solve(map<int, (int, int)> layout, list<string> lines)
+Solve(layout, [a, b, c, t]) ->
+    var pins = [Pin(a), Pin(b), Pin(c)]
+    var target = Map.Get(layout, Int.FromString(t))
+    var turns = [(1, 0, 0, 1), (-1, 0, 0, 1), (1, 0, 0, -1), (-1, 0, 0, -1),
+                 (0, 1, 1, 0), (0, -1, 1, 0), (0, 1, -1, 0), (0, -1, -1, 0)]
+    var answers = [Place(m, layout, pins, target) for m in turns]
+    Answer(List.Flatten(answers))
+Solve(_, _) -> raise :bad_pins
+
+private string Answer(list<string> found)
+Answer([s]) -> s
+Answer(_)   -> raise :not_one_orientation
+
+private list<string> Place((int, int, int, int) m, map<int, (int, int)> layout, list<(int, int, int)> pins, (int, int) target)
+Place(m, layout, [(id, px, py), ..rest], target) ->
+    var (tx, ty) = Turn(m, Map.Get(layout, id))
+    var dx = px - tx
+    var dy = py - ty
+    var placed = [(Shift(Turn(m, Map.Get(layout, i)), dx, dy), (x, y)) for (i, x, y) in rest]
+    var misses = [got for (got, want) in placed when got != want]
+    misses switch {
+        [] => [Show(Shift(Turn(m, target), dx, dy))],
+        _  => []
+    }
+Place(_, _, [], _) -> raise :no_pins
+
+private (int, int) Turn((int, int, int, int) m, (int, int) p)
+Turn((a, b, c, d), (x, y)) -> (a * x + b * y, c * x + d * y)
+
+private (int, int) Shift((int, int) p, int dx, int dy)
+Shift((x, y), dx, dy) -> (x + dx, y + dy)
+
+private string Show((int, int) p)
+Show((x, y)) -> $"{x},{y}"
+
+private (int, int, int) Pin(string line)
+Pin(line) -> PinParts(String.Split(line, "-"))
+
+private (int, int, int) PinParts(list<string> parts)
+PinParts([id, at]) -> PinAt(Int.FromString(id), String.Split(at, ","))
+PinParts(_)        -> raise :bad_pin
+
+private (int, int, int) PinAt(int id, list<string> at)
+PinAt(id, [x, y]) -> (id, Int.FromString(x), Int.FromString(y))
+PinAt(_, _)       -> raise :bad_pin
+
+private int Only(list<int> ids)
+Only([id]) -> id
+Only(_)    -> raise :no_single_middle
+
+private int Side(int count, int n)
+Side(count, n) when n * n >= count -> n
+Side(count, n) -> Side(count, n + 1)
+
+// Grid position of each light, from the distances to two adjacent corners.
+private map<int, (int, int)> Layout(map<int, list<int>> graph, int side)
+Layout(graph, side) ->
+    var corners = [id for (id, ns) in Map.ToList(graph) when List.Length(ns) == 2]
+    var first = Head(corners)
+    var fromA = Distances(graph, first)
+    var reach = [(c, Map.Get(fromA, c)) for c in corners]
+    var second = Head([c for (c, dist) in reach when dist == side - 1])
+    var fromB = Distances(graph, second)
+    Map.FromList([(id, Position(da, Map.Get(fromB, id), side)) for (id, da) in Map.ToList(fromA)])
+
+private (int, int) Position(int da, int db, int side)
+Position(da, db, side) ->
+    var x = (da - db + side - 1) / 2
+    (x, da - x)
+
+private int Head(list<int> xs)
+Head([x, .._]) -> x
+Head([])       -> raise :no_corner
+
+private map<int, int> Distances(map<int, list<int>> graph, int start)
+Distances(graph, start) -> Search(graph, [start], Map.FromList([(start, 0)]), 1)
+
+private map<int, int> Search(map<int, list<int>> graph, list<int> frontier, map<int, int> seen, int d)
+Search(_, [], seen, _) -> seen
+Search(graph, frontier, seen, d) ->
+    var start = Start(seen)
+    var step = List.Fold(frontier, start, (acc, id) =>
+        List.Fold(Map.Get(graph, id), acc, (state, n) => Visit(state, n, d)))
+    var (reached, next) = step
+    Search(graph, next, reached, d + 1)
+
+private (map<int, int>, list<int>) Start(map<int, int> seen)
+Start(seen) -> (seen, [])
+
+private (map<int, int>, list<int>) Visit((map<int, int>, list<int>) state, int id, int d)
+Visit((seen, next), id, d) when Map.Has(seen, id) -> (seen, next)
+Visit((seen, next), id, d) -> (Map.Put(seen, id, d), [id, ..next])
+
+private map<int, list<int>> Graph(string path)
+Graph(path) -> List.Fold(Lines(path), Empty(), AddLine/2)
+
+private map<int, list<int>> Empty()
+Empty() -> Map.FromList([])
+
+private map<int, list<int>> AddLine(map<int, list<int>> graph, string line)
+AddLine(graph, line) -> AddParts(graph, String.Split(line, "-"))
+
+private map<int, list<int>> AddParts(map<int, list<int>> graph, list<string> parts)
+AddParts(graph, [from, tos]) ->
+    var a = Int.FromString(from)
+    List.Fold(String.Split(tos, ","), graph, (g, t) => Join(g, a, Int.FromString(t)))
+AddParts(_, _) -> raise :bad_line
+
+private map<int, list<int>> Join(map<int, list<int>> graph, int a, int b)
+Join(graph, a, b) -> Link(Link(graph, a, b), b, a)
+
+private map<int, list<int>> Link(map<int, list<int>> graph, int a, int b)
+Link(graph, a, b) -> Map.Update(graph, a, [b], ns => Add(ns, b))
+
+private list<int> Add(list<int> ns, int b)
+Add(ns, b) -> List.Contains(ns, b) switch {
+    true  => ns,
+    false => [b, ..ns]
+}
+
+private list<string> Lines(string path)
+Lines(path) -> Split(ValidateAs<string>(File.Read(path)))
+
+private list<string> Split(result<string, ValidationError> checked)
+Split((:error, _)) -> raise :not_text
+Split(text) ->
+    var clean = String.Replace(text, "\r", "")
+    [l for l in String.Split(clean, "\n") when l != ""]

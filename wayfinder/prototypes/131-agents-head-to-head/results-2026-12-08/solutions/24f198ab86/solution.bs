@@ -1,0 +1,50 @@
+module Solution
+
+public int PartOne(string path)
+PartOne(path) -> List.Sum([CountAligned(g) for g in Load(path)])
+
+public int PartTwo(string path)
+PartTwo(path) -> List.Sum([CountAll(g) for g in Load(path)])
+
+// Each map in the file (separated by blank lines) is a list of tree positions.
+list<list<(int, int)>> Load(string path)
+Load(path) -> Parse(ValidateAs<string>(File.Read(path)))
+
+list<list<(int, int)>> Parse(result<string, ValidationError> checked)
+Parse((:error, _)) -> raise :not_text
+Parse(text) -> Blocks(String.Split(String.Replace(text, "\r", ""), "\n"), 0, [], [])
+
+list<list<(int, int)>> Blocks(list<string> lines, int row, list<(int, int)> current, list<list<(int, int)>> done)
+Blocks([], _, current, done) -> [current, ..done]
+Blocks(["", ..rest], _, current, done) -> Blocks(rest, 0, [], [current, ..done])
+Blocks([line, ..rest], row, current, done) -> Blocks(rest, row + 1, Cells(line, row, 0, current), done)
+
+list<(int, int)> Cells(string line, int row, int col, list<(int, int)> acc)
+Cells(<<"#", rest>>, row, col, acc) -> Cells(rest, row, col + 1, [(row, col), ..acc])
+Cells(<<".", rest>>, row, col, acc) -> Cells(rest, row, col + 1, acc)
+Cells("", _, _, acc) -> acc
+Cells(_, _, _, _) -> raise :bad_cell
+
+// Positions are encoded as row * 100000 + column for lookups.
+set<int> Keys(list<(int, int)> trees)
+Keys(trees) -> Set.FromList([r * 100000 + c for (r, c) in trees])
+
+// A square is counted once, from its one side (dr, dc) with dr >= 0 and dc > 0.
+// The opposite side is that side shifted by (dc, -dr).
+int CountAligned(list<(int, int)> trees)
+CountAligned(trees) -> Aligned(trees, trees, Keys(trees), 0)
+
+int Aligned(list<(int, int)> firsts, list<(int, int)> trees, set<int> keys, int acc)
+Aligned([], _, _, acc) -> acc
+Aligned([(r, c), ..rest], trees, keys, acc) ->
+    var sides = [1 for (qr, qc) in trees when qr == r and qc > c and Set.Has(keys, (r + qc - c) * 100000 + c) and Set.Has(keys, (r + qc - c) * 100000 + qc)]
+    Aligned(rest, trees, keys, acc + List.Length(sides))
+
+int CountAll(list<(int, int)> trees)
+CountAll(trees) -> All(trees, trees, Keys(trees), 0)
+
+int All(list<(int, int)> firsts, list<(int, int)> trees, set<int> keys, int acc)
+All([], _, _, acc) -> acc
+All([(r, c), ..rest], trees, keys, acc) ->
+    var sides = [1 for (qr, qc) in trees when qr >= r and qc > c and Set.Has(keys, (r + qc - c) * 100000 + c - qr + r) and Set.Has(keys, (qr + qc - c) * 100000 + qc - qr + r)]
+    All(rest, trees, keys, acc + List.Length(sides))
