@@ -3051,27 +3051,41 @@ mixed_pair(_)                                           -> false.
 
 %%% --- Binary patterns ---
 %%%
-%%% A size must name an earlier binding in the same pattern; an unbound size
-%%% can compile in Erlang yet silently never match.
+%%% A size must name an earlier binding in the same binary, which erlc would
+%%% otherwise report under a name the author never wrote. A switch arm, a
+%%% generator and a raises pattern may also read a name bound before them
+%%% (ticket 135); a sibling position of the same pattern sizes nothing at any
+%%% site (ENG-1169). None of them binds a name already in scope, so the outer
+%%% names are all it may read.
 
 segment_diags(Patterns, Name) ->
-    lists:append([bin_diags(P, Name) || P <- Patterns]).
+    segment_diags(Patterns, [], Name).
 
-bin_diags({p_bin, _, Segs}, Name)         -> seg_list_diags(Segs, Name);
-bin_diags({p_tuple, _, Ps}, Name)         -> segment_diags(Ps, Name);
-bin_diags({p_map, _, Fs}, Name)           -> segment_diags([P || {_, P} <- Fs], Name);
-bin_diags({p_rec, _, _, Fs}, Name)        -> segment_diags([P || {_, P} <- Fs], Name);
-bin_diags({p_bind, _, _, P}, Name)        -> bin_diags(P, Name);
-bin_diags({p_list, _, Items, Rest}, Name) ->
-    segment_diags(Items, Name)
-        ++ case Rest of nil -> []; R -> bin_diags(R, Name) end;
-bin_diags(_, _)                           -> [].
+%% `Outer` holds the names a size may read from outside the pattern.
+segment_diags(Patterns, Outer, Name) ->
+    lists:append([bin_diags(P, Outer, Name) || P <- Patterns]).
 
-seg_list_diags(Segs, Name) ->
+%% An arm or a generator: its sizes may also read what is in `Scope` before it.
+%% Only the size check reaches them; a head's width and literal rules do not.
+scoped_segment_diags(P, Scope, Name) ->
+    [D || D = {error, _, _, {segment_size_not_bound, _, _}}
+              <- segment_diags([P], maps:keys(Scope), Name)].
+
+bin_diags({p_bin, _, Segs}, Outer, Name)  -> seg_list_diags(Segs, Outer, Name);
+bin_diags({p_tuple, _, Ps}, Outer, Name)  -> segment_diags(Ps, Outer, Name);
+bin_diags({p_map, _, Fs}, Outer, Name)    -> segment_diags([P || {_, P} <- Fs], Outer, Name);
+bin_diags({p_rec, _, _, Fs}, Outer, Name) -> segment_diags([P || {_, P} <- Fs], Outer, Name);
+bin_diags({p_bind, _, _, P}, Outer, Name) -> bin_diags(P, Outer, Name);
+bin_diags({p_list, _, Items, Rest}, Outer, Name) ->
+    segment_diags(Items, Outer, Name)
+        ++ case Rest of nil -> []; R -> bin_diags(R, Outer, Name) end;
+bin_diags(_, _, _)                        -> [].
+
+seg_list_diags(Segs, Outer, Name) ->
     lists:reverse(element(2, lists:foldl(
         fun(Seg, {Bound, Acc}) ->
             {seg_binds(Seg) ++ Bound, seg_diags(Seg, Segs, Bound, Name) ++ Acc}
-        end, {[], []}, Segs))).
+        end, {Outer, []}, Segs))).
 
 seg_binds({seg_bind, _, V, _}) -> [V];
 seg_binds(_)                   -> [].
@@ -3839,7 +3853,8 @@ assert_diags(_L, {raises, E, Pat, _}, S, C) ->
                      [{error, Line, C#ctx.fname, {raises_pattern_nested, Kind}}]
              end,
     {_, D} = type_of(E, S, C),
-    Nested ++ D.
+    %% Sized as an arm's is: by a name bound before the assert (F7.18).
+    Nested ++ scoped_segment_diags(Pat, S, C#ctx.fname) ++ D.
 
 has_error(Ds) -> lists:any(fun(D) -> element(1, D) =:= error end, Ds).
 
@@ -4401,6 +4416,8 @@ arms([{arm, AL, P, Guard, Body} | Rest], Residual, Declared, S, C, N, Tys, Diags
                  ++ catch_all_diags({clause, AL, C#ctx.fname, [P], Guard, ignored},
                                     Residual, AL, C#ctx.fname,
                                     record_names(C#ctx.types))
+                 %% A head's size rule, with the names bound before the switch.
+                 ++ scoped_segment_diags(P, S, C#ctx.fname)
          end,
     %% Type bodies against Possible: Certain is empty for untranslatable guards
     %% and would make every containment check pass.
@@ -4476,10 +4493,13 @@ comp_quals([{gen, L, P, Src} | Rest], S, C, _Gen, Diags) ->
                      _       -> []
                  end
          end,
+    %% As an arm's: a size reads the names bound before the generator, an
+    %% earlier generator's included, and never a sibling position.
+    D3 = scoped_segment_diags(P, S, C#ctx.fname),
     Scope = bind_at(S, Domain, Binds),
     comp_quals(Rest, Scope, C,
                #comp_gen{pty = PTy, binds = Binds, domain = Domain, guard_scope = Scope},
-               Diags ++ D0 ++ D1 ++ D2);
+               Diags ++ D0 ++ D1 ++ D2 ++ D3);
 %% Each `when` joins the generator's guard with `and`, and the binders are
 %% narrowed afresh from the domain the generator bound. A guard reading a name
 %% the generator did not bind gets its pattern back from `apply_guard/3`, which

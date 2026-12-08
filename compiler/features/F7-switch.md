@@ -419,6 +419,27 @@ compile for the same reason. One `pattern_reads/1`, a pin or a size anywhere in 
 feeds every place that decides what a clause uses: the switch, the arm, a comprehension's generator
 and a `raises` pattern, which had the same fault in F86.
 
+### F7.18 — an arm sized by a sibling position is B#'s refusal, not erlc's (added 2026-12-08)
+
+```csharp
+public binary Take((int, binary) p)
+Take(p) -> p switch { (len, <<payload:len, rest>>) => payload, _ => "" }
+```
+
+Refused, `segment_size_not_bound` at `len`'s use. Before, it passed the checker and reached the
+author as erlc's `variable 'Len@a0' is unbound`, a name they never wrote
+([ENG-1169](https://linear.app/davewil/issue/ENG-1169)). `arms/10` now runs the head's size check
+over the arm's pattern, with the names in scope before the switch counted as bound, so
+[ticket 135](../../wayfinder/issues/135-a-switch-arm-sized-by-an-outer-name.md)'s outer size still
+compiles. A name the arm binds again is never among them, since an arm may not rebind. A
+comprehension's generator (F65.29) and a test's `raises` pattern had the same hole and get the same
+check, with what earlier generators, or the test's earlier lines, bound in scope. The message names
+both places a size may come from.
+
+Only the size check reaches these sites. A head also refuses a zero width and a literal wider than
+its segment; an arm or a generator still compiles both, as it did before, and whether it should is
+not this fix's to decide.
+
 ## Done when
 
 `o.Status switch { … }` and `(a, b, c) switch { … }` both parse, check and run; an inexhaustive

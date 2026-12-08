@@ -524,6 +524,36 @@ consecutive_guards_narrow_as_one_test() ->
     Refused("Om", "public list<NonNegative> Kept(int k, int x)\n"
                   "Kept(k, x) -> x switch { n when k > 0 and n >= 0 => [n], _ => [] }\n").
 
+%% F65.29 — a generator's segment is sized as an arm's is: by a field earlier in
+%% the same binary, or a name bound before the generator, an earlier
+%% generator's included, and never a sibling position, which used to reach the
+%% author as erlc's `variable 'Len' is unbound` (ENG-1169).
+a_generator_size_reads_what_is_bound_before_it_test() ->
+    Sibling = diagnose([{"Gs.bs",
+                         "module Gs\n"
+                         "public list<binary> Takes(list<(int, binary)> ps)\n"
+                         "Takes(ps) -> [p for (len, <<p:len, rest>>) in ps]\n"}]),
+    bad_rc(Sibling),
+    tagged(Sibling, "segment_size_not_bound"),
+    Outer = run([{"Go.bs",
+                  "module Go\n"
+                  "public list<binary> Heads(int n, list<binary> bs)\n"
+                  "Heads(n, bs) -> [p for <<p:n, _>> in bs]\n"
+                  "public list<binary> Demo()\n"
+                  "Demo() -> Heads(2, [\"abc\", \"x\"])\n"}],
+                "Demo"),
+    ok_rc(Outer),
+    has(Outer, "[\"ab\"]"),
+    Earlier = run([{"Ge.bs",
+                    "module Ge\n"
+                    "public list<binary> Heads(list<int> ns, list<binary> bs)\n"
+                    "Heads(ns, bs) -> [p for n in ns for <<p:n, _>> in bs]\n"
+                    "public list<binary> Demo()\n"
+                    "Demo() -> Heads([1, 2], [\"abc\"])\n"}],
+                  "Demo"),
+    ok_rc(Earlier),
+    has(Earlier, "[\"a\", \"ab\"]").
+
 flatten(Forms) -> lists:flatten([walk(F) || F <- Forms]).
 
 walk(T) when is_tuple(T) -> [T | walk(tuple_to_list(T))];

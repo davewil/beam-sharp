@@ -428,6 +428,17 @@ a_binary_arm_sized_by_an_outer_name_still_runs_test() ->
     ?assertEqual(ok, M:'Fits'(2, <<1, 2>>)),
     ?assertEqual(no, M:'Fits'(3, <<1, 2>>)).
 
+%% A size never reads a sibling position of the same pattern, in an arm as in a
+%% head (ticket 135). It used to pass the checker and reach the author as
+%% erlc's `variable 'Len@a0' is unbound` (ENG-1169).
+a_binary_arm_sized_by_a_sibling_is_refused_test() ->
+    Src = "module Sib\n"
+          "public binary Take((int, binary) p)\n"
+          "Take(p) -> p switch { (len, <<payload:len, rest>>) => payload, _ => \"\" }\n",
+    {error, Diags} = check_only(Src),
+    ?assertMatch([{error, {3, 31}, 'Take', {segment_size_not_bound, len, {3, 31}}}],
+                 [D || D = {error, _, _, _} <- Diags]).
+
 %% A name an arm both binds and pins is the arm's own, and is renamed: it does
 %% not leak to a second switch.
 a_name_bound_and_pinned_in_one_arm_does_not_leak_test() ->

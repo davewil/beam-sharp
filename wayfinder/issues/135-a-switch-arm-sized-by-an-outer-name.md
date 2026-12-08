@@ -39,7 +39,7 @@ pattern only reads.
   size reads a name bound earlier in the same binary or before the `case`, and never a sibling
   position. Today it gets past the checker and reaches the author as erlc's `variable 'Len@a0' is
   unbound`. That is a defect in the message, not an open question, and is filed apart as
-  [ENG-1169](https://linear.app/davewil/issue/ENG-1169).
+  [ENG-1169](https://linear.app/davewil/issue/ENG-1169); since F7.18 it is `segment_size_not_bound`.
 - **The unit.** A size read from a name counts bytes, since `binary` carries unit 8, as F13.5 built
   it and the emitter documents. A width written as a number counts bits. LANGUAGE.md said only the
   second until this ticket.

@@ -2251,9 +2251,10 @@ message(#{tag := segment_literal_too_wide, file := P, line := L, column := C,
 message(#{tag := segment_size_not_bound, file := P, line := L, column := C, name := V}) ->
     {"~s:~p:~p: error: `~s` is not bound where this segment's size needs it~n"
      "  a binary is matched LEFT TO RIGHT, so a size must name a~n"
-     "  field bound EARLIER in the same pattern. Erlang accepts this~n"
-     "  and the match then silently never succeeds, which is why it~n"
-     "  is refused here.~n",
+     "  field bound EARLIER in the same binary or, in a switch arm, a~n"
+     "  generator or a raises pattern, a name bound before it. Another~n"
+     "  position of the same pattern is matched alongside it, never~n"
+     "  before it.~n",
      [P, L, C, V]};
 message(#{tag := name_redeclared, file := P, line := L, column := C, name := Name,
           arity := Arity}) ->

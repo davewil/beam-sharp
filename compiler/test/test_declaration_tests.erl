@@ -348,6 +348,21 @@ a_comparison_in_a_raises_pattern_is_refused_test() ->
     ?assertMatch([{error, _, _, {in_test, "compared", {raises_pattern_nested, _}}}],
                  errors(Src)).
 
+%% A raises pattern's segment is sized as an arm's is (F7.18): by a name bound
+%% before the assert, and never a sibling position, which used to reach the
+%% author as erlc's `variable 'Len' is unbound` (ENG-1169).
+a_raises_pattern_sized_by_a_sibling_is_refused_test() ->
+    Src = sums_src("test \"sized\" ->\n"
+                   "    assert Halve(5) raises (len, <<p:len, _>>)\n"),
+    ?assertMatch([{error, _, _, {in_test, "sized", {segment_size_not_bound, len, _}}}],
+                 errors(Src)),
+    Outer = sums_src("test \"outer\" ->\n"
+                     "    var len = 1\n"
+                     "    assert Halve(5) raises (:odd, <<p:len, _>>)\n"),
+    %% It compiles; (:odd, 5) carries no binary, so the assert itself fails.
+    M = build_and_load(Outer, 'Sums'),
+    ?assertEqual(assertException, kind(outcome(M, 'outer_test'))).
+
 %% A raises pattern's names belong to its own assert: two asserts in one test
 %% may bind the same name.
 two_raises_patterns_may_bind_one_name_test() ->
