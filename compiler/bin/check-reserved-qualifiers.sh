@@ -63,6 +63,14 @@
 # plain form over `[]`, where an answer instead of a crash is the silent-absent
 # read 48 Q8 refused.
 #
+# P16 TO P18 ARE `Enum`'S PAIRS (F89, under `Enum` by ticket 138). P16 reads
+# four marked forms over `[3, 7, 5]` and one over `[]` in one program: the
+# largest element is in the middle, `?MinBy` takes a negated key so an element
+# compared in place of its key answers `3`, `?Find` has two matches, and
+# `?At(xs, -1)` counts from the end. P17 runs `Enum.Max` over `[]`, which must
+# crash. P18 writes `List.Max`, which must be refused as an operation `List`
+# lacks: the six live under `Enum`, as `SortBy` does.
+#
 # A QUALIFIER ADDED AFTER `List` AND `Map` IS JUDGED BY ONE FUNCTION, `judge_qualifier`.
 # Ticket 96 Q6 gave every qualifier the standard environment adds its name on the
 # terms `List` took it, so the opinions are the same five for each and only the
@@ -98,7 +106,7 @@ BSC="$HERE/_build/default/bin/bsc"
 # drives THIS code path against fixtures rather than a second copy of it.
 # ---------------------------------------------------------------------------
 judge() {
-  local dir="$1" p1 p2 p3 p4 p5 p6 p7 p8 p9 p10 p11 p12 p13 p14 p15
+  local dir="$1" p1 p2 p3 p4 p5 p6 p7 p8 p9 p10 p11 p12 p13 p14 p15 p16 p17 p18
   p1="$(cat "$dir/P1.out")"; p2="$(cat "$dir/P2.out")"
   p3="$(cat "$dir/P3.out")"; p4="$(cat "$dir/P4.out")"
   p5="$(cat "$dir/P5.out")"; p6="$(cat "$dir/P6.out")"
@@ -106,7 +114,8 @@ judge() {
   p9="$(cat "$dir/P9.out")"; p10="$(cat "$dir/P10.out")"
   p11="$(cat "$dir/P11.out")"; p12="$(cat "$dir/P12.out")"
   p13="$(cat "$dir/P13.out")"; p14="$(cat "$dir/P14.out")"
-  p15="$(cat "$dir/P15.out")"
+  p15="$(cat "$dir/P15.out")"; p16="$(cat "$dir/P16.out")"
+  p17="$(cat "$dir/P17.out")"; p18="$(cat "$dir/P18.out")"
 
   [ "$p1" = "6" ] || \
     echo "P1: List.Sum([2,2,2]) gave '$p1', wanted 6 — the reserved qualifier does not resolve"
@@ -217,6 +226,18 @@ judge() {
   case "$p15" in
     *crashed*) ;;
     *) echo "P15: List.Last over [] did not crash (got '$p15') — the plain form is the assertive one" ;;
+  esac
+
+  ## `Enum`'s pairs (F89).
+  [ "$p16" = "(7, 7, 7, 5, :nothing)" ] || \
+    echo "P16: Enum.?Max, ?MinBy, ?Find and ?At over [3, 7, 5], and ?Max over [], gave '$p16', wanted (7, 7, 7, 5, :nothing)"
+  case "$p17" in
+    *crashed*) ;;
+    *) echo "P17: Enum.Max over [] did not crash (got '$p17') — the plain form is the assertive one" ;;
+  esac
+  case "$p18" in
+    *"has no operation of that name"*) ;;
+    *) echo "P18: List.Max was not refused as an operation List lacks (got '$p18') — it lives under Enum" ;;
   esac
 }
 
@@ -616,6 +637,18 @@ probe() {
   "$BSC" --src-root "$dir/src" "$dir/src/FL" Go '[3,5,7]' '[]' > "$dir/P13.out" 2>&1 || true
   "$BSC" --src-root "$dir/src" "$dir/src/FP" Go '[]' > "$dir/P14.out" 2>&1 || true
   "$BSC" --src-root "$dir/src" "$dir/src/LP" Go '[]' > "$dir/P15.out" 2>&1 || true
+
+  ## P16 to P18: `Enum`'s pairs, and `List.Max` refused.
+  mkdir -p "$dir/src/EQ" "$dir/src/EP" "$dir/src/LM"
+  printf 'module EQ\n\npublic (option<int>, option<int>, option<int>, option<int>, option<int>) Go(list<int> xs, list<int> ys)\nGo(xs, ys) -> (Enum.?Max(xs), Enum.?MinBy(xs, x => 0 - x), Enum.?Find(xs, x => x > 4), Enum.?At(xs, 0 - 1), Enum.?Max(ys))\n' \
+    > "$dir/src/EQ/EQ.bs"
+  printf 'module EP\n\npublic int Go(list<int> xs)\nGo(xs) -> Enum.Max(xs)\n' \
+    > "$dir/src/EP/EP.bs"
+  printf 'module LM\n\npublic int Go(list<int> xs)\nGo(xs) -> List.Max(xs)\n' \
+    > "$dir/src/LM/LM.bs"
+  "$BSC" --src-root "$dir/src" "$dir/src/EQ" Go '[3,7,5]' '[]' > "$dir/P16.out" 2>&1 || true
+  "$BSC" --src-root "$dir/src" "$dir/src/EP" Go '[]' > "$dir/P17.out" 2>&1 || true
+  "$BSC" --src-root "$dir/src" "$dir/src/LM" Go '[3,7,5]' > "$dir/P18.out" 2>&1 || true
 }
 
 # Every module the beam calls remotely, from its own import chunk.
@@ -652,7 +685,7 @@ called_functions() {
 }
 
 # ---------------------------------------------------------------------------
-# --self-test — seventy defects and six correct forms.
+# --self-test — seventy-six defects and six correct forms.
 #
 # A check that fires on everything passes the red half and is worthless, so the
 # green half is not optional. Four of the seventy are CRY-WOLF stubs: they
@@ -682,8 +715,11 @@ if [ "${1:-}" = "--self-test" ]; then
     printf '%s' "(3, 7, :nothing, :nothing)" > "$W/$1/P13.out"
     printf '%s' "crashed: error:badarg" > "$W/$1/P14.out"
     printf '%s' "crashed: error:function_clause" > "$W/$1/P15.out"
+    printf '%s' "(7, 7, 7, 5, :nothing)" > "$W/$1/P16.out"
+    printf '%s' "crashed: error:function_clause" > "$W/$1/P17.out"
+    printf '%s' "error: Go calls List.Max/1, and \`List\` has no operation of that name" > "$W/$1/P18.out"
   }
-  ## pair NAME PROBE OUTPUT — the correct form with one of P9 to P15 replaced.
+  ## pair NAME PROBE OUTPUT — the correct form with one of P9 to P18 replaced.
   pair() {
     stub "$1" "6" "erlang lists" "$RESERVED" "1" "$COLLIDE" "6" "$NOOP"
     printf '%s' "$3" > "$W/$1/$2.out"
@@ -757,12 +793,27 @@ if [ "${1:-}" = "--self-test" ]; then
   pair list_first_answers  P14 ":nothing"
   pair list_last_answers   P15 ":nothing"
 
+  ## `Enum`'s pairs (F89). Trunk before F89: no row under `Enum`.
+  pair enum_pair_absent    P16 "error: Go calls Enum.?Max/1, and \`Enum\` has no operation of that name"
+  ## `?MinBy` comparing the elements, not the keys: the smallest element.
+  pair enum_by_elements    P16 "(7, 3, 7, 5, :nothing)"
+  ## `?Find` answering the last match, and `?At` counting a negative index
+  ## from the front (`-1` is no place, so it found nothing).
+  pair enum_find_last      P16 "(7, 7, 5, 5, :nothing)"
+  pair enum_at_from_front  P16 "(7, 7, 7, :nothing, :nothing)"
+  ## The marked form shipped as the plain name.
+  pair enum_max_answers    P17 ":nothing"
+  ## The six shipped under `List` as well, against ticket 138.
+  pair list_max_accepted   P18 "7"
+
   for bad in shipped_module shipped_map shipped_enum generated_local no_reservation over_reserved \
              no_collision collides_wide stale_advice shipped_map_row generated_map no_map_rows \
              no_marker marker_crashes plain_answers user_marker_ignored user_marker_as_name \
              one_form_ignored one_form_as_unknown marker_refuses_wide \
              list_pair_absent list_plain_absent list_last_as_first list_marker_crashes \
-             list_first_answers list_last_answers; do
+             list_first_answers list_last_answers \
+             enum_pair_absent enum_by_elements enum_find_last enum_at_from_front \
+             enum_max_answers list_max_accepted; do
     if [ -z "$(judge "$W/$bad")" ]; then
       echo "  x SELF-TEST: '$bad' produced no complaint - the gate cannot see it"; fail=1
     else
@@ -1079,7 +1130,7 @@ if [ "${1:-}" = "--self-test" ]; then
   fi
 
   [ "$fail" -eq 0 ] || { echo "self-test FAILED"; exit 1; }
-  echo "self-test passed: seventy defects seen, all six correct forms accepted"
+  echo "self-test passed: seventy-six defects seen, all six correct forms accepted"
   exit 0
 fi
 
@@ -1089,4 +1140,4 @@ probe "$W"
 probe_added "$W"
 out="$(judge "$W"; judge_added "$W")"
 if [ -n "$out" ]; then echo "$out"; exit 1; fi
-echo "  ok         List/Term/Map/Float/String/Int/Enum/File/Set are reserved qualifiers, lowered to OTP at the site or through a function written into the module, and refused when shadowed; Map's rows lower to maps, String's to string, Map.Get crashes on a missing key and Map.?Get answers, List.First and List.Last crash on [] and their ? forms answer :nothing, Int.FromString raises (:badarg, text) and Int.?FromString answers (:error, text), Enum.SortBy is stable and refuses a list-or-map argument, Enum.WithIndex gives the item then its place from 0, Enum.Map over a map answers a list, File.Read raises (reason, path), and Set.FromList, Set.Has, Set.Size, Set.ToList and Set.Union operate on the map OTP's sets builds, through maps, over a type named set<T>"
+echo "  ok         List/Term/Map/Float/String/Int/Enum/File/Set are reserved qualifiers, lowered to OTP at the site or through a function written into the module, and refused when shadowed; Map's rows lower to maps, String's to string, Map.Get crashes on a missing key and Map.?Get answers, List.First and List.Last crash on [] and their ? forms answer :nothing, Int.FromString raises (:badarg, text) and Int.?FromString answers (:error, text), Enum.SortBy is stable and refuses a list-or-map argument, Enum.WithIndex gives the item then its place from 0, Enum.Max, Min, MaxBy, MinBy, Find and At crash where nothing answers and their ? forms answer :nothing while List.Max is refused, Enum.Map over a map answers a list, File.Read raises (reason, path), and Set.FromList, Set.Has, Set.Size, Set.ToList and Set.Union operate on the map OTP's sets builds, through maps, over a type named set<T>"

@@ -1941,6 +1941,28 @@ declared_rows() ->
      %% answers in that order, so the row is generated.
      {{'Enum', 'WithIndex', 1, list}, generated,    [1],
       "list<(T, int)> WithIndex<T>(list<T> xs)"},
+     %% Pairs (96 Q3, spelled by 108, under `Enum` by ticket 138). `Max` and
+     %% `Min` are OTP's, crashing on `[]` with `function_clause`; the rest have
+     %% no OTP function, so they are generated, and their plain forms crash
+     %% for want of a clause. `At` counts from 0, a negative index from the end.
+     {{'Enum', 'Max', 1, list},    {lists, max},    [1],    "T Max<T>(list<T> xs)"},
+     {{'Enum', '?Max', 1, list},   generated,       [1],    "option<T> Max<T>(list<T> xs)"},
+     {{'Enum', 'Min', 1, list},    {lists, min},    [1],    "T Min<T>(list<T> xs)"},
+     {{'Enum', '?Min', 1, list},   generated,       [1],    "option<T> Min<T>(list<T> xs)"},
+     {{'Enum', 'MaxBy', 2, list},  generated,       [1, 2],
+      "T MaxBy<T, K>(list<T> xs, fn(T) -> K key)"},
+     {{'Enum', '?MaxBy', 2, list}, generated,       [1, 2],
+      "option<T> MaxBy<T, K>(list<T> xs, fn(T) -> K key)"},
+     {{'Enum', 'MinBy', 2, list},  generated,       [1, 2],
+      "T MinBy<T, K>(list<T> xs, fn(T) -> K key)"},
+     {{'Enum', '?MinBy', 2, list}, generated,       [1, 2],
+      "option<T> MinBy<T, K>(list<T> xs, fn(T) -> K key)"},
+     {{'Enum', 'Find', 2, list},   generated,       [1, 2],
+      "T Find<T>(list<T> xs, fn(T) -> bool pred)"},
+     {{'Enum', '?Find', 2, list},  generated,       [1, 2],
+      "option<T> Find<T>(list<T> xs, fn(T) -> bool pred)"},
+     {{'Enum', 'At', 2, list},     generated,       [1, 2],    "T At<T>(list<T> xs, int i)"},
+     {{'Enum', '?At', 2, list},    generated,       [1, 2],    "option<T> At<T>(list<T> xs, int i)"},
      %% `file:read_file/1` answers `{ok, Bytes}` or `{error, Reason}` and never
      %% the bytes themselves (ticket 120), so the row is generated around it. A
      %% file that cannot be read raises `(reason, path)` (ticket 127 Q2).

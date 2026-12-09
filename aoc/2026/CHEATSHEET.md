@@ -132,9 +132,11 @@ UseSpan(xs) -> Span(xs) switch { (n, s) => n + s }
 | A set of points | `Set.FromList(ps)`, `Set.Has(s, p)`, `Set.Size(s)`, `Set.Union(a, b)` |
 | Sort by a key | `Enum.SortBy(xs, ((id, n)) => (n, id))`; it is stable |
 | Index and item | `[(i + 1, s) for (s, i) in Enum.WithIndex(xs)]`; the index counts from 0 |
-| Largest of a list | `Largest([x, ..rest]) -> List.Fold(rest, x, (a, b) => (a >= b) switch { true => a, false => b })` and `Largest([]) -> raise :empty` |
+| Largest of a list | `Enum.Max(xs)`, `Enum.Min(xs)`; by a key, `Enum.MaxBy(xs, ((id, n)) => n)` keeps the first of equal keys |
+| The first match | `Enum.Find(xs, x => x > 9)`, or `Enum.?Find(…)` to get `:nothing` instead of a crash |
+| The item at an index | `Enum.At(xs, 2)` counts from 0; `Enum.At(xs, -1)` is the last |
 | A range | `List.Seq(1, n)` |
 | The first or last item | `List.First(xs)`, `List.Last(xs)` crash on `[]`; `List.?First(xs)` and `List.?Last(xs)` answer `:nothing` |
 
-`Enum.Max`, `Min`, `MaxBy`, `MinBy`, `Find` and `At` are decided as pairs and not yet built.
-Until they are, take the list apart in a clause head, as `Largest` does.
+Each of these plain forms crashes where there is nothing to answer. Its `?` form, `Enum.?Max(xs)`,
+answers `:nothing` instead, and a switch over it needs a `:nothing` arm.

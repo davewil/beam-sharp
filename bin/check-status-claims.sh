@@ -241,6 +241,7 @@ Float.FromInt|qualified|Float.FromInt(n)
 Map.Get|qualified|Map.Get(Map.FromList([(n, n)]), n)
 List.First|qualified|List.First([n])
 Enum.At|qualified|Enum.At([n], 0)
+Map.Update/3|qualified|Map.Update(Map.FromList([(n, n)]), n, x => x)
 String.Split|qualified|String.Split("a,b", ",")
 Int.FromString|qualified|Int.FromString("1")
 Enum.SortBy|qualified|Enum.SortBy([1], x => x)
@@ -689,7 +690,11 @@ if [ "${1:-}" = "--self-test" ]; then
     #
     # AND TICKET 138 DECIDED IT ON 2026-12-09: the row is `Enum.At`, **decided**
     # and unbuilt, so the mutation replaces `decided` once more.
-    sed 's/| `Enum.At` \(.*\)\*\*decided\*\*/| `Enum.At` \1**built**/' \
+    #
+    # AND F89 BUILT `Enum.At` THE SAME DAY, so the subject is `Map.Update/3`:
+    # decided by ticket 118 Q4, the last pair ENG-324 owes with a ticket behind
+    # it, and refused today as an arity `Map.Update` does not take.
+    sed 's/| `Map.Update\/3` \(.*\)\*\*decided\*\*/| `Map.Update\/3` \1**built**/' \
         "$CTL/STANDARD-ENVIRONMENT.md" > "$CTL/PRELUDE.mut.md"
     out="$(check_prelude "$CTL/PRELUDE.mut.md" 2>&1)"; rc=$?
     if [ "$rc" -eq 0 ]; then

@@ -2345,6 +2345,54 @@ reserved_form(Key = {'Enum', 'WithIndex', 1, list}) ->
              ++ LoopStr ++ "([X | Rest], I) -> [{X, I} | "
              ++ LoopStr ++ "(Rest, I + 1)].\n",
     erl_text_form(Key, Entry) ++ erl_raw_form(Worker);
+%% `Enum`'s pairs (96 Q3, ticket 138, F89). A plain form crashes for want of
+%% a clause where there is nothing to answer, as `lists:max/1` does; its
+%% marked form answers `nothing` there. `MaxBy` and `MinBy` keep the first of
+%% equal keys, as Elixir's do, and evaluate the key once per element.
+reserved_form(Key = {'Enum', '?Max', 1, list}) ->
+    Text = "max([]) -> nothing;\n"
+           "max(Xs) -> lists:max(Xs).\n",
+    erl_text_form(Key, Text);
+reserved_form(Key = {'Enum', '?Min', 1, list}) ->
+    Text = "min([]) -> nothing;\n"
+           "min(Xs) -> lists:min(Xs).\n",
+    erl_text_form(Key, Text);
+reserved_form(Key = {'Enum', 'MaxBy', 2, list}) ->
+    erl_text_form(Key, best_by_text("", ">"));
+reserved_form(Key = {'Enum', '?MaxBy', 2, list}) ->
+    erl_text_form(Key, best_by_text("best([], _) -> nothing;\n", ">"));
+reserved_form(Key = {'Enum', 'MinBy', 2, list}) ->
+    erl_text_form(Key, best_by_text("", "<"));
+reserved_form(Key = {'Enum', '?MinBy', 2, list}) ->
+    erl_text_form(Key, best_by_text("best([], _) -> nothing;\n", "<"));
+reserved_form(Key = {'Enum', 'Find', 2, list}) ->
+    Self = lists:flatten(io_lib:format("~p", [reserved_name(Key)])),
+    Text = "find([X | Xs], Test) ->\n"
+           "    case Test(X) of\n"
+           "        true  -> X;\n"
+           "        false -> " ++ Self ++ "(Xs, Test)\n"
+           "    end.\n",
+    erl_text_form(Key, Text);
+reserved_form(Key = {'Enum', '?Find', 2, list}) ->
+    Text = "find(Xs, Test) ->\n"
+           "    case lists:search(Test, Xs) of\n"
+           "        {value, X} -> X;\n"
+           "        false      -> nothing\n"
+           "    end.\n",
+    erl_text_form(Key, Text);
+reserved_form(Key = {'Enum', 'At', 2, list}) ->
+    Text = "at(Xs, I) when I >= 0 -> lists:nth(I + 1, Xs);\n"
+           "at(Xs, I) -> lists:nth(length(Xs) + I + 1, Xs).\n",
+    erl_text_form(Key, Text);
+reserved_form(Key = {'Enum', '?At', 2, list}) ->
+    Text = "at(Xs, I) ->\n"
+           "    Len = length(Xs),\n"
+           "    N = case I >= 0 of true -> I + 1; false -> Len + I + 1 end,\n"
+           "    case N >= 1 andalso N =< Len of\n"
+           "        true  -> lists:nth(N, Xs);\n"
+           "        false -> nothing\n"
+           "    end.\n",
+    erl_text_form(Key, Text);
 %% Ticket 129: one item for each entry, in `maps:to_list/1`'s order, which is
 %% the order `Map.ToList` answers in.
 reserved_form(Key = {'Enum', 'Map', 2, map}) ->
@@ -2384,6 +2432,21 @@ reserved_form({'Term', 'Compare', 2}) ->
 
 %% A generated row written as one Erlang function. The text's own name is
 %% dropped for the row's `bs@` name, and its arity must be the row's.
+%% `MaxBy` or `MinBy`, by the comparison that replaces the best so far:
+%% strict, so the first of equal keys stays. `Empty` is the marked form's
+%% clause for `[]`, or nothing, so that the plain form has no clause there.
+best_by_text(Empty, Cmp) ->
+    Empty ++
+    "best([X | Xs], Key) ->\n"
+    "    {Best, _} = lists:foldl(fun(Y, {B, K}) ->\n"
+    "                                KY = Key(Y),\n"
+    "                                case KY " ++ Cmp ++ " K of\n"
+    "                                    true  -> {Y, KY};\n"
+    "                                    false -> {B, K}\n"
+    "                                end\n"
+    "                            end, {X, Key(X)}, Xs),\n"
+    "    Best.\n".
+
 erl_text_form(Key, Text) ->
     Arity = element(3, Key),
     {ok, Toks, _} = erl_scan:string(Text),
