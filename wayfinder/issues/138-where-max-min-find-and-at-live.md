@@ -1,7 +1,7 @@
 # 138 — Do `At`, `Max`, `Min` and `Find` live under `Enum`, where Elixir puts them?
 
 Type: grilling
-Status: open — [ENG-1180](https://linear.app/davewil/issue/ENG-1180)
+Status: resolved 2026-12-09 — [ENG-1180](https://linear.app/davewil/issue/ENG-1180)
 Raised 2026-12-09 while building the operations that can find nothing, which David approved from
 [ticket 131](131-agents-writing-bsharp-head-to-head.md)'s results. Blocked by: —
 
@@ -43,3 +43,22 @@ Under yes, each is a row on `bs_check:standard_table/0` keyed `{'Enum', Name, Ar
 Elixir's behaviour by 96 Q2: it counts from 0, as `Enum.WithIndex` and `List.Insert` do, and a
 negative index counts from the end. Under no, all six stay under `List`, the table keys them
 `{'List', …}`, and `Enum.SortBy` is the one sorting-or-searching operation under `Enum`.
+
+**Answered 2026-12-09 (David): yes.**
+
+## Decisions entry
+
+```decisions-entry
+- [Do `At`, `Max`, `Min` and `Find` live under `Enum`?](issues/138-where-max-min-find-and-at-live.md)
+  — **yes: `Enum.At`, `Enum.Max`, `Enum.Min`, `Enum.MaxBy`, `Enum.MinBy` and `Enum.Find`, each
+  with its `?` form, and each refused under `List` as `List.SortBy` is.** `List.First` and
+  `List.Last` stay under `List`, where Elixir has them and where F88 built them. This amends
+  ticket [96](issues/96-standard-environment-breadth.md)'s roster and ticket
+  [108](issues/108-the-second-forms-spelling.md)'s list of spellings, which wrote all six under
+  `List`, on the rule ticket [124](issues/124-where-sort-by-lives.md) applied to `SortBy`: 96
+  Q2's Elixir names and 96 Q5's one `Enum`. `Enum.At` takes Elixir's behaviour by 96 Q2: it
+  counts from 0, as `Enum.WithIndex` and `List.Insert` do, and a negative index counts from the
+  end. Raised 2026-12-09 while building the operations that can find nothing, after ticket
+  [131](issues/131-agents-writing-bsharp-head-to-head.md)'s agents hand-wrote them; resolved the
+  same day by David in one round of one question. Unbuilt.
+```

@@ -240,7 +240,7 @@ Term.Compare|qualified|Term.Compare(1, 2)
 Float.FromInt|qualified|Float.FromInt(n)
 Map.Get|qualified|Map.Get(Map.FromList([(n, n)]), n)
 List.First|qualified|List.First([n])
-List.At|qualified|List.At([n], 0)
+Enum.At|qualified|Enum.At([n], 0)
 String.Split|qualified|String.Split("a,b", ",")
 Int.FromString|qualified|Int.FromString("1")
 Enum.SortBy|qualified|Enum.SortBy([1], x => x)
@@ -686,7 +686,10 @@ if [ "${1:-}" = "--self-test" ]; then
     # time, to `List.At`: **open** while ticket 138 asks whether it lives under
     # `List` or `Enum`, and refused today. The status word the mutation replaces
     # is `open`, since no qualified row is `decided` and unbuilt any more.
-    sed 's/| `List.At` \(.*\)\*\*open\*\*/| `List.At` \1**built**/' \
+    #
+    # AND TICKET 138 DECIDED IT ON 2026-12-09: the row is `Enum.At`, **decided**
+    # and unbuilt, so the mutation replaces `decided` once more.
+    sed 's/| `Enum.At` \(.*\)\*\*decided\*\*/| `Enum.At` \1**built**/' \
         "$CTL/STANDARD-ENVIRONMENT.md" > "$CTL/PRELUDE.mut.md"
     out="$(check_prelude "$CTL/PRELUDE.mut.md" 2>&1)"; rc=$?
     if [ "$rc" -eq 0 ]; then

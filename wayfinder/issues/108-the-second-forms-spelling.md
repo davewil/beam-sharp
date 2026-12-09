@@ -177,5 +177,8 @@ decided: `option<T>` for a lookup, `result<T, string>` carrying the input for a 
   ([31](issues/31-composable-middleware.md)). Return types unchanged: `option<T>` for a lookup,
   97's `result<T, string>` for a conversion, 98's pair for `Await`. The resemblance to C#'s `?.`
   is stated in the spec. The marker is built — F81, 2026-12-05, with `Map.?Get` and
-  `Int.?FromString`; the other pairs are not.
+  `Int.?FromString`; the other pairs are not. **Amended by ticket
+  [138](issues/138-where-max-min-find-and-at-live.md)** (2026-12-09): `At`, `Max`, `Min`, `MaxBy`,
+  `MinBy` and `Find` are spelled under `Enum`, so `Enum.?Max`; `List.?First` and `List.?Last`
+  keep `List` and are built (F88).
 ```

@@ -267,7 +267,8 @@ that the sort is stable, which this ticket did not say either way.
   `check-reserved-qualifiers.sh` P2 still refuses a call into a module B# would have to ship.
   **Names are Elixir's, PascalCased** (F46's `Map`, `Filter`, `Fold`). **Every operation that can
   find nothing comes as ticket 48 Q8's pair**, assertive preferred, under one convention ENG-324
-  names. **One `Enum` over the compiler's `list` and `map`**, the row chosen by the argument's
+  names (**ticket [138](issues/138-where-max-min-find-and-at-live.md)** puts `At`, `Max`, `Min` and
+  `Find` under `Enum`). **One `Enum` over the compiler's `list` and `map`**, the row chosen by the argument's
   static type, with no protocol; `List` and `Map` hold what is specific to each; a user's type
   joins through ticket 99. **Every qualifier the standard environment adds is reserved on ticket
   67 Q6's terms**, which answers ticket 65's first question by rule.
