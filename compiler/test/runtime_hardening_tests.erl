@@ -29,6 +29,25 @@ parse_bare_rejects_unterminated_quoted_atom_and_bare_colon_test() ->
     ?assertMatch({error, _}, bs_run:read_arg(":'")),
     ?assertMatch({error, _}, bs_run:read_arg(":")).
 
+%% The empty atom prints as `:''`, so it reads back as one, at the CLI and in
+%% the REPL.
+the_empty_atom_reads_back_as_it_prints_test() ->
+    case bs_test_support:built() of
+        false -> ok;
+        true ->
+            with_src("repl_h.bs", repl_src(),
+                     fun(Path, Out) ->
+                             {Rc, Got} = bs_test_support:run_cli_result(
+                                           "-o " ++ Out ++ " " ++ Path ++ " Echo \":''\""),
+                             ?assertEqual(0, Rc),
+                             ?assertNotEqual(nomatch, string:find(Got, ":''")),
+                             ?assertEqual(nomatch, string:find(Got, "cannot read"))
+                     end),
+            Repl = run_repl(["Echo(:'')"]),
+            ?assertNotEqual(nomatch, string:find(Repl, ":''")),
+            ?assertEqual(nomatch, string:find(Repl, "cannot read"))
+    end.
+
 run_reports_first_unreadable_argument_test() ->
     Src = "module RuntimeHardeningPair\n"
           "public int Add(int a, int b)\n"
@@ -80,8 +99,8 @@ repl_rejects_empty_sub_pattern_without_crashing_test() ->
     case bs_test_support:built() of
         false -> ok;
         true ->
-            Out = run_repl(["var (a, ) = (1, 2)", "Echo(42)"]),
-            ?assertNotEqual(nomatch, string:find(Out, "42")),
+            Out = run_repl(["var (a, ) = (1, 2)", "Echo(:after_the_refusal)"]),
+            ?assertNotEqual(nomatch, string:find(Out, ":after_the_refusal")),
             ?assertEqual(nomatch, string:find(Out, "badarg"))
     end.
 
@@ -91,6 +110,10 @@ repl_rejects_duplicate_binder_in_pattern_test() ->
         true ->
             Out = run_repl(["var (x, x) = (1, 2)", ":env"]),
             ?assertNotEqual(nomatch, string:find(Out, "more than once")),
+            %% The advice is the one a file gives; `== x` reads only names
+            %% bound before the pattern, so it cannot match a sibling here.
+            ?assertNotEqual(nomatch, string:find(Out, "rename the second one")),
+            ?assertEqual(nomatch, string:find(Out, "== x")),
             ?assertNotEqual(nomatch, string:find(Out, "(no bindings)"))
     end.
 
@@ -212,7 +235,9 @@ capture_restores_standard_error_on_invalid_timeout_test() ->
     ?assert(is_pid(Real)),
     try
         ?assertError(timeout_value, bs_capture:run(fun() -> ok end, bad_timeout)),
-        ?assertEqual(Real, whereis(standard_error))
+        ?assertEqual(Real, whereis(standard_error)),
+        %% The worker is stopped and its result and 'DOWN' taken back.
+        ?assertEqual([], element(2, process_info(self(), messages)))
     after
         case whereis(standard_error) of
             Real -> ok;
@@ -269,6 +294,9 @@ cli_prints_unicode_beyond_latin1_test() ->
                              {Rc, Output} = bs_test_support:run_cli_result(
                                               "-o " ++ Out ++ " " ++ Path ++ " Sym"),
                              ?assertEqual(0, Rc),
-                             ?assertEqual(nomatch, string:find(Output, "badarg"))
+                             ?assertEqual(nomatch, string:find(Output, "badarg")),
+                             %% The euro sign's UTF-8 bytes, printed as written.
+                             ?assertNotEqual(nomatch,
+                                             string:find(Output, [16#E2, 16#82, 16#AC]))
                      end)
     end.

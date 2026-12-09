@@ -64,14 +64,14 @@ cleanup(#capture{server = Server, stdout = Out, stderr = Err}) ->
 run(Fun, Timeout) ->
     Capture = start(),
     Parent = self(),
+    {Worker, Ref} =
+        spawn_monitor(fun() ->
+                              group_leader(Capture#capture.stdout, self()),
+                              Parent ! {result, self(), try {ok, Fun()}
+                                                        catch C:R -> {crashed, C, R}
+                                                        end}
+                      end),
     try
-        {Worker, Ref} =
-            spawn_monitor(fun() ->
-                                  group_leader(Capture#capture.stdout, self()),
-                                  Parent ! {result, self(), try {ok, Fun()}
-                                                            catch C:R -> {crashed, C, R}
-                                                            end}
-                          end),
         Outcome = receive
                       {result, Worker, R} ->
                           receive {'DOWN', Ref, process, Worker, _} -> ok end,
@@ -86,6 +86,12 @@ run(Fun, Timeout) ->
         {Outcome, stop(Capture)}
     catch
         CatchClass:CatchReason:Stack ->
+            %% Stop the worker and take back what it sent: a message from it
+            %% arrives before its 'DOWN', so none is left in the caller's
+            %% mailbox once the 'DOWN' is received.
+            exit(Worker, kill),
+            receive {'DOWN', Ref, process, Worker, _} -> ok end,
+            receive {result, Worker, _} -> ok after 0 -> ok end,
             restore_stderr(Capture),
             cleanup(Capture),
             erlang:raise(CatchClass, CatchReason, Stack)

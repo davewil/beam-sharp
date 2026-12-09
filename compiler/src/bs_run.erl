@@ -123,7 +123,8 @@ parse_arg(S0, Env) ->
 %% A quoted atom, `:'Shop.Order'`: a record tag mints from a qualified name,
 %% and the bare sigil cannot spell a dot.
 parse_bare([$:, $' | Rest], _Env) ->
-    case length(Rest) >= 2 andalso lists:last(Rest) =:= $' of
+    %% `:''`, the empty atom, is the closing quote alone.
+    case Rest =/= [] andalso lists:last(Rest) =:= $' of
         true  -> list_to_atom(lists:sublist(Rest, length(Rest) - 1));
         false -> unreadable([$:, $' | Rest])
     end;

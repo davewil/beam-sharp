@@ -236,8 +236,8 @@ match(Text, Value, Env, Intro) ->
                 {dup, N} ->
                     {error, io_lib:format(
                        "~ts is bound more than once in ~ts -- a name means one "
-                       "thing; write `== ~ts` to match",
-                       [N, string:trim(Text), N])};
+                       "thing, so rename the second one",
+                       [N, string:trim(Text)])};
                 none ->
                     unify(Pat, Value, Env, {Text, Value})
             end
