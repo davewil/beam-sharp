@@ -1942,9 +1942,9 @@ declared_rows() ->
      {{'Enum', 'WithIndex', 1, list}, generated,    [1],
       "list<(T, int)> WithIndex<T>(list<T> xs)"},
      %% Pairs (96 Q3, spelled by 108, under `Enum` by ticket 138). `Max` and
-     %% `Min` are OTP's, crashing on `[]` with `function_clause`; the rest have
-     %% no OTP function, so they are generated, and their plain forms crash
-     %% for want of a clause. `At` counts from 0, a negative index from the end.
+     %% `Min` are OTP's, crashing on `[]` with `function_clause`; the rest are
+     %% generated, and their plain forms crash for want of a clause, as those
+     %% two do. Every marked form is generated. `At` counts from 0, a negative index from the end.
      {{'Enum', 'Max', 1, list},    {lists, max},    [1],    "T Max<T>(list<T> xs)"},
      {{'Enum', '?Max', 1, list},   generated,       [1],    "option<T> Max<T>(list<T> xs)"},
      {{'Enum', 'Min', 1, list},    {lists, min},    [1],    "T Min<T>(list<T> xs)"},

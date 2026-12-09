@@ -2529,7 +2529,8 @@ Biggest(orders) -> Enum.MaxBy(orders, ((_, total)) => total)
 ```
 
 `Enum.At` counts from 0, and a negative index counts from the end, so `Enum.At(xs, -1)` is the
-last element. `MaxBy` and `MinBy` keep the first of equal keys.
+last element. `MaxBy` and `MinBy` keep the first of equal keys today; that is not yet decided.
+<!-- which of equal keys: ticket 139 -->
 <!-- pairs: tickets 48 Q8 and 96 Q3; a conversion's: ticket 97 Q2; the marker: ticket 108;
      built by F81, F88 and F89; At, Max, Min and Find under Enum: ticket 138 -->
 

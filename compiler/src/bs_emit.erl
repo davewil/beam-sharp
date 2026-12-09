@@ -2365,6 +2365,9 @@ reserved_form(Key = {'Enum', 'MinBy', 2, list}) ->
     erl_text_form(Key, best_by_text("", "<"));
 reserved_form(Key = {'Enum', '?MinBy', 2, list}) ->
     erl_text_form(Key, best_by_text("best([], _) -> nothing;\n", "<"));
+%% Hand-written rather than over `lists:search/2`, so that finding nothing
+%% crashes with `function_clause` as every other plain form does, and not
+%% with a `badmatch` on `false`.
 reserved_form(Key = {'Enum', 'Find', 2, list}) ->
     Self = lists:flatten(io_lib:format("~p", [reserved_name(Key)])),
     Text = "find([X | Xs], Test) ->\n"
@@ -2430,8 +2433,6 @@ reserved_form({'Term', 'Compare', 2}) ->
        {clause, ?A, [A, B], [[{op, ?A, '>', A, B}]], [{atom, ?A, gt}]},
        {clause, ?A, [{var, ?A, '_'}, {var, ?A, '_'}], [], [{atom, ?A, eq}]}]}].
 
-%% A generated row written as one Erlang function. The text's own name is
-%% dropped for the row's `bs@` name, and its arity must be the row's.
 %% `MaxBy` or `MinBy`, by the comparison that replaces the best so far:
 %% strict, so the first of equal keys stays. `Empty` is the marked form's
 %% clause for `[]`, or nothing, so that the plain form has no clause there.
@@ -2447,6 +2448,8 @@ best_by_text(Empty, Cmp) ->
     "                            end, {X, Key(X)}, Xs),\n"
     "    Best.\n".
 
+%% A generated row written as one Erlang function. The text's own name is
+%% dropped for the row's `bs@` name, and its arity must be the row's.
 erl_text_form(Key, Text) ->
     Arity = element(3, Key),
     {ok, Toks, _} = erl_scan:string(Text),

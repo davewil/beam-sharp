@@ -9,11 +9,12 @@
                 [ticket 108](../../wayfinder/issues/108-the-second-forms-spelling.md) (the `?` after
                 the qualifier's dot), and [ticket 138](../../wayfinder/issues/138-where-max-min-find-and-at-live.md)
                 (the six live under `Enum` and are refused under `List`; `Enum.At` counts from 0
-                and a negative index from the end). Decides nothing
+                and a negative index from the end). Decides nothing: which of equal keys `MaxBy` keeps is built
+                as Elixir's and open in [ticket 139](../../wayfinder/issues/139-which-of-equal-keys-max-by-keeps.md)
 **Closes**      [ENG-324](https://linear.app/davewil/issue/ENG-324) **in part**: six more pairs
 **Depends on**  F88 (a pair's rows and generated second forms), F81 (the marker), F78 (`Enum`'s
                 rows keyed by the kind of collection), F75 (a row's signature as B# source)
-**Leaves**      `Map.Find` and `Map.Update/3`; the six over a `map`. See *Left*
+**Leaves**      `Map.Find` and `Map.Update/3`; the six over a `map`; ticket 139. See *Left*
 
 ## Why this one now
 
@@ -71,8 +72,9 @@ Twelve rows in `bs_check:declared_rows/0`, each keyed `{'Enum', Name, Arity, lis
 - **A plain form crashes for want of a clause.** `lists:max/1` and `lists:min/1` have none for
   `[]`, and the generated plain forms are written with none where nothing answers, so every one
   prints `crashed: error:function_clause`, as `List.Last` does.
-- **`MaxBy` and `MinBy` compare the key, evaluate it once per element, and keep the first of
-  equal keys**, as Elixir's `max_by` and `min_by` do. The comparison that replaces the best so
+- **`MaxBy` and `MinBy` compare the key and keep the first of
+  equal keys**, as Elixir's `max_by` and `min_by` do. No ticket decided this; some answer had to
+  be built, and ticket 139 asks whether Elixir's is the one. The comparison that replaces the best so
   far is strict.
 - **`Find` answers the first element its function accepts.** The marked form is OTP's
   `lists:search/2`, answering `nothing` for `false`.
@@ -118,7 +120,9 @@ built, the control moves to `Map.Update/3`, decided by ticket 118 Q4 and refused
 - **`Map.Find` and `Map.Update/3`**, as F81 and F88 left them.
 - **The six over a `map`.** Elixir's `Enum.max` and the rest take a map as a list of pairs; ticket
   138 placed the six and did not ask about maps, and `Enum.Map` over a map is its own row (ticket
-  129). No map rows were added.
+  129). No map rows were added: [ENG-1200](https://linear.app/davewil/issue/ENG-1200).
+- **Which of equal keys `MaxBy` and `MinBy` keep**, built as Elixir's, is
+  [ticket 139](../../wayfinder/issues/139-which-of-equal-keys-max-by-keeps.md).
 
 ## Scenarios
 

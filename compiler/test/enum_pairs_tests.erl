@@ -226,7 +226,8 @@ the_function_takes_the_element_test() ->
     bad_rc(Out),
     %% Refused for the predicate, not as an operation `Enum` lacks, which is
     %% what refused it before F89.
-    lacks(Out, "no operation").
+    lacks(Out, "no operation"),
+    has(Out, "String.Split").
 
 %% F89.8 — a switch over a marked form closes with a `:nothing` arm, and is
 %% refused without one.

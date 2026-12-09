@@ -688,7 +688,7 @@ called_functions() {
 # --self-test — seventy-six defects and six correct forms.
 #
 # A check that fires on everything passes the red half and is worthless, so the
-# green half is not optional. Four of the seventy are CRY-WOLF stubs: they
+# green half is not optional. Four of the seventy-six are CRY-WOLF stubs: they
 # satisfy a red probe by being too aggressive, which is the failure mode a gate
 # written only from the refusals cannot see.
 # ---------------------------------------------------------------------------
