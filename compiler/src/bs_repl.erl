@@ -10,11 +10,14 @@
 %%% place, so edit, reload, call again never leaves the shell.
 -module(bs_repl).
 
--export([start/3]).
+-export([start/3, start/4]).
 
 start(File, Dir, Mod) ->
+    start(File, Dir, Mod, undefined).
+
+start(File, Dir, Mod, SrcRoot) ->
     banner(File, Mod),
-    loop(File, Dir, Mod, #{}).
+    loop(File, Dir, Mod, SrcRoot, #{}).
 
 banner(File, Mod) ->
     io:format("beam-sharp REPL — ~s~n", [File]),
@@ -39,45 +42,49 @@ defined(Mod) ->
     try [{F, A} || {F, A} <- Mod:module_info(functions), F =/= module_info]
     catch _:_ -> [] end.
 
-loop(File, Dir, Mod, Env) ->
+loop(File, Dir, Mod, SrcRoot, Env) ->
     case io:get_line("bs> ") of
         eof -> io:format("~n"), ok;
         {error, _} -> ok;
-        Line -> dispatch(string:trim(Line), File, Dir, Mod, Env)
+        Line -> dispatch(string:trim(Line), File, Dir, Mod, SrcRoot, Env)
     end.
 
-dispatch("", File, Dir, Mod, Env) -> loop(File, Dir, Mod, Env);
-dispatch(":quit", _, _, _, _) -> ok;
-dispatch(":q", _, _, _, _) -> ok;
-dispatch(":exports", File, Dir, Mod, Env) ->
+dispatch("", File, Dir, Mod, SrcRoot, Env) -> loop(File, Dir, Mod, SrcRoot, Env);
+dispatch(":quit", _, _, _, _, _) -> ok;
+dispatch(":q", _, _, _, _, _) -> ok;
+dispatch(":exports", File, Dir, Mod, SrcRoot, Env) ->
     io:format("~s~n", [exports_line(Mod)]),
-    loop(File, Dir, Mod, Env);
-dispatch(":env", File, Dir, Mod, Env) ->
+    loop(File, Dir, Mod, SrcRoot, Env);
+dispatch(":env", File, Dir, Mod, SrcRoot, Env) ->
     case maps:size(Env) of
         0 -> io:format("  (no bindings)~n");
-        _ -> [io:format("  ~s = ~s~n", [K, bs_run:format_value(V)])
+        _ -> [io:format("  ~s = ~ts~n", [K, bs_run:format_value(V)])
               || {K, V} <- lists:sort(maps:to_list(Env))]
     end,
-    loop(File, Dir, Mod, Env);
-dispatch(":reload", File, Dir, Mod, Env) ->
-    case bsc:file_to_dir(File, Dir) of
-        {ok, _} ->
-            code:purge(Mod),
-            code:delete(Mod),
-            code:purge(Mod),
-            {module, Mod} = code:ensure_loaded(Mod),
+    loop(File, Dir, Mod, SrcRoot, Env);
+dispatch(":reload", File, Dir, Mod, SrcRoot, Env) ->
+    case bsc:reload_to_dir(File, Dir, SrcRoot) of
+        {ok, Beams} ->
+            lists:foreach(
+              fun({_, Beam}) ->
+                      M = list_to_atom(filename:basename(Beam, ".beam")),
+                      code:purge(M),
+                      code:delete(M),
+                      code:purge(M),
+                      {module, M} = code:ensure_loaded(M)
+              end, Beams),
             io:format("reloaded ~s~n", [File]),
             %% The bindings held values from the code just replaced.
-            loop(File, Dir, Mod, #{});
+            loop(File, Dir, Mod, SrcRoot, #{});
         _ ->
             io:format(standard_error, "not reloaded~n", []),
-            loop(File, Dir, Mod, Env)
+            loop(File, Dir, Mod, SrcRoot, Env)
     end;
-dispatch([$: | Unknown], File, Dir, Mod, Env) ->
+dispatch([$: | Unknown], File, Dir, Mod, SrcRoot, Env) ->
     io:format(standard_error, "unknown command :~s~n", [Unknown]),
-    loop(File, Dir, Mod, Env);
-dispatch(Line, File, Dir, Mod, Env) ->
-    loop(File, Dir, Mod, run(Line, Mod, Env)).
+    loop(File, Dir, Mod, SrcRoot, Env);
+dispatch(Line, File, Dir, Mod, SrcRoot, Env) ->
+    loop(File, Dir, Mod, SrcRoot, run(Line, Mod, Env)).
 
 %%% ---------------------------------------------------------------------------
 %%% Bindings at the prompt
@@ -97,7 +104,7 @@ run(Line, Mod, Env) ->
         {Name, Rhs} ->
             case value_of(Rhs, Mod, Env) of
                 {ok, V} ->
-                    io:format("~s = ~s~n", [Name, bs_run:format_value(V)]),
+                    io:format("~s = ~ts~n", [Name, bs_run:format_value(V)]),
                     Env#{Name => V};
                 {error, Msg} ->
                     io:format(standard_error, "~ts~n", [Msg]),
@@ -105,7 +112,7 @@ run(Line, Mod, Env) ->
             end;
         none ->
             case value_of(Line, Mod, Env) of
-                {ok, V}      -> io:format("~s~n", [bs_run:format_value(V)]), Env;
+                {ok, V}      -> io:format("~ts~n", [bs_run:format_value(V)]), Env;
                 {error, Msg} -> io:format(standard_error, "~ts~n", [Msg]), Env
             end
     end.
@@ -115,7 +122,7 @@ do_match(Pat, Rhs, Mod, Env, Intro) ->
         {ok, V} ->
             case match(Pat, V, Env, Intro) of
                 {ok, Env1} ->
-                    io:format("~s~n", [bs_run:format_value(V)]),
+                    io:format("~ts~n", [bs_run:format_value(V)]),
                     Env1;
                 {error, Msg} ->
                     io:format(standard_error, "~ts~n", [Msg]), Env
@@ -164,14 +171,26 @@ split_binding(Line) ->
         _ -> none
     end.
 
-%% Split on the first `=` that is not part of `==`: `(== n, b) = p` must not be
-%% cut after `(`, and the right-hand side may still hold any number of `=`.
-split_eq(Line) -> split_eq(Line, []).
+%% Split on the first top-level `=` outside quotes and brackets that is not
+%% part of `==`: `{Id = 1}` and `"a=b"` stay values, `(== n, b) = p` splits
+%% after `)`, and the right-hand side may hold any number of `=`.
+split_eq(Line) -> split_eq(Line, 0, none, []).
 
-split_eq([$=, $= | T], Acc) -> split_eq(T, [$=, $= | Acc]);
-split_eq([$= | T], Acc)     -> [lists:reverse(Acc), T];
-split_eq([C | T], Acc)      -> split_eq(T, [C | Acc]);
-split_eq([], _Acc)          -> [].
+split_eq([$\\, C | T], D, str, Acc)  -> split_eq(T, D, str, [C, $\\ | Acc]);
+split_eq([$" | T], D, str, Acc)      -> split_eq(T, D, none, [$" | Acc]);
+split_eq([C | T], D, str, Acc)       -> split_eq(T, D, str, [C | Acc]);
+split_eq([$' | T], D, atom, Acc)     -> split_eq(T, D, none, [$' | Acc]);
+split_eq([C | T], D, atom, Acc)      -> split_eq(T, D, atom, [C | Acc]);
+split_eq([$" | T], D, none, Acc)     -> split_eq(T, D, str, [$" | Acc]);
+split_eq([$:, $' | T], D, none, Acc) -> split_eq(T, D, atom, [$', $: | Acc]);
+split_eq([C | T], D, none, Acc) when C =:= $(; C =:= $[; C =:= ${ ->
+    split_eq(T, D + 1, none, [C | Acc]);
+split_eq([C | T], D, none, Acc) when C =:= $); C =:= $]; C =:= $} ->
+    split_eq(T, max(0, D - 1), none, [C | Acc]);
+split_eq([$=, $= | T], D, none, Acc) -> split_eq(T, D, none, [$=, $= | Acc]);
+split_eq([$= | T], 0, none, Acc)     -> [lists:reverse(Acc), T];
+split_eq([C | T], D, none, Acc)      -> split_eq(T, D, none, [C | Acc]);
+split_eq([], _D, _Q, _Acc)           -> [].
 
 %% Every name a prompt pattern would introduce. A bare `=` may introduce
 %% nothing, which is the parser's `to_match/1` rule on the shell's surface.
@@ -212,7 +231,23 @@ match(Text, Value, Env, Intro) ->
         %% reports what the author typed against what they typed it at —
         %% reporting the failing component alone would name a number nobody
         %% wrote.
-        {ok, Pat}    -> unify(Pat, Value, Env, {Text, Value})
+        {ok, Pat} ->
+            case first_dup(introduced(Pat), []) of
+                {dup, N} ->
+                    {error, io_lib:format(
+                       "~ts is bound more than once in ~ts -- a name means one "
+                       "thing; write `== ~ts` to match",
+                       [N, string:trim(Text), N])};
+                none ->
+                    unify(Pat, Value, Env, {Text, Value})
+            end
+    end.
+
+first_dup([], _Seen) -> none;
+first_dup([N | Rest], Seen) ->
+    case lists:member(N, Seen) of
+        true  -> {dup, N};
+        false -> first_dup(Rest, [N | Seen])
     end.
 
 %% A pattern is read from the same surface the value reader takes, with one
@@ -247,10 +282,20 @@ pattern(S, Env) ->
         false -> compound_pattern(S, Env)
     end.
 
+compound_pattern("", _Env) ->
+    {error, "empty pattern"};
 compound_pattern(S, Env) ->
     case {hd(S), lists:last(S)} of
-        {$(, $)} -> sub_patterns(S, Env, fun(Ps) -> {tuple, Ps} end);
-        {$[, $]} -> sub_patterns(S, Env, fun(Ps) -> {list, Ps} end);
+        {$(, $)} ->
+            case bs_run:balanced_outer(S) of
+                true  -> sub_patterns(S, Env, fun(Ps) -> {tuple, Ps} end);
+                false -> {error, io_lib:format("cannot read ~ts as a pattern", [S])}
+            end;
+        {$[, $]} ->
+            case bs_run:balanced_outer(S) of
+                true  -> sub_patterns(S, Env, fun(Ps) -> {list, Ps} end);
+                false -> {error, io_lib:format("cannot read ~ts as a pattern", [S])}
+            end;
         _ ->
             %% Not a binder and not a structure, so it is a literal — read it
             %% with the ordinary value reader, which already knows atoms,
@@ -350,14 +395,14 @@ resolve(S, Env) ->
 %% `apply/3` below is constrained to a {name, arity} pair checked against the
 %% export list of a module the user compiled from their own source, in a local
 %% shell: there is no wider evaluation and no untrusted input path.
-read_args(Raw, Env) ->
-    lists:foldr(fun(_, {error, M}) -> {error, M};
-                   (A, {ok, Acc}) ->
-                        case resolve(A, Env) of
-                            {ok, V}      -> {ok, [V | Acc]};
-                            {error, Msg} -> {error, Msg}
-                        end
-                end, {ok, []}, Raw).
+read_args(Raw, Env) -> read_args(Raw, Env, []).
+
+read_args([], _Env, Acc) -> {ok, lists:reverse(Acc)};
+read_args([A | Rest], Env, Acc) ->
+    case resolve(A, Env) of
+        {ok, V}      -> read_args(Rest, Env, [V | Acc]);
+        {error, Msg} -> {error, Msg}
+    end.
 
 apply_call(Mod, Fn, Args) ->
     case lists:member({Fn, length(Args)}, exports(Mod)) of
@@ -379,25 +424,33 @@ apply_call(Mod, Fn, Args) ->
             catch C:R -> {error, io_lib:format("crashed: ~p:~p", [C, R])} end
     end.
 
-%% A call's name must be PascalCase, because that is what the grammar says a
-%% call is — `expr -> uident '(' expr_list ')'`. Without this, `x = (1, 2)`
-%% would parse as a call to a nameless function instead of a tuple.
+%% A call's name must be a PascalCase identifier, because that is what the
+%% grammar says a call is — `expr -> uident '(' expr_list ')'`. Requiring a
+%% full identifier and balanced outer `(...)` keeps `x = (1, 2)`,
+%% `Order { Id = (1, 2) }` and `A(1) + B(2)` out of the call path.
 parse_call(Line) ->
     case string:split(Line, "(") of
         [Name0, Rest0] ->
-            case pascal(string:trim(Name0)) of
+            Name = string:trim(Name0),
+            case is_uident(Name) of
                 false -> {error, no_call(Line)};
-                true  -> closed_call(string:trim(Name0), Rest0, Line)
+                true  -> closed_call(Name, Rest0, Line)
             end;
         _ ->
             {error, no_call(Line)}
     end.
 
 closed_call(Name, Rest0, Line) ->
-    case lists:reverse(string:trim(Rest0)) of
+    Trimmed = string:trim(Rest0),
+    case lists:reverse(Trimmed) of
         [$) | RevInner] ->
-            Inner = string:trim(lists:reverse(RevInner)),
-            {list_to_atom(Name), bs_run:split_top_level(Inner)};
+            case bs_run:balanced_outer([$( | Trimmed]) of
+                true ->
+                    Inner = string:trim(lists:reverse(RevInner)),
+                    {list_to_atom(Name), bs_run:split_top_level(Inner)};
+                false ->
+                    {error, io_lib:format("cannot read ~ts as a single call", [Line])}
+            end;
         _ ->
             {error, io_lib:format("missing closing ) in ~ts", [Line])}
     end.
@@ -418,6 +471,13 @@ no_call(Line) ->
 
 pascal([C | _]) when C >= $A, C =< $Z -> true;
 pascal(_) -> false.
+
+is_uident([C | Rest]) when C >= $A, C =< $Z ->
+    lists:all(fun(X) ->
+                      (X >= $a andalso X =< $z) orelse (X >= $A andalso X =< $Z)
+                          orelse (X >= $0 andalso X =< $9) orelse X =:= $_
+              end, Rest);
+is_uident(_) -> false.
 
 is_name([C | Rest]) when C >= $a, C =< $z ->
     lists:all(fun(X) ->

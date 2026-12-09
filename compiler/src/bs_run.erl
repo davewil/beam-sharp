@@ -7,7 +7,7 @@
 -module(bs_run).
 
 -export([run/3, authors_exports/1, format_value/1, parse_arg/1, read_arg/1, read_arg/2,
-         split_top_level/1]).
+         split_top_level/1, balanced_outer/1]).
 
 %%% ---------------------------------------------------------------------------
 %%% Running
@@ -37,14 +37,14 @@ resolve_and_call(Mod, Argv) ->
             end
     end.
 
-read_args(Raw) ->
-    lists:foldr(fun(_, {error, M}) -> {error, M};
-                   (A, {ok, Acc}) ->
-                        case read_arg(A) of
-                            {ok, V}      -> {ok, [V | Acc]};
-                            {error, Msg} -> {error, Msg}
-                        end
-                end, {ok, []}, Raw).
+read_args(Raw) -> read_args(Raw, []).
+
+read_args([], Acc) -> {ok, lists:reverse(Acc)};
+read_args([A | Rest], Acc) ->
+    case read_arg(A) of
+        {ok, V}      -> read_args(Rest, [V | Acc]);
+        {error, Msg} -> {error, Msg}
+    end.
 
 %% Three ways to name the function, in order. The middle one is the rule that
 %% matters: under one function per file the file name is the function name, so
@@ -122,11 +122,12 @@ parse_arg(S0, Env) ->
 
 %% A quoted atom, `:'Shop.Order'`: a record tag mints from a qualified name,
 %% and the bare sigil cannot spell a dot.
-parse_bare([$:, $' | Rest], _Env) when Rest =/= [] ->
-    case lists:last(Rest) of
-        $' -> list_to_atom(lists:sublist(Rest, length(Rest) - 1));
-        _  -> list_to_atom([$' | Rest])
+parse_bare([$:, $' | Rest], _Env) ->
+    case length(Rest) >= 2 andalso lists:last(Rest) =:= $' of
+        true  -> list_to_atom(lists:sublist(Rest, length(Rest) - 1));
+        false -> unreadable([$:, $' | Rest])
     end;
+parse_bare(":", _Env) -> unreadable(":");
 parse_bare([$: | Name], _Env) -> list_to_atom(Name);
 parse_bare(S, Env) ->
     case string:to_integer(S) of
@@ -139,9 +140,21 @@ parse_bare(S, Env) ->
 %% Erlang term syntax stays available underneath for anything not yet spelled.
 parse_compound(S, Env) ->
     case {hd_or(S), last_or(S)} of
-        {$(, $)} -> list_to_tuple(parse_inner(S, Env));
-        {$[, $]} -> parse_inner(S, Env);
-        {${, $}} -> parse_braced(S, Env);
+        {$(, $)} ->
+            case balanced_outer(S) of
+                true  -> list_to_tuple(parse_inner(S, Env));
+                false -> parse_term(S)
+            end;
+        {$[, $]} ->
+            case balanced_outer(S) of
+                true  -> parse_inner(S, Env);
+                false -> parse_term(S)
+            end;
+        {${, $}} ->
+            case balanced_outer(S) of
+                true  -> parse_braced(S, Env);
+                false -> parse_term(S)
+            end;
 %% A beam-sharp string is a binary and prints as `"hello"`, so reading it back
 %% must yield a binary, not Erlang's char list, or the value changes type on a
 %% round trip.
@@ -229,20 +242,65 @@ hd_or(_) -> none.
 last_or([]) -> none;
 last_or(L) -> lists:last(L).
 
-%% Split on top-level commas only, so `(:ok, (1, 2))` and `{ok,5}` survive.
+%% Split on top-level commas only, respecting strings and quoted atoms so
+%% `("a, b", "(")` and `:'x, y'` survive intact.
 split_top_level("") -> [];
-split_top_level(S) -> split_top_level(S, 0, [], []).
+split_top_level(S) -> split_top_level(S, 0, none, [], []).
 
-split_top_level([], _, Cur, Acc) ->
+split_top_level([], _, _, Cur, Acc) ->
     lists:reverse([string:trim(lists:reverse(Cur)) | Acc]);
-split_top_level([$, | T], 0, Cur, Acc) ->
-    split_top_level(T, 0, [], [string:trim(lists:reverse(Cur)) | Acc]);
-split_top_level([C | T], D, Cur, Acc) when C =:= $(; C =:= ${; C =:= $[ ->
-    split_top_level(T, D + 1, [C | Cur], Acc);
-split_top_level([C | T], D, Cur, Acc) when C =:= $); C =:= $}; C =:= $] ->
-    split_top_level(T, D - 1, [C | Cur], Acc);
-split_top_level([C | T], D, Cur, Acc) ->
-    split_top_level(T, D, [C | Cur], Acc).
+split_top_level([$\\, C | T], D, str, Cur, Acc) ->
+    split_top_level(T, D, str, [C, $\\ | Cur], Acc);
+split_top_level([$" | T], D, str, Cur, Acc) ->
+    split_top_level(T, D, none, [$" | Cur], Acc);
+split_top_level([C | T], D, str, Cur, Acc) ->
+    split_top_level(T, D, str, [C | Cur], Acc);
+split_top_level([$' | T], D, atom, Cur, Acc) ->
+    split_top_level(T, D, none, [$' | Cur], Acc);
+split_top_level([C | T], D, atom, Cur, Acc) ->
+    split_top_level(T, D, atom, [C | Cur], Acc);
+split_top_level([$" | T], D, none, Cur, Acc) ->
+    split_top_level(T, D, str, [$" | Cur], Acc);
+split_top_level([$:, $' | T], D, none, Cur, Acc) ->
+    split_top_level(T, D, atom, [$', $: | Cur], Acc);
+split_top_level([$, | T], 0, none, Cur, Acc) ->
+    split_top_level(T, 0, none, [], [string:trim(lists:reverse(Cur)) | Acc]);
+split_top_level([C | T], D, none, Cur, Acc) when C =:= $(; C =:= ${; C =:= $[ ->
+    split_top_level(T, D + 1, none, [C | Cur], Acc);
+split_top_level([C | T], D, none, Cur, Acc) when C =:= $); C =:= $}; C =:= $] ->
+    split_top_level(T, D - 1, none, [C | Cur], Acc);
+split_top_level([C | T], D, none, Cur, Acc) ->
+    split_top_level(T, D, none, [C | Cur], Acc).
+
+%% True when the opening delimiter at the start of `S` closes only at the final
+%% character, respecting strings and quoted atoms.
+balanced_outer([Open | Rest]) ->
+    balanced_outer(Rest, [closer(Open)], none);
+balanced_outer(_) ->
+    false.
+
+closer($() -> $);
+closer($[) -> $];
+closer(${) -> $}.
+
+balanced_outer([Last], [Last], none) -> true;
+balanced_outer([], _, _) -> false;
+balanced_outer(_, [], _) -> false;
+balanced_outer([$\\, _ | T], Stack, str) -> balanced_outer(T, Stack, str);
+balanced_outer([$" | T], Stack, str)     -> balanced_outer(T, Stack, none);
+balanced_outer([_ | T], Stack, str)      -> balanced_outer(T, Stack, str);
+balanced_outer([$' | T], Stack, atom)    -> balanced_outer(T, Stack, none);
+balanced_outer([_ | T], Stack, atom)     -> balanced_outer(T, Stack, atom);
+balanced_outer([$" | T], Stack, none)    -> balanced_outer(T, Stack, str);
+balanced_outer([$:, $' | T], Stack, none) -> balanced_outer(T, Stack, atom);
+balanced_outer([C | T], Stack, none) when C =:= $(; C =:= $[; C =:= ${ ->
+    balanced_outer(T, [closer(C) | Stack], none);
+balanced_outer([C | T], [C | Stack], none) when C =:= $); C =:= $]; C =:= $} ->
+    balanced_outer(T, Stack, none);
+balanced_outer([C | _], _, none) when C =:= $); C =:= $]; C =:= $} ->
+    false;
+balanced_outer([_ | T], Stack, none) ->
+    balanced_outer(T, Stack, none).
 
 %% Returns {ok, Term} | {error, Message}. The inner parser throws rather than
 %% returning a result type, so the recursive cases stay readable.

@@ -16,7 +16,12 @@ run_merged_with_pid(Command) ->
     Port = open_port({spawn_executable, "/bin/sh"},
                      [binary, exit_status, stderr_to_stdout, use_stdio,
                       {args, ["-c", "exec " ++ Command]}]),
-    {os_pid, OsPid} = erlang:port_info(Port, os_pid),
+    %% A very fast child may exit before `port_info/2` runs, returning
+    %% `undefined`; handle both rather than crashing on `badmatch`.
+    OsPid = case erlang:port_info(Port, os_pid) of
+                {os_pid, P} -> P;
+                undefined   -> undefined
+            end,
     {Status, Output} = collect(Port, []),
     {Status, Output, OsPid}.
 

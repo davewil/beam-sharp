@@ -20,7 +20,7 @@
 
 -module(bsc).
 
--export([main/1, file/1, file/2, file_to_dir/2, compile_string/2]).
+-export([main/1, file/1, file/2, file_to_dir/2, reload_to_dir/3, compile_string/2]).
 %% `bs_api` and the corpus gates call these functions rather than keeping
 %% copies: a classification rule with two implementations has two answers.
 -export([type_world/2]).
@@ -52,9 +52,14 @@
 %% copy; nothing in this module reads this one.
 -define(RESIDUAL_CASES, 3).
 
-%% For callers outside the CLI (the REPL's `:reload`) that have a directory
-%% rather than an #opts{}.
+%% For callers outside the CLI that have a directory rather than an #opts{}.
 file_to_dir(Path, Dir) -> file(Path, #opts{outdir = Dir}).
+
+%% For the REPL's `:reload`: rebuilds the target and its `using` dependencies
+%% under the original `--src-root` and returns every emitted beam so the shell
+%% can reload dependencies alongside the target module.
+reload_to_dir(Path, Dir, SrcRoot) ->
+    compile_set([Path], #opts{outdir = Dir, src_root = SrcRoot}).
 
 %%% ---------------------------------------------------------------------------
 %%% CLI
@@ -495,11 +500,13 @@ expected_module(Dir, Root0) ->
 %% reached as `./examples/Fib` share a prefix; otherwise the check silently
 %% does not apply.
 norm(Path) ->
-    lists:foldl(fun("..", [_ | Up]) -> Up;
-                   ("..", [])       -> [];
-                   (".", Acc)       -> Acc;
-                   (Seg, Acc)       -> Acc ++ [Seg]
-                end, [], filename:split(filename:absname(Path))).
+    lists:reverse(
+      lists:foldl(fun("..", [Root]) when Root =:= "/" -> [Root];
+                     ("..", [_ | Up])                 -> Up;
+                     ("..", [])                       -> [];
+                     (".", Acc)                       -> Acc;
+                     (Seg, Acc)                       -> [Seg | Acc]
+                  end, [], filename:split(filename:absname(Path)))).
 
 %% Dependencies before dependents. A cycle is refused by name rather than
 %% followed, since following one hangs.
@@ -632,7 +639,7 @@ beam_for(Path, Beams) ->
     Beam.
 
 report_run({ok, Value}) ->
-    io:format("~s~n", [bs_run:format_value(Value)]),
+    io:format("~ts~n", [bs_run:format_value(Value)]),
     exit_with(0);
 %% `~ts`: the detail may be text beyond Latin-1, which `~s` cannot print.
 report_run({crashed, error, {Tag, Detail}, _}) when is_atom(Tag) ->
@@ -691,7 +698,7 @@ repl(File, Opts0) ->
             Mod = list_to_atom(filename:basename(Beam, ".beam")),
             true = code:add_patha(Dir),
             {module, Mod} = code:ensure_loaded(Mod),
-            bs_repl:start(File, Dir, Mod),
+            bs_repl:start(File, Dir, Mod, Opts#opts.src_root),
             exit_with(0);
         _ ->
             exit_with(1)
