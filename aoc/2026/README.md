@@ -57,6 +57,7 @@ A puzzle is **solved** only when the site accepted the answer. `puzzle.md` carri
 | Day 6 | **solved**, both parts: the site accepted 943 and `43,58` |
 | Day 7 | **solved**, both parts: the site accepted `17123,16607` and `15118,10591` |
 | Day 8 | **solved**, both parts: the site accepted `hnnrsmtrnbhrpsmh` and `shmtrnbpprhmtbps` |
+| Day 9 | **solved**, both parts: the site accepted 8049128194 and 8696750819 |
 
 ## What each puzzle needed that B# does not have
 
@@ -67,7 +68,7 @@ built in is Linear's, and is not kept here.
 
 | Gap | Puzzles that hit it | Workaround in the solution | Where it stands |
 |---|---|---|---|
-| hand a day's tests to a runner | Day 1 to Day 8 | `aoc/bin/day.sh`: `bsc -o`, then `erl -eval` calling `eunit:test/1` | not a gap in the language. Ticket 24 says any BEAM runner runs a B# test, and EUnit does: [ticket 121](../../wayfinder/issues/121-who-finds-a-modules-tests.md), withdrawn, has the transcripts. `bsc` has no command for the step between. [ENG-1131](https://linear.app/davewil/issue/ENG-1131) |
+| hand a day's tests to a runner | Day 1 to Day 9 | `aoc/bin/day.sh`: `bsc -o`, then `erl -eval` calling `eunit:test/1` | not a gap in the language. Ticket 24 says any BEAM runner runs a B# test, and EUnit does: [ticket 121](../../wayfinder/issues/121-who-finds-a-modules-tests.md), withdrawn, has the transcripts. `bsc` has no command for the step between. [ENG-1131](https://linear.app/davewil/issue/ENG-1131) |
 | measure a string | Day 8 | clause heads count its bytes, `Size(<<_:8, rest>>) -> 1 + Size(rest)` | [ticket 93](../../wayfinder/issues/93-binary-operations-under-a-reserved-qualifier.md) asks for `Binary.Size`, open ([ENG-434](https://linear.app/davewil/issue/ENG-434)). [Ticket 96](../../wayfinder/issues/96-standard-environment-breadth.md) lists `String.Length` among the targets, its name and failure left to a later round |
 | take a piece of a string by position | Day 8 | a switch arm sized by names bound before it, `<<_:before, letter:one, _>>` with `var one = 1`, then `ValidateAs<string>` on the byte | [ticket 96](../../wayfinder/issues/96-standard-environment-breadth.md) lists `String.Slice` among the targets, its name and failure left to a later round. [ENG-1170](https://linear.app/davewil/issue/ENG-1170) |
 
@@ -232,6 +233,19 @@ about this.
   decided the same day: a switch arm sized by names bound before the switch. Both answers were
   checked against a separate Python program, which was itself checked against the string built
   step by step for its first 20,000 letters.
+- **Day 9**: everything apart from what every day's tests go through. The unknowns are the
+  sides between tiles, not the tiles: a side is crossed by a trace or not, and one fact serves
+  both tiles beside it. Facts wait in a list, and writing one down looks again at the two tiles
+  beside it, so the day is a single recursive function over that list. A tile is read by eight
+  clause heads on its byte, as Day 3's are. What is known of a side is `bool | :open`, and a
+  shape's print time is six clause heads over the four, with a last clause the checker requires
+  for every list that still holds an `:open`. Part two runs the same list with one more rule: the
+  crossed sides make paths, held in a map from each end to the other, and the side that would
+  close a path before it holds every trace is uncrossed. The two rules decide every side of the
+  input, so nothing is guessed, and both parts run in about a second. Joining three lists of facts
+  takes two nested `List.Concat`s, which reads worse than a spread would and left nothing out.
+  Both answers agree with a separate Python program that settles the board by sweeps and
+  union-find.
 - **Days 4, 5 and 6 moved onto `Set.Size`, `Set.ToList` and `Set.Union`** on 2026-12-06 once
   [F84](../../compiler/features/F84-set-size-union-and-to-list.md) ([ticket 130](../../wayfinder/issues/130-set-size-union-and-to-list.md),
   [ENG-1145](https://linear.app/davewil/issue/ENG-1145)) built them over `erlang:map_size/1`,

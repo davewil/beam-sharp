@@ -1,0 +1,16 @@
+// The puzzle text gives three mainboards and how long each takes to print
+// once every trace that can be worked out has been. The boards are puzzle
+// text, so they are not in this repository: put them in example.txt beside
+// this file, in the order the puzzle gives them, with a blank line between one
+// board and the next.
+//
+// A test names the file it reads, and `aoc/bin/day.sh` runs it in this
+// directory.
+
+test "part one, on the worked example" ->
+    assert Times("example.txt") == [290521, 50104, 1853455]
+
+// Part two repairs the same three boards into one closed loop each, and gives
+// how long each then takes. The second board is a loop already.
+test "part two, on the worked example" ->
+    assert RepairedTimes("example.txt") == [662985, 50104, 2663193]

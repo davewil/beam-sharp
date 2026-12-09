@@ -1,0 +1,5 @@
+// What Day09's files share. An index holds declarations and never a function.
+
+module Day09
+
+using Input
