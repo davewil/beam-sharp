@@ -2300,6 +2300,16 @@ reserved_form(Key = {'List', 'Insert', 3}) ->
            "    {Before, After} = lists:split(N, Xs),\n"
            "    Before ++ [X | After].\n",
     erl_text_form(Key, Text);
+%% The second forms of `List.First` and `List.Last` (96 Q3, F88): the element,
+%% or `nothing` where the plain form's `hd/1` or `lists:last/1` would crash.
+reserved_form(Key = {'List', '?First', 1}) ->
+    Text = "first([X | _]) -> X;\n"
+           "first([]) -> nothing.\n",
+    erl_text_form(Key, Text);
+reserved_form(Key = {'List', '?Last', 1}) ->
+    Text = "last([]) -> nothing;\n"
+           "last(Xs) -> lists:last(Xs).\n",
+    erl_text_form(Key, Text);
 %% `string:replace/4` answers the pieces around each replacement, as a list.
 %% Every piece is a `string` the caller passed or a slice of one, so joining
 %% them is a `string` again. `all` is ticket 122's answer.

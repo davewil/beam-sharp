@@ -240,6 +240,7 @@ Term.Compare|qualified|Term.Compare(1, 2)
 Float.FromInt|qualified|Float.FromInt(n)
 Map.Get|qualified|Map.Get(Map.FromList([(n, n)]), n)
 List.First|qualified|List.First([n])
+List.At|qualified|List.At([n], 0)
 String.Split|qualified|String.Split("a,b", ",")
 Int.FromString|qualified|Int.FromString("1")
 Enum.SortBy|qualified|Enum.SortBy([1], x => x)
@@ -680,7 +681,12 @@ if [ "${1:-}" = "--self-test" ]; then
     # AND `Map.Get` SHIPPED ON 2026-12-05 (F81), so the subject moved again, to
     # `List.First`: decided by 96 Q3, one of the pairs ENG-324 still owes, and
     # refused today. The next feature to build it must move this a third time.
-    sed 's/| `List.First` \(.*\)\*\*decided\*\*/| `List.First` \1**built**/' \
+    #
+    # AND `List.First` SHIPPED ON 2026-12-09 (F88), so the subject moved a third
+    # time, to `List.At`: **open** while ticket 138 asks whether it lives under
+    # `List` or `Enum`, and refused today. The status word the mutation replaces
+    # is `open`, since no qualified row is `decided` and unbuilt any more.
+    sed 's/| `List.At` \(.*\)\*\*open\*\*/| `List.At` \1**built**/' \
         "$CTL/STANDARD-ENVIRONMENT.md" > "$CTL/PRELUDE.mut.md"
     out="$(check_prelude "$CTL/PRELUDE.mut.md" 2>&1)"; rc=$?
     if [ "$rc" -eq 0 ]; then

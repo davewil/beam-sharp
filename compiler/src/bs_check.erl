@@ -1867,6 +1867,14 @@ declared_rows() ->
      %% No OTP function inserts at an index; Elixir's `insert_at` rules (ticket 118 Q3).
      {{'List', 'Insert', 3},    generated,          [1, 2, 3],
       "list<T> Insert<T>(list<T> xs, int i, T x)"},
+     %% Pairs (96 Q3, spelled by 108; under `List` by ticket 138): the plain
+     %% name crashes on `[]` with OTP's own crash, `hd/1`'s `badarg` and
+     %% `lists:last/1`'s `function_clause`. No OTP function answers
+     %% `:nothing`, so the marked forms are generated.
+     {{'List', 'First', 1},     {erlang, hd},       [1],    "T First<T>(list<T> xs)"},
+     {{'List', '?First', 1},    generated,          [1],    "option<T> First<T>(list<T> xs)"},
+     {{'List', 'Last', 1},      {lists, last},      [1],    "T Last<T>(list<T> xs)"},
+     {{'List', '?Last', 1},     generated,          [1],    "option<T> Last<T>(list<T> xs)"},
      {{'Map', 'FromList', 1},   {maps, from_list},  [1],    "map<K, V> FromList<K, V>(list<(K, V)> pairs)"},
      {{'Map', 'ToList', 1},     {maps, to_list},    [1],    "list<(K, V)> ToList<K, V>(map<K, V> m)"},
      {{'Map', 'Put', 3},        {maps, put},        [2, 3, 1], "map<K, V> Put<K, V>(map<K, V> m, K k, V v)"},

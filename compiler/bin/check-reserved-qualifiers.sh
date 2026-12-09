@@ -56,6 +56,13 @@
 #   P12 `List.?Sum(…)` is refused      · and not as "no operation `?Sum`", a
 #       naming `List.Sum`                 name nobody can go and find
 #
+# P13 TO P15 ARE `List`'S PAIRS (F88): `List.First` and `List.Last` crash on an
+# empty list, and `List.?First` and `List.?Last` answer `:nothing`. P13 reads
+# both marked forms over `[3, 5, 7]` and over `[]` in one program, so a `?Last`
+# lowered as `?First` answers `3` where `7` is wanted; P14 and P15 run each
+# plain form over `[]`, where an answer instead of a crash is the silent-absent
+# read 48 Q8 refused.
+#
 # A QUALIFIER ADDED AFTER `List` AND `Map` IS JUDGED BY ONE FUNCTION, `judge_qualifier`.
 # Ticket 96 Q6 gave every qualifier the standard environment adds its name on the
 # terms `List` took it, so the opinions are the same five for each and only the
@@ -91,13 +98,15 @@ BSC="$HERE/_build/default/bin/bsc"
 # drives THIS code path against fixtures rather than a second copy of it.
 # ---------------------------------------------------------------------------
 judge() {
-  local dir="$1" p1 p2 p3 p4 p5 p6 p7 p8 p9 p10 p11 p12
+  local dir="$1" p1 p2 p3 p4 p5 p6 p7 p8 p9 p10 p11 p12 p13 p14 p15
   p1="$(cat "$dir/P1.out")"; p2="$(cat "$dir/P2.out")"
   p3="$(cat "$dir/P3.out")"; p4="$(cat "$dir/P4.out")"
   p5="$(cat "$dir/P5.out")"; p6="$(cat "$dir/P6.out")"
   p7="$(cat "$dir/P7.out")"; p8="$(cat "$dir/P8.out")"
   p9="$(cat "$dir/P9.out")"; p10="$(cat "$dir/P10.out")"
   p11="$(cat "$dir/P11.out")"; p12="$(cat "$dir/P12.out")"
+  p13="$(cat "$dir/P13.out")"; p14="$(cat "$dir/P14.out")"
+  p15="$(cat "$dir/P15.out")"
 
   [ "$p1" = "6" ] || \
     echo "P1: List.Sum([2,2,2]) gave '$p1', wanted 6 — the reserved qualifier does not resolve"
@@ -195,6 +204,19 @@ judge() {
     *"no operation"*|*"never imported"*)
       echo "P12: the marker fell through to an unknown-operation or import message — there is no '?Sum' to look for" ;;
     *) ;;
+  esac
+
+  ## `List`'s pairs (F88). The two lists in one program: an answer right
+  ## over one and wrong over the other cannot pass.
+  [ "$p13" = "(3, 7, :nothing, :nothing)" ] || \
+    echo "P13: List.?First and List.?Last over [3, 5, 7] and [] gave '$p13', wanted (3, 7, :nothing, :nothing)"
+  case "$p14" in
+    *crashed*) ;;
+    *) echo "P14: List.First over [] did not crash (got '$p14') — the plain form is the assertive one" ;;
+  esac
+  case "$p15" in
+    *crashed*) ;;
+    *) echo "P15: List.Last over [] did not crash (got '$p15') — the plain form is the assertive one" ;;
   esac
 }
 
@@ -581,6 +603,19 @@ probe() {
   "$BSC" --src-root "$dir/src" "$dir/src/H" Go 7 2 > "$dir/P10.out" 2>&1 || true
   "$BSC" --src-root "$dir/src" "$dir/src/U" Go 2 > "$dir/P11.out" 2>&1 || true
   "$BSC" --src-root "$dir/src" "$dir/src/O" Go 2 > "$dir/P12.out" 2>&1 || true
+
+  ## P13 to P15: `List`'s pairs. The empty list arrives as an argument, so the
+  ## checker never reads it as a literal.
+  mkdir -p "$dir/src/FL" "$dir/src/FP" "$dir/src/LP"
+  printf 'module FL\n\npublic (option<int>, option<int>, option<int>, option<int>) Go(list<int> xs, list<int> ys)\nGo(xs, ys) -> (List.?First(xs), List.?Last(xs), List.?First(ys), List.?Last(ys))\n' \
+    > "$dir/src/FL/FL.bs"
+  printf 'module FP\n\npublic int Go(list<int> xs)\nGo(xs) -> List.First(xs)\n' \
+    > "$dir/src/FP/FP.bs"
+  printf 'module LP\n\npublic int Go(list<int> xs)\nGo(xs) -> List.Last(xs)\n' \
+    > "$dir/src/LP/LP.bs"
+  "$BSC" --src-root "$dir/src" "$dir/src/FL" Go '[3,5,7]' '[]' > "$dir/P13.out" 2>&1 || true
+  "$BSC" --src-root "$dir/src" "$dir/src/FP" Go '[]' > "$dir/P14.out" 2>&1 || true
+  "$BSC" --src-root "$dir/src" "$dir/src/LP" Go '[]' > "$dir/P15.out" 2>&1 || true
 }
 
 # Every module the beam calls remotely, from its own import chunk.
@@ -617,10 +652,10 @@ called_functions() {
 }
 
 # ---------------------------------------------------------------------------
-# --self-test — sixty-one defects and six correct forms.
+# --self-test — seventy defects and six correct forms.
 #
 # A check that fires on everything passes the red half and is worthless, so the
-# green half is not optional. Four of the sixty-one are CRY-WOLF stubs: they
+# green half is not optional. Four of the seventy are CRY-WOLF stubs: they
 # satisfy a red probe by being too aggressive, which is the failure mode a gate
 # written only from the refusals cannot see.
 # ---------------------------------------------------------------------------
@@ -644,8 +679,11 @@ if [ "${1:-}" = "--self-test" ]; then
     printf '%s' "crashed: badkey 2" > "$W/$1/P10.out"
     printf '%s' "$NOPAIR" > "$W/$1/P11.out"
     printf '%s' "$ONEFORM" > "$W/$1/P12.out"
+    printf '%s' "(3, 7, :nothing, :nothing)" > "$W/$1/P13.out"
+    printf '%s' "crashed: error:badarg" > "$W/$1/P14.out"
+    printf '%s' "crashed: error:function_clause" > "$W/$1/P15.out"
   }
-  ## pair NAME PROBE OUTPUT — the correct form with one of P9 to P12 replaced.
+  ## pair NAME PROBE OUTPUT — the correct form with one of P9 to P15 replaced.
   pair() {
     stub "$1" "6" "erlang lists" "$RESERVED" "1" "$COLLIDE" "6" "$NOOP"
     printf '%s' "$3" > "$W/$1/$2.out"
@@ -708,10 +746,23 @@ if [ "${1:-}" = "--self-test" ]; then
   ## not, satisfying P11 while taking the namespace tier's calls away.
   pair marker_refuses_wide P6  "$NOPAIR"
 
+  ## `List`'s pairs (F88). Trunk before F88: neither form has a row.
+  pair list_pair_absent    P13 "error: Go calls List.?First/1, and \`List\` has no operation of that name"
+  pair list_plain_absent   P14 "error: Go calls List.First/1, and \`List\` has no operation of that name"
+  ## `?Last` lowered as `?First`: plausible values, the wrong end.
+  pair list_last_as_first  P13 "(3, 3, :nothing, :nothing)"
+  ## The marker lowered to the plain form, which crashes on `[]`.
+  pair list_marker_crashes P13 "crashed: error:badarg"
+  ## The non-preferred half shipped as the plain name.
+  pair list_first_answers  P14 ":nothing"
+  pair list_last_answers   P15 ":nothing"
+
   for bad in shipped_module shipped_map shipped_enum generated_local no_reservation over_reserved \
              no_collision collides_wide stale_advice shipped_map_row generated_map no_map_rows \
              no_marker marker_crashes plain_answers user_marker_ignored user_marker_as_name \
-             one_form_ignored one_form_as_unknown marker_refuses_wide; do
+             one_form_ignored one_form_as_unknown marker_refuses_wide \
+             list_pair_absent list_plain_absent list_last_as_first list_marker_crashes \
+             list_first_answers list_last_answers; do
     if [ -z "$(judge "$W/$bad")" ]; then
       echo "  x SELF-TEST: '$bad' produced no complaint - the gate cannot see it"; fail=1
     else
@@ -1028,7 +1079,7 @@ if [ "${1:-}" = "--self-test" ]; then
   fi
 
   [ "$fail" -eq 0 ] || { echo "self-test FAILED"; exit 1; }
-  echo "self-test passed: sixty-four defects seen, all six correct forms accepted"
+  echo "self-test passed: seventy defects seen, all six correct forms accepted"
   exit 0
 fi
 
@@ -1038,4 +1089,4 @@ probe "$W"
 probe_added "$W"
 out="$(judge "$W"; judge_added "$W")"
 if [ -n "$out" ]; then echo "$out"; exit 1; fi
-echo "  ok         List/Term/Map/Float/String/Int/Enum/File/Set are reserved qualifiers, lowered to OTP at the site or through a function written into the module, and refused when shadowed; Map's rows lower to maps, String's to string, Map.Get crashes on a missing key and Map.?Get answers, Int.FromString raises (:badarg, text) and Int.?FromString answers (:error, text), Enum.SortBy is stable and refuses a list-or-map argument, Enum.WithIndex gives the item then its place from 0, Enum.Map over a map answers a list, File.Read raises (reason, path), and Set.FromList, Set.Has, Set.Size, Set.ToList and Set.Union operate on the map OTP's sets builds, through maps, over a type named set<T>"
+echo "  ok         List/Term/Map/Float/String/Int/Enum/File/Set are reserved qualifiers, lowered to OTP at the site or through a function written into the module, and refused when shadowed; Map's rows lower to maps, String's to string, Map.Get crashes on a missing key and Map.?Get answers, List.First and List.Last crash on [] and their ? forms answer :nothing, Int.FromString raises (:badarg, text) and Int.?FromString answers (:error, text), Enum.SortBy is stable and refuses a list-or-map argument, Enum.WithIndex gives the item then its place from 0, Enum.Map over a map answers a list, File.Read raises (reason, path), and Set.FromList, Set.Has, Set.Size, Set.ToList and Set.Union operate on the map OTP's sets builds, through maps, over a type named set<T>"
