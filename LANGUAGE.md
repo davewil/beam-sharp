@@ -2515,7 +2515,8 @@ give, so `Map.?Get` answers `:nothing`; a parse has one, so `Int.?FromString` an
 
 `Map.Get`, `Int.FromString`, `List.First` and `List.Last` are the pairs built today. On an
 empty list `List.First` and `List.Last` crash, and `List.?First` and `List.?Last` answer
-`:nothing`. `At`, `Max`, `Min` and `Find` are decided as pairs and not built.
+`:nothing`. `At`, `Max`, `Min`, `MaxBy`, `MinBy` and `Find` are decided as pairs and not
+built.
 <!-- pairs: tickets 48 Q8 and 96 Q3; a conversion's: ticket 97 Q2; the marker: ticket 108;
      built by F81 and F88; where At, Max, Min and Find live: ticket 138 -->
 
@@ -4175,7 +4176,8 @@ the parser accepts back exactly what the printer emits. **shipped**
 | `set<T>`, the map OTP's `sets` builds, with `Set.FromList`, `Set.Has`, `Set.Size`, `Set.ToList` and `Set.Union` over `maps:from_keys/2`, `maps:is_key/2`, `erlang:map_size/1`, `maps:keys/1` and `maps:merge/2` | **built** — F83, F84, not closed. Intersection, difference, add/remove one element, a literal, and ranging over a set's elements have not been asked |
 | `File.Read`, a file's bytes, over OTP's `file:read_file/1`; a file that cannot be read crashes naming OTP's reason and the path | **built** — F79, not closed. `File.?Read`, which would answer without crashing, and `File.Write` have not been asked |
 | `Map.Get` and `Map.?Get` — the second form of a pair, called with a `?` after the qualifier's dot | **built** — F81, not closed. The `map<K, V>` type itself is **shipped** — F33 — and `ValidateAs` walks one — F43 |
-| the other operations that can find nothing (`Map.Find`, `At`, `Max`, `Min`, `Find`) | not started — each is a pair as `Map.Get` and `List.First` are, and the `?` that marks its second form is built. What `Map.Find` is beside `Map.?Get`, and whether `At`, `Max`, `Min` and `Find` are spelled under `Enum` or `List`, are not decided |
+| `List.First` and `List.Last`, each with its second form `List.?First` and `List.?Last` | **built** — F88, not closed. The plain form crashes on an empty list with OTP's own error; the second form answers `:nothing` |
+| the other operations that can find nothing (`Map.Find`, `At`, `Max`, `Min`, `MaxBy`, `MinBy`, `Find`) | not started — each is a pair as `Map.Get` and `List.First` are, and the `?` that marks its second form is built. What `Map.Find` is beside `Map.?Get`, and whether `At`, `Max`, `Min`, `MaxBy`, `MinBy` and `Find` are spelled under `Enum` or `List`, are not decided |
 | `behaviour GenServer` — the attribute, callback names, and mandatory-callback presence | **shipped** — F10 |
 | behaviour contract checked as a **type** | not started — Dialyzer does it at the boundary today |
 

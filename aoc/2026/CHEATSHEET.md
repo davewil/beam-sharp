@@ -136,4 +136,5 @@ UseSpan(xs) -> Span(xs) switch { (n, s) => n + s }
 | A range | `List.Seq(1, n)` |
 | The first or last item | `List.First(xs)`, `List.Last(xs)` crash on `[]`; `List.?First(xs)` and `List.?Last(xs)` answer `:nothing` |
 
-`Max`, `Min`, `Find` and `At` are decided as pairs and not yet built. Until they are, take the list apart in a clause head, as `Largest` does.
+`Max`, `Min`, `MaxBy`, `MinBy`, `Find` and `At` are decided as pairs and not yet built. Until
+they are, take the list apart in a clause head, as `Largest` does.

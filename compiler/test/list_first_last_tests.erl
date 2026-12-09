@@ -193,7 +193,10 @@ a_non_list_is_refused_test() ->
     has(Q, "List.?First"),
     P = compile("public string Go(string s)\nGo(s) -> List.Last(s)\n"),
     bad_rc(P),
-    has(P, "List.Last").
+    has(P, "List.Last"),
+    %% Refused for its argument, not as an operation `List` lacks: before F88
+    %% the same call was refused as unknown, which also names `List.Last`.
+    lacks(P, "no operation").
 
 %% F88.8 — a pipe feeds either form as it feeds any row.
 a_pipe_feeds_both_forms_test() ->
