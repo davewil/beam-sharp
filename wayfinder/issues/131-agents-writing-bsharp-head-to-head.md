@@ -1,7 +1,7 @@
 # 131 — Do agents write B# faster to a correct answer than Elixir or Gleam?
 
 Type: research
-Status: claimed — [ENG-1147](https://linear.app/davewil/issue/ENG-1147)
+Status: resolved 2026-12-09 — [ENG-1147](https://linear.app/davewil/issue/ENG-1147)
 Blocked by: —
 
 ## Why this is raised
@@ -274,4 +274,26 @@ The first run's figure is in brackets.
 
 ## Decisions entry
 
-Not yet resolved.
+<!-- This ticket's entry. Read whole, here; the map (ENG-165) carries one line. -->
+
+```decisions-entry
+- [Agents writing B# head to head](issues/131-agents-writing-bsharp-head-to-head.md)
+  — **Agents reach a correct B# program every time, and B#'s refusals are their real mistakes;
+  the bet that B# takes fewer attempts than Elixir does not hold.** Two runs of 72, AoC 2026 Days
+  1–6, `claude-sonnet-5-5`, three runs per cell. Every run in every arm, B# cold and primed
+  included, gave both right answers at the first submission. Elixir led both runs, at one
+  version to a correct answer in all 36 runs. B#'s gap to Gleam was between none and modest:
+  cold B# took 2.2 versions to Gleam's 1.5 in the first run and 1.1 to 1.1 in the second. Why
+  the attempt counts moved between the runs is **unresolved**: Claude Code (2.1.333 against
+  2.1.339), the commands' location and full paths, and three runs per cell all changed together,
+  while today's `bsc` still refuses 34 of the first run's 36 refused versions. The refusals named
+  real mistakes by the agent, chiefly a spelling from another language, a missing case, and a
+  guard pair the checker does not credit, and none would have changed an answer. Not decided
+  here; the work this evidence points at: whether B# accepts another language's spelling or
+  names its own ([136](issues/136-another-languages-spelling.md)); whether complementary guards
+  are credited for exhaustiveness ([137](issues/137-guards-that-cover-every-case.md)); whether
+  `At`, `Max`, `Min` and `Find` live under `Enum` ([138](issues/138-where-max-min-find-and-at-live.md));
+  `List.First` and `List.Last` with their `?` forms; and a B# sheet for agents. The guard-call
+  refusal already names its fix and needs none
+  ([ENG-1147](https://linear.app/davewil/issue/ENG-1147)).
+```
