@@ -293,7 +293,8 @@ def cmd_setup(args):
     if os.path.exists(f"{results}/runs") and os.listdir(f"{results}/runs"):
         raise HarnessError(f"{results} already holds runs: name a new --results directory")
     os.makedirs(H, exist_ok=True)
-    shutil.copy(os.path.abspath(__file__), f"{H}/bench.py")
+    if os.path.abspath(__file__) != os.path.abspath(f"{H}/bench.py"):
+        shutil.copy(os.path.abspath(__file__), f"{H}/bench.py")
     with open(f"{H}/proto_dir", "w") as f:
         f.write(PROTO_DIR)
     shutil.copy(args.bsc, f"{H}/bsc")
@@ -1367,20 +1368,29 @@ def cmd_selftest_inner(args):
 
     # 5b. setup refuses a results directory that already holds a run, before it writes anything
     # under h/: a results_dir left behind would send run-all's writes over the first run.
+    # It is handed a real file as bsc, so that setup gets as far as writing results_dir under the
+    # wrong order, and it stops at the missing --repo after that.
+    rd = f"{H}/results_dir"
+
     def setup_with(results):
+        if os.path.exists(rd):
+            os.remove(rd)
         try:
             cmd_setup(argparse.Namespace(aoc="/nonexistent", repo="/nonexistent",
-                                         bsc="/nonexistent/bsc", results=results))
+                                         bsc=os.path.abspath(__file__), results=results))
         except HarnessError:
             return "refused"
         except OSError:
             return "went on"
         return "went on"
-    rd = f"{H}/results_dir"
     report(setup_with("results") == "refused" and not os.path.exists(rd),
            "setup refuses results/, which holds the first run, and leaves no results_dir")
-    report(setup_with("results-selftest-none") == "went on",
-           "setup goes on for a results directory with no runs")
+    fresh = "results-selftest-none"
+    try:
+        report(setup_with(fresh) == "went on" and os.path.exists(rd),
+               "setup goes on for a results directory with no runs")
+    finally:
+        shutil.rmtree(os.path.join(PROTO_DIR, fresh), ignore_errors=True)
 
     # 6. The agent itself (one short claude -p per half): neither its Write tool nor its shell may
     # change its commands, and in the confined half it must still be able to call them by their

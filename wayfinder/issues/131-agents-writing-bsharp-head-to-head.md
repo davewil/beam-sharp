@@ -232,7 +232,7 @@ hashes. No run was capped, void or an infrastructure error, and no log shows a s
 - **`bsc` and its docs.** `bsc` came from current master, which adds two features since the first
   run: five standard operations allowed in a guard
   ([ticket 132](132-a-standard-operation-in-a-guard.md)), and test declarations. `LANGUAGE.md`
-  gained 75 lines describing them, and `STANDARD-ENVIRONMENT.md` notes on the five operations
+  gained 75 lines describing them, and `STANDARD-ENVIRONMENT.md` gained notes on the five operations
   and on `assert … raises`. `IDIOMS.md` was not changed, so it still says a guard uses
   "operators and comparisons only".
 - **Claude Code** was 2.1.339, against 2.1.333.
@@ -293,9 +293,10 @@ The first run's figure is in brackets.
   versions. The refusals named real mistakes by the agent, chiefly a missing case, a call in a
   guard, a spelling from another language, and a guard pair the checker does not credit, and
   none would have changed an answer. Not decided here; the work this evidence points at:
-  whether B# accepts another language's spelling or names its own ([136](issues/136-another-languages-spelling.md)); whether complementary guards
-  are credited for exhaustiveness ([137](issues/137-guards-that-cover-every-case.md)); whether
-  `At`, `Max`, `Min` and `Find` live under `Enum` ([138](issues/138-where-max-min-find-and-at-live.md));
+  whether B# accepts another language's spelling or names its own
+  ([136](issues/136-another-languages-spelling.md)); whether complementary guards are credited
+  for exhaustiveness ([137](issues/137-guards-that-cover-every-case.md)); whether `At`, `Max`,
+  `Min` and `Find` live under `Enum` ([138](issues/138-where-max-min-find-and-at-live.md));
   `List.First` and `List.Last` with their `?` forms; and a B# sheet for agents. The guard-call
   refusal already names its fix and needs none
   ([ENG-1147](https://linear.app/davewil/issue/ENG-1147)).
