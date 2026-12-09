@@ -64,37 +64,45 @@ cleanup(#capture{server = Server, stdout = Out, stderr = Err}) ->
 run(Fun, Timeout) ->
     Capture = start(),
     Parent = self(),
-    {Worker, Ref} =
-        spawn_monitor(fun() ->
-                              group_leader(Capture#capture.stdout, self()),
-                              Parent ! {result, self(), try {ok, Fun()}
-                                                        catch C:R -> {crashed, C, R}
-                                                        end}
-                      end),
     try
-        Outcome = receive
-                      {result, Worker, R} ->
-                          receive {'DOWN', Ref, process, Worker, _} -> ok end,
-                          R;
-                      {'DOWN', Ref, process, Worker, Reason} ->
-                          {crashed, exit, Reason}
-                  after Timeout ->
-                          exit(Worker, kill),
-                          receive {'DOWN', Ref, process, Worker, _} -> ok end,
-                          {crashed, exit, timeout}
-                  end,
+        {Worker, Ref} =
+            spawn_monitor(fun() ->
+                                  group_leader(Capture#capture.stdout, self()),
+                                  Parent ! {result, self(), try {ok, Fun()}
+                                                            catch C:R -> {crashed, C, R}
+                                                            end}
+                          end),
+        Outcome = await(Worker, Ref, Timeout),
         {Outcome, stop(Capture)}
     catch
         CatchClass:CatchReason:Stack ->
-            %% Stop the worker and take back what it sent: a message from it
-            %% arrives before its 'DOWN', so none is left in the caller's
-            %% mailbox once the 'DOWN' is received.
-            exit(Worker, kill),
-            receive {'DOWN', Ref, process, Worker, _} -> ok end,
-            receive {result, Worker, _} -> ok after 0 -> ok end,
             restore_stderr(Capture),
             cleanup(Capture),
             erlang:raise(CatchClass, CatchReason, Stack)
+    end.
+
+%% The worker's outcome. Every branch takes its 'DOWN' last, so an exception
+%% here (a bad `Timeout`) comes before it: the worker is stopped and what it
+%% sent taken back, since a message from it arrives before its 'DOWN'.
+await(Worker, Ref, Timeout) ->
+    try
+        receive
+            {result, Worker, R} ->
+                receive {'DOWN', Ref, process, Worker, _} -> ok end,
+                R;
+            {'DOWN', Ref, process, Worker, Reason} ->
+                {crashed, exit, Reason}
+        after Timeout ->
+                exit(Worker, kill),
+                receive {'DOWN', Ref, process, Worker, _} -> ok end,
+                {crashed, exit, timeout}
+        end
+    catch
+        Class:Why:Stack ->
+            exit(Worker, kill),
+            receive {'DOWN', Ref, process, Worker, _} -> ok end,
+            receive {result, Worker, _} -> ok after 0 -> ok end,
+            erlang:raise(Class, Why, Stack)
     end.
 
 %%% ---------------------------------------------------------------------------

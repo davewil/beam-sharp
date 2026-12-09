@@ -250,6 +250,31 @@ capture_restores_standard_error_on_invalid_timeout_test() ->
         end
     end.
 
+%% A failure in stopping the capture, after the worker's 'DOWN' was taken,
+%% raises rather than waiting for a second 'DOWN' that never comes. Here the
+%% Fun registers the real standard_error under another name, so putting it
+%% back fails.
+capture_raises_when_stopping_fails_test() ->
+    Real = whereis(standard_error),
+    Self = self(),
+    P = spawn(fun() ->
+                      Self ! {done, catch bs_capture:run(
+                                          fun() -> register(bs_capture_probe, Real) end,
+                                          5000)}
+              end),
+    Got = receive {done, R} -> R after 3000 -> exit(P, kill), hung end,
+    catch unregister(bs_capture_probe),
+    case whereis(standard_error) of
+        Real -> ok;
+        undefined -> register(standard_error, Real);
+        Other ->
+            unlink(Other),
+            unregister(standard_error),
+            register(standard_error, Real),
+            exit(Other, kill)
+    end,
+    ?assertMatch({'EXIT', _}, Got).
+
 capture_supports_legacy_put_chars_and_stops_on_request_error_test() ->
     {{ok, {R1, R2, R3}}, {Stdout, _Stderr, _Merged}} =
         bs_capture:run(

@@ -376,7 +376,9 @@ composition_solves_a_contravariant_variable_test() ->
 %% and must sit inside each of them. An open map meeting `map<atom, int>` has
 %% no exact form, and the algebra's answer, `{ K: int, .. }`, is not inside
 %% `map<atom, int>`; solving with it refused `Pick` with a residual equal to
-%% the rejected type. The solution is now a lower bound.
+%% the rejected type. The solution is now a lower bound, `none`, so the
+%% refusal moves to the call of `h`. `{ K: int }` closed is below both bounds
+%% and would accept it (ENG-1174); this test goes red when that is built.
 an_unrepresentable_meet_solves_below_every_bound_test() ->
     Src = "module Pk\n"
           "type HasK = { K: int, .. }\n"
@@ -389,8 +391,8 @@ an_unrepresentable_meet_solves_below_every_bound_test() ->
           "public int Both()\n"
           "Both() -> var h = Pick(SumAll/1, TakeK/1)\n"
           "          h({ K = 1 })\n",
-    ?assertEqual([], [D || D = {error, _, _, {arg_not_accepted, 'Pick', _, _, _}}
-                               <- errors(Src)]).
+    ?assertMatch([{error, {11, _}, 'Both', {arg_not_accepted, h, 1, _, _}}],
+                 errors(Src)).
 
 %% A wider predicate must not widen the list element type in the result.
 a_wider_predicate_keeps_the_lists_type_test() ->
