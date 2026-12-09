@@ -8,6 +8,9 @@ The two puzzles in [`../README.md`](../README.md) asked whether B# could solve A
 directory asks a narrower question of every puzzle: **what did this one need that the language did
 not have?**
 
+[CHEATSHEET.md](CHEATSHEET.md) lists what `bsc` refuses that a C#, Elixir or Rust writer will try,
+and the form it accepts instead.
+
 ## A day, in order
 
 The same order David's Go solutions follow, with `go test` and `go run` replaced by one script.
