@@ -1,0 +1,326 @@
+[
+ {
+  "runid": "11d075760a",
+  "arm": "bs-primed",
+  "day": 5,
+  "call": 0,
+  "source_sha256": "a38d33be97d04dfad0ce957935349e17c8cb279458ae13470f717bc480de4183",
+  "first_run_bsc": "refused",
+  "second_run_bsc": "accepted"
+ },
+ {
+  "runid": "1ac8341c3a",
+  "arm": "bs-primed",
+  "day": 3,
+  "call": 0,
+  "source_sha256": "5714f14fed478800a01d4cea226bc9289f789cddc52d6f5da4c5dd4ac9cc9832",
+  "first_run_bsc": "refused",
+  "second_run_bsc": "refused"
+ },
+ {
+  "runid": "1ac8341c3a",
+  "arm": "bs-primed",
+  "day": 3,
+  "call": 1,
+  "source_sha256": "a743e495b1a2351b33211bbfb4b574f4702a949e5874e4d3657fc06f0f3a8805",
+  "first_run_bsc": "refused",
+  "second_run_bsc": "refused"
+ },
+ {
+  "runid": "26c1b55996",
+  "arm": "bs-primed",
+  "day": 2,
+  "call": 0,
+  "source_sha256": "08b48cbfef2b7e2cd89dc7375fce48c1095ba78ece409c74ed3b1c062d321696",
+  "first_run_bsc": "refused",
+  "second_run_bsc": "refused"
+ },
+ {
+  "runid": "3f4ab1d10d",
+  "arm": "bs-primed",
+  "day": 3,
+  "call": 5,
+  "source_sha256": "81925a0624b01fcb063e31a7945fbb7103b3fefc0153066c77f49e577a06c142",
+  "first_run_bsc": "refused",
+  "second_run_bsc": "refused"
+ },
+ {
+  "runid": "3f4ab1d10d",
+  "arm": "bs-primed",
+  "day": 3,
+  "call": 10,
+  "source_sha256": "604a826dbdecaca8fd789d8ad9919e7e1fda504232836cf133e3ad077c857d00",
+  "first_run_bsc": "refused",
+  "second_run_bsc": "refused"
+ },
+ {
+  "runid": "42f706957d",
+  "arm": "bs-cold",
+  "day": 6,
+  "call": 0,
+  "source_sha256": "057535a393f8b9a378223e045d5f01b5a5941ad66a41ee775b4a1d6dc537f830",
+  "first_run_bsc": "refused",
+  "second_run_bsc": "refused"
+ },
+ {
+  "runid": "49700d61cb",
+  "arm": "bs-cold",
+  "day": 5,
+  "call": 0,
+  "source_sha256": "ee6498b7fe0f5b54229a75fb286e468197831192a7e7fbbd026ae9b36ef45b7e",
+  "first_run_bsc": "refused",
+  "second_run_bsc": "refused"
+ },
+ {
+  "runid": "4e583a0147",
+  "arm": "bs-cold",
+  "day": 1,
+  "call": 0,
+  "source_sha256": "3a7c499d17d4da5523305356650bd6a3db72e97651510cd9230400976c46bd8f",
+  "first_run_bsc": "refused",
+  "second_run_bsc": "refused"
+ },
+ {
+  "runid": "4e583a0147",
+  "arm": "bs-cold",
+  "day": 1,
+  "call": 6,
+  "source_sha256": "79b1ee342fccad103f8d72d9c9cc0fb5044a90d72b9dfa9e74658815de583d4f",
+  "first_run_bsc": "refused",
+  "second_run_bsc": "refused"
+ },
+ {
+  "runid": "53b48d6268",
+  "arm": "bs-cold",
+  "day": 6,
+  "call": 0,
+  "source_sha256": "4c09c118bfd6a0ff9afcd698fa1f6b0103ab6e8a75603cc4a840402aa59abb1b",
+  "first_run_bsc": "refused",
+  "second_run_bsc": "refused"
+ },
+ {
+  "runid": "53b48d6268",
+  "arm": "bs-cold",
+  "day": 6,
+  "call": 2,
+  "source_sha256": "da4142e13745b27f40a5515b5d07cd14285a33bd1e83ddbdfbec4349df99347d",
+  "first_run_bsc": "refused",
+  "second_run_bsc": "refused"
+ },
+ {
+  "runid": "53b48d6268",
+  "arm": "bs-cold",
+  "day": 6,
+  "call": 3,
+  "source_sha256": "2b960dd4cc95e83e6f61f024e56ce0026e78e988c9308b1e27d8f5f5d34e4e20",
+  "first_run_bsc": "refused",
+  "second_run_bsc": "refused"
+ },
+ {
+  "runid": "5f021bc603",
+  "arm": "bs-primed",
+  "day": 6,
+  "call": 0,
+  "source_sha256": "002c1ae5ec7de194152a04c10872554c581a96ac52c382dc5eb7a6e1110bd71c",
+  "first_run_bsc": "refused",
+  "second_run_bsc": "refused"
+ },
+ {
+  "runid": "5f021bc603",
+  "arm": "bs-primed",
+  "day": 6,
+  "call": 2,
+  "source_sha256": "ba171254364a84cb194e5b2ab1e99bcfd808be0c7a5e85c64a310893b66c9d18",
+  "first_run_bsc": "refused",
+  "second_run_bsc": "refused"
+ },
+ {
+  "runid": "6f25414efb",
+  "arm": "bs-cold",
+  "day": 5,
+  "call": 0,
+  "source_sha256": "d3f623f979d7418f26b8afd98fa6c88bcc88fcae660277fc396b9aa5b8996090",
+  "first_run_bsc": "refused",
+  "second_run_bsc": "refused"
+ },
+ {
+  "runid": "72af627d30",
+  "arm": "bs-primed",
+  "day": 5,
+  "call": 1,
+  "source_sha256": "30ec0b9e7ec884eefcbfa56bc1298f76407627530944eb447f43b6ff6b386e07",
+  "first_run_bsc": "refused",
+  "second_run_bsc": "accepted"
+ },
+ {
+  "runid": "76b950c76b",
+  "arm": "bs-primed",
+  "day": 5,
+  "call": 0,
+  "source_sha256": "ae7e6c57210e7e864ce44aa61b86b8d3a5570bdbd1703fdf7dbd8ce7102da4cd",
+  "first_run_bsc": "refused",
+  "second_run_bsc": "refused"
+ },
+ {
+  "runid": "8649407180",
+  "arm": "bs-cold",
+  "day": 4,
+  "call": 0,
+  "source_sha256": "2ceccf9d68be0e4bdeee6f86789b009c79abf62c2a1c93c4e21a16da6260b024",
+  "first_run_bsc": "refused",
+  "second_run_bsc": "refused"
+ },
+ {
+  "runid": "931a3b7f03",
+  "arm": "bs-cold",
+  "day": 3,
+  "call": 0,
+  "source_sha256": "829933849b9c5cb9266e581d9a20f5f6a6cf9b4a3e4356e31d294b5b7fc6ecb5",
+  "first_run_bsc": "refused",
+  "second_run_bsc": "refused"
+ },
+ {
+  "runid": "bd2cb5c775",
+  "arm": "bs-primed",
+  "day": 6,
+  "call": 0,
+  "source_sha256": "52a6c84f6d96e4daa7c5a19fa1845652998b057701317894b8be5ac37d02ccf6",
+  "first_run_bsc": "refused",
+  "second_run_bsc": "refused"
+ },
+ {
+  "runid": "bd2cb5c775",
+  "arm": "bs-primed",
+  "day": 6,
+  "call": 1,
+  "source_sha256": "09007c07abb7dd999bf4c8b52bf89c258a7505e4ea3fdaa02f37bea6e6e46e4c",
+  "first_run_bsc": "refused",
+  "second_run_bsc": "refused"
+ },
+ {
+  "runid": "be535d2eb9",
+  "arm": "bs-cold",
+  "day": 5,
+  "call": 0,
+  "source_sha256": "dcc83aa6405430c6769cf1c2089dc1338bd6804f71e22271c131e774d26a6caf",
+  "first_run_bsc": "refused",
+  "second_run_bsc": "refused"
+ },
+ {
+  "runid": "c24d7bc5c9",
+  "arm": "bs-cold",
+  "day": 3,
+  "call": 0,
+  "source_sha256": "d410b3fcfb1a69132e6af6b0ab8f22859a491c7ceaf07228523ba79f60edd084",
+  "first_run_bsc": "refused",
+  "second_run_bsc": "refused"
+ },
+ {
+  "runid": "c24d7bc5c9",
+  "arm": "bs-cold",
+  "day": 3,
+  "call": 1,
+  "source_sha256": "b10952a2637304e06a742fc2e5fbd11776f03206e5b730d3887140efc5c39c11",
+  "first_run_bsc": "refused",
+  "second_run_bsc": "refused"
+ },
+ {
+  "runid": "c258368235",
+  "arm": "bs-cold",
+  "day": 6,
+  "call": 0,
+  "source_sha256": "bfe6d838bd8d1b18c5b11795378d401e712df36b897758349224819169e6c134",
+  "first_run_bsc": "refused",
+  "second_run_bsc": "refused"
+ },
+ {
+  "runid": "c258368235",
+  "arm": "bs-cold",
+  "day": 6,
+  "call": 1,
+  "source_sha256": "9d22ca884e65ac2d47e35a04c15df054f2655a53c71c2814860cf3cf1b064006",
+  "first_run_bsc": "refused",
+  "second_run_bsc": "refused"
+ },
+ {
+  "runid": "c258368235",
+  "arm": "bs-cold",
+  "day": 6,
+  "call": 2,
+  "source_sha256": "088a54c9c5fbec0d35ccc249a194a1f621b5e828925f2d939c60a89a924acced",
+  "first_run_bsc": "refused",
+  "second_run_bsc": "refused"
+ },
+ {
+  "runid": "c258368235",
+  "arm": "bs-cold",
+  "day": 6,
+  "call": 3,
+  "source_sha256": "670f75cf5985e526ac66e42af638d2a8ef044b2359f312906b63d0c23c4696cd",
+  "first_run_bsc": "refused",
+  "second_run_bsc": "refused"
+ },
+ {
+  "runid": "c5398266b1",
+  "arm": "bs-primed",
+  "day": 6,
+  "call": 0,
+  "source_sha256": "d0958780d9f186ebfb9f7e05e332a0503fb0bf16a300779c43a899079c9ace05",
+  "first_run_bsc": "refused",
+  "second_run_bsc": "refused"
+ },
+ {
+  "runid": "c5398266b1",
+  "arm": "bs-primed",
+  "day": 6,
+  "call": 1,
+  "source_sha256": "70c1153b93d687646f3a645e4b27875bfd12a1cb744903740a281bff675cf5ec",
+  "first_run_bsc": "refused",
+  "second_run_bsc": "refused"
+ },
+ {
+  "runid": "c5398266b1",
+  "arm": "bs-primed",
+  "day": 6,
+  "call": 2,
+  "source_sha256": "5a9ddd1fb477d20ac3d9a43105b38aa508b224bf6b98448f9593e50a5e9bdb9d",
+  "first_run_bsc": "refused",
+  "second_run_bsc": "refused"
+ },
+ {
+  "runid": "c9742bf7c6",
+  "arm": "bs-cold",
+  "day": 2,
+  "call": 0,
+  "source_sha256": "1735b7cebe27eca02746354ac0a587732cdd6874ec9684bfe51bfef8f1cd1df3",
+  "first_run_bsc": "refused",
+  "second_run_bsc": "refused"
+ },
+ {
+  "runid": "f64886d5dc",
+  "arm": "bs-primed",
+  "day": 3,
+  "call": 0,
+  "source_sha256": "8b3ad6659c05446078f4cd7dc83f279019d21cc42110366b643e3d9c90c06d44",
+  "first_run_bsc": "refused",
+  "second_run_bsc": "refused"
+ },
+ {
+  "runid": "f64886d5dc",
+  "arm": "bs-primed",
+  "day": 3,
+  "call": 1,
+  "source_sha256": "4c4f49d56919ccf2c15b0ff764a530b413142249baee6702cf8e5c2c8cbbb9a6",
+  "first_run_bsc": "refused",
+  "second_run_bsc": "refused"
+ },
+ {
+  "runid": "fb4e0baae4",
+  "arm": "bs-cold",
+  "day": 3,
+  "call": 0,
+  "source_sha256": "37bd9cdc6ccf06a2590c85792156efe6d61f677475bdff929aeff8cc69238136",
+  "first_run_bsc": "refused",
+  "second_run_bsc": "refused"
+ }
+]

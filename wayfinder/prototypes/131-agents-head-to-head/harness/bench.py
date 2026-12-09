@@ -73,8 +73,11 @@ else:
 # ROOT/h, so a second run sits beside the first instead of over it. The repo's own file (regrade,
 # first-run-evidence, selftest) always reads the first run's `results`.
 _RD = f"{H}/results_dir"
-RESULTS = os.path.join(PROTO_DIR, open(_RD).read().strip() if IN_COPY and os.path.isfile(_RD)
-                       else "results")
+if IN_COPY and os.path.isfile(_RD):
+    with open(_RD) as _f:
+        RESULTS = os.path.join(PROTO_DIR, _f.read().strip())
+else:
+    RESULTS = os.path.join(PROTO_DIR, "results")
 
 
 def lang_of(arm):
@@ -284,6 +287,11 @@ def strip_answers(text):
 def cmd_setup(args):
     aoc = args.aoc
     repo = args.repo
+    # Refuse before anything under H is written: a refused setup must not leave results_dir
+    # pointing at a directory that already holds a run, where run-all would then write.
+    results = os.path.join(PROTO_DIR, args.results)
+    if os.path.exists(f"{results}/runs") and os.listdir(f"{results}/runs"):
+        raise HarnessError(f"{results} already holds runs: name a new --results directory")
     os.makedirs(H, exist_ok=True)
     shutil.copy(os.path.abspath(__file__), f"{H}/bench.py")
     with open(f"{H}/proto_dir", "w") as f:
@@ -291,9 +299,6 @@ def cmd_setup(args):
     shutil.copy(args.bsc, f"{H}/bsc")
     with open(f"{H}/results_dir", "w") as f:
         f.write(args.results)
-    results = os.path.join(PROTO_DIR, args.results)
-    if os.path.exists(f"{results}/runs") and os.listdir(f"{results}/runs"):
-        raise HarnessError(f"{results} already holds runs: name a new --results directory")
     os.makedirs(results, exist_ok=True)
     write_manifest(results, repo, args.bsc)
     for d in DAYS:
@@ -331,23 +336,18 @@ def cmd_setup(args):
     print("setup done")
 
 
-def sha256_of(path):
-    with open(path, "rb") as f:
-        return hashlib.sha256(f.read()).hexdigest()
-
-
 def write_manifest(results, repo, bsc):
     """What this run was made from, so two runs can be told apart by more than their date."""
     commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=repo, capture_output=True,
                             text=True, check=True).stdout.strip()
     cli = subprocess.run([claude_bin(), "--version"], capture_output=True, text=True,
                          check=True).stdout.strip()
-    m = {"repo_commit": commit, "bsc_sha256": sha256_of(bsc), "claude_code": cli,
+    m = {"repo_commit": commit, "bsc_sha256": sha(bsc), "claude_code": cli,
          "model": MODEL, "arms": ARMS, "days": DAYS, "reps": REPS,
-         "docs_sha256": {n: sha256_of(os.path.join(repo, n))
+         "docs_sha256": {n: sha(os.path.join(repo, n))
                          for n in ("LANGUAGE.md", "STANDARD-ENVIRONMENT.md")}
-         | {"IDIOMS.md": sha256_of(os.path.join(PROTO_DIR, "IDIOMS.md"))},
-         "harness_sha256": sha256_of(os.path.abspath(__file__))}
+         | {"IDIOMS.md": sha(os.path.join(PROTO_DIR, "IDIOMS.md"))},
+         "harness_sha256": sha(os.path.abspath(__file__))}
     with open(f"{results}/manifest.json", "w") as f:
         json.dump(m, f, indent=1)
 
@@ -1364,6 +1364,23 @@ def cmd_selftest_inner(args):
     with open(f"{wd}/solution.exs", "w") as f:
         f.write("defmodule Solution do end\n")
     report(solution_files("elixir", wd) == [f"{wd}/solution.exs"], "a real solution.exs is")
+
+    # 5b. setup refuses a results directory that already holds a run, before it writes anything
+    # under h/: a results_dir left behind would send run-all's writes over the first run.
+    def setup_with(results):
+        try:
+            cmd_setup(argparse.Namespace(aoc="/nonexistent", repo="/nonexistent",
+                                         bsc="/nonexistent/bsc", results=results))
+        except HarnessError:
+            return "refused"
+        except OSError:
+            return "went on"
+        return "went on"
+    rd = f"{H}/results_dir"
+    report(setup_with("results") == "refused" and not os.path.exists(rd),
+           "setup refuses results/, which holds the first run, and leaves no results_dir")
+    report(setup_with("results-selftest-none") == "went on",
+           "setup goes on for a results directory with no runs")
 
     # 6. The agent itself (one short claude -p per half): neither its Write tool nor its shell may
     # change its commands, and in the confined half it must still be able to call them by their

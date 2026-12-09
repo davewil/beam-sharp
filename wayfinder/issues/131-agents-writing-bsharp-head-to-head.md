@@ -232,7 +232,8 @@ hashes. No run was capped, void or an infrastructure error, and no log shows a s
 - **`bsc` and its docs.** `bsc` came from current master, which adds two features since the first
   run: five standard operations allowed in a guard
   ([ticket 132](132-a-standard-operation-in-a-guard.md)), and test declarations. `LANGUAGE.md`
-  gained 77 lines describing them. `IDIOMS.md` was not changed, so it still says a guard uses
+  gained 75 lines describing them, and `STANDARD-ENVIRONMENT.md` notes on the five operations
+  and on `assert … raises`. `IDIOMS.md` was not changed, so it still says a guard uses
   "operators and comparisons only".
 - **Claude Code** was 2.1.339, against 2.1.333.
 
@@ -256,7 +257,9 @@ The first run's figure is in brackets.
   2.2, and compiled at the first attempt 17 times against 6. Its distinct refusals fell from 25
   (12 of them exhaustiveness) to 2: a function declared twice and a call with the wrong arity.
 - **The compiler explains almost none of it.** Every B# version the first run refused was
-  compiled again with today's `bsc`. 34 of the 36 are still refused, and the 2 now accepted are
+  compiled again with today's `bsc`
+  ([`first-run-refusals-recompiled.json`](../prototypes/131-agents-head-to-head/results-2026-12-08/first-run-refusals-recompiled.json)).
+  34 of the 36 are still refused, and the 2 now accepted are
   primed versions with a `Set.Size` guard, which ticket 132 allowed. The cold arm's 19 refusals
   are all still refusals. So the cold agents wrote different programs: their solutions use 22
   `switch` expressions against 68, and 48 comprehensions against 20.
@@ -285,12 +288,12 @@ The first run's figure is in brackets.
   version to a correct answer in all 36 runs. B#'s gap to Gleam was between none and modest:
   cold B# took 2.2 versions to Gleam's 1.5 in the first run and 1.1 to 1.1 in the second. Why
   the attempt counts moved between the runs is **unresolved**: Claude Code (2.1.333 against
-  2.1.339), the commands' location and full paths, and three runs per cell all changed together,
-  while today's `bsc` still refuses 34 of the first run's 36 refused versions. The refusals named
-  real mistakes by the agent, chiefly a spelling from another language, a missing case, and a
-  guard pair the checker does not credit, and none would have changed an answer. Not decided
-  here; the work this evidence points at: whether B# accepts another language's spelling or
-  names its own ([136](issues/136-another-languages-spelling.md)); whether complementary guards
+  2.1.339) and the commands' location and full paths changed together, three runs per cell
+  leaves room for chance, and today's `bsc` still refuses 34 of the first run's 36 refused
+  versions. The refusals named real mistakes by the agent, chiefly a missing case, a call in a
+  guard, a spelling from another language, and a guard pair the checker does not credit, and
+  none would have changed an answer. Not decided here; the work this evidence points at:
+  whether B# accepts another language's spelling or names its own ([136](issues/136-another-languages-spelling.md)); whether complementary guards
   are credited for exhaustiveness ([137](issues/137-guards-that-cover-every-case.md)); whether
   `At`, `Max`, `Min` and `Find` live under `Enum` ([138](issues/138-where-max-min-find-and-at-live.md));
   `List.First` and `List.Last` with their `?` forms; and a B# sheet for agents. The guard-call
