@@ -14,3 +14,29 @@ test "part one, on the worked example" ->
 // how long each then takes. The second board is a loop already.
 test "part two, on the worked example" ->
     assert RepairedTimes("example.txt") == [662985, 50104, 2663193]
+
+// The boards below are not the puzzle's: they are written here for what each
+// one shows.
+//
+// Two separate loops, every tile known. Part one counts them all, worked by
+// hand as each shape's time by `1 + row + 1000 * col`: 5, 7007, 10005,
+// 21007 along the top and 22, 13026, 22022, 39026 along the bottom. Part two
+// asks for one loop, and two is a contradiction.
+test "part one counts two loops" ->
+    assert PrintTime(["F7F7", "LJLJ"]) == 112120
+
+test "part two refuses two loops" ->
+    assert RepairedTime(["F7F7", "LJLJ"]) raises :contradiction
+
+// A trace that points off the board.
+test "a trace pointing off the board" ->
+    assert PrintTime(["-"]) raises :contradiction
+
+// Sixteen damaged tiles can be one loop in more than one way, so the rules
+// cannot settle every side, and part two raises rather than count part of
+// a loop.
+test "a board that is one loop more than one way" ->
+    assert RepairedTime(["....", "....", "....", "...."]) raises :loop_not_closed
+
+test "a character that is no tile" ->
+    assert PrintTime(["F-X"]) raises :not_a_board_row

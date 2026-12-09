@@ -242,10 +242,13 @@ about this.
   for every list that still holds an `:open`. Part two runs the same list with one more rule: the
   crossed sides make paths, held in a map from each end to the other, and the side that would
   close a path before it holds every trace is uncrossed. The two rules decide every side of the
-  input, so nothing is guessed, and both parts run in about a second. Joining three lists of facts
-  takes two nested `List.Concat`s, which reads worse than a spread would and left nothing out.
-  Both answers agree with a separate Python program that settles the board by sweeps and
-  union-find.
+  input, so nothing is guessed, and both parts run in about a second. A board that contradicts
+  itself raises one `:contradiction`, because which rule meets it first depends on the order facts
+  are taken in. Joining three lists of facts takes two nested `List.Concat`s. That works, so it is
+  no row in the table, but `[..near, ..far, ..rest]` would read in the order the facts are queued:
+  C# allows a spread anywhere in a collection expression, and B# only last
+  ([ENG-1177](https://linear.app/davewil/issue/ENG-1177)). Both answers agree with a throwaway
+  Python program, not kept in this repository, that settles the board by sweeps and union-find.
 - **Days 4, 5 and 6 moved onto `Set.Size`, `Set.ToList` and `Set.Union`** on 2026-12-06 once
   [F84](../../compiler/features/F84-set-size-union-and-to-list.md) ([ticket 130](../../wayfinder/issues/130-set-size-union-and-to-list.md),
   [ENG-1145](https://linear.app/davewil/issue/ENG-1145)) built them over `erlang:map_size/1`,

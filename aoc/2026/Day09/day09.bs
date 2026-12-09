@@ -22,6 +22,10 @@
 // two tiles beside its side, so the work ends when no fact is waiting. The
 // order facts are taken in does not change what is decided.
 //
+// A board that contradicts itself raises `:contradiction`, whichever rule
+// meets the contradiction first. Which rule that is depends on the order
+// facts are taken in, so one name serves them all.
+//
 // Part two adds one rule, which needs the whole board. The crossed sides make
 // paths, and a side between the two ends of one path would close it into a
 // loop. Until the path holds every trace, that loop would leave traces out,
@@ -32,14 +36,21 @@
 // board. The worked examples are three, with a blank line between one and
 // the next, so the tests read them the same way.
 public list<int> Times(string path)
-Times(path) -> Input.Groups(path) |> List.Map(rows => Time(:alone, rows))
+Times(path) -> Input.Groups(path) |> List.Map(PrintTime/1)
+
+// How long one board, given as its rows, takes to print.
+public int PrintTime(list<string> rows)
+PrintTime(rows) -> Time(:alone, rows)
 
 public int PartOne(string path)
 PartOne(path) -> List.Sum(Times(path))
 
 // The same once each board is repaired into one loop.
 public list<int> RepairedTimes(string path)
-RepairedTimes(path) -> Input.Groups(path) |> List.Map(rows => Time(:one_loop, rows))
+RepairedTimes(path) -> Input.Groups(path) |> List.Map(RepairedTime/1)
+
+public int RepairedTime(list<string> rows)
+RepairedTime(rows) -> Time(:one_loop, rows)
 
 public int PartTwo(string path)
 PartTwo(path) -> List.Sum(RepairedTimes(path))
@@ -112,9 +123,9 @@ Fixed(high, wide, marks) -> List.Concat(Rim(high, wide), [fact for (at, mark) in
 // No trace crosses the board's edge.
 private list<Fact> Rim(int high, int wide)
 Rim(high, wide) ->
-    var across = [((r, c, :down), false) for r in [-1, high - 1] for c in List.Seq(0, wide - 1)]
-    var down = [((r, c, :right), false) for c in [-1, wide - 1] for r in List.Seq(0, high - 1)]
-    List.Concat(across, down)
+    var topAndBottom = [((r, c, :down), false) for r in [-1, high - 1] for c in List.Seq(0, wide - 1)]
+    var leftAndRight = [((r, c, :right), false) for c in [-1, wide - 1] for r in List.Seq(0, high - 1)]
+    List.Concat(topAndBottom, leftAndRight)
 
 private list<Fact> Facts(Tile at, Mark mark)
 Facts(at, :blocked) -> [(side, false) for side in Around(at)]
@@ -122,8 +133,9 @@ Facts(_, :damaged)  -> []
 Facts(at, ends)     -> List.Zip(Around(at), ends)
 
 // Take each waiting fact in turn. One already written down must agree. A new
-// one is written down, and what it forces waits behind it: on the two traces
-// beside its side, and, in part two, on the side that would close its path.
+// one is written down, and what it forces is taken next, ahead of the facts
+// already waiting: what it forces on the two traces beside its side, and, in
+// part two, on the side that would close its path.
 private Work Settle(Rule rule, set<Tile> traces, int size, Work work, list<Fact> waiting)
 Settle(_, _, _, work, []) -> work
 Settle(rule, traces, size, (known, ends, crossed), [(side, now), ..rest]) when Map.Has(known, side) ->
@@ -132,15 +144,15 @@ Settle(rule, traces, size, (known, ends, crossed), [(side, now), ..rest]) ->
     var written = Map.Put(known, side, now)
     var (a, b) = Between(side)
     var near = [fact for tile in [a, b] when Set.Has(traces, tile) for fact in Forced(written, tile)]
-    var (joined, count, far) = Joined(rule, size, (ends, crossed), side, now)
+    var (joined, count, far) = Joined(rule, size, (ends, crossed), (side, (a, b)), now)
     Settle(rule, traces, size, (written, joined, count), List.Concat(List.Concat(near, far), rest))
 
 // Two facts about one side that disagree, a trace pointing at an obstruction
 // or at a trace that does not point back, are no board this puzzle
-// describes, and raise.
+// describes.
 private Work Agreed(bool was, bool now, Work work)
 Agreed(was, == was, work) -> work
-Agreed(_, _, _)           -> raise :tiles_disagree_about_a_side
+Agreed(_, _, _)           -> raise :contradiction
 
 // What a trace's decided sides force on the sides still open.
 private list<Fact> Forced(Known known, Tile at)
@@ -157,11 +169,14 @@ private int Counted(list<bool | :open> seen, bool crossed)
 Counted(seen, crossed) -> List.Length([s for s in seen when s == crossed])
 
 // A trace has two ends, so two crossed sides close the others, and two
-// uncrossed open them. Three of either is no trace, and raises.
+// uncrossed open them. Three of either is no trace. The raise is an early
+// exit: when the second of the three was written, the fact closing or
+// opening the third side was queued, and `Agreed` would refuse the board
+// when it met it.
 private list<Fact> Fill(int crossed, int uncrossed, list<Side> open)
 Fill(2, _, open)                                              -> [(side, false) for side in open]
 Fill(_, 2, open)                                              -> [(side, true) for side in open]
-Fill(crossed, uncrossed, _) when crossed > 2 or uncrossed > 2 -> raise :not_a_trace
+Fill(crossed, uncrossed, _) when crossed > 2 or uncrossed > 2 -> raise :contradiction
 Fill(_, _, _)                                                 -> []
 
 // Part two's paths. A crossed side joins the path through one of its tiles
@@ -170,12 +185,18 @@ Fill(_, _, _)                                                 -> []
 // the path into a loop, so it is uncrossed unless the path then holds every
 // trace. A crossed side whose tiles are already the two ends of one path
 // closes it: that is the whole board's loop, or no board this puzzle
-// describes.
-private (Ends, int, list<Fact>) Joined(Rule rule, int size, (Ends, int) paths, Side side, bool now)
-Joined(:alone, _, (ends, crossed), _, _)     -> (ends, crossed, [])
-Joined(_, _, (ends, crossed), _, false)      -> (ends, crossed, [])
-Joined(_, size, (ends, crossed), side, true) ->
-    var (a, b) = Between(side)
+// describes. Raising there is an early exit too: when the path's ends first
+// met, the side between them was queued as uncrossed, and `Agreed` would
+// refuse the board when it met that fact.
+//
+// Whether a path holds every trace is read from how many sides are crossed.
+// No loop closes early, so the crossed sides are as many as the traces less
+// the number of paths, counting a trace no crossed side touches as a path of
+// its own. One side short of the traces is one path, and it holds them all.
+private (Ends, int, list<Fact>) Joined(Rule rule, int size, (Ends, int) paths, (Side, (Tile, Tile)) crossing, bool now)
+Joined(:alone, _, (ends, crossed), _, _)               -> (ends, crossed, [])
+Joined(_, _, (ends, crossed), _, false)                -> (ends, crossed, [])
+Joined(_, size, (ends, crossed), (side, (a, b)), true) ->
     Linked(size, (ends, crossed), side, (a, b), (Far(ends, a), Far(ends, b)))
 
 // A side whose two tiles no other crossed side touches makes a path of one
@@ -183,7 +204,7 @@ Joined(_, size, (ends, crossed), side, true) ->
 // crossed and not to be closed. So the side uncrossed is only ever another.
 private (Ends, int, list<Fact>) Linked(int size, (Ends, int) paths, Side side, (Tile, Tile) tiles, (Tile, Tile) far)
 Linked(size, (ends, crossed), _, (_, b), (== b, _)) when crossed + 1 == size -> (ends, crossed + 1, [])
-Linked(_, _, _, (_, b), (== b, _))                                          -> raise :a_loop_leaves_traces_out
+Linked(_, _, _, (_, b), (== b, _))                                          -> raise :contradiction
 Linked(size, (ends, crossed), side, (a, b), (fa, fb)) ->
     var joined = Map.Put(Map.Put(Map.Remove(Map.Remove(ends, a), b), fa, fb), fb, fa)
     (joined, crossed + 1, [(other, false) for other in Joining(fa, fb) when other != side and crossed + 2 < size])
