@@ -134,6 +134,6 @@ UseSpan(xs) -> Span(xs) switch { (n, s) => n + s }
 | Index and item | `[(i + 1, s) for (s, i) in Enum.WithIndex(xs)]`; the index counts from 0 |
 | Largest of a list | `Largest([x, ..rest]) -> List.Fold(rest, x, (a, b) => (a >= b) switch { true => a, false => b })` and `Largest([]) -> raise :empty` |
 | A range | `List.Seq(1, n)` |
+| The first or last item | `List.First(xs)`, `List.Last(xs)` crash on `[]`; `List.?First(xs)` and `List.?Last(xs)` answer `:nothing` |
 
-`First`, `Max` and the other operations that can come back empty are decided and not yet
-all built. Until they are, take the list apart in a clause head, as `Largest` does.
+`Max`, `Min`, `Find` and `At` are decided as pairs and not yet built. Until they are, take the list apart in a clause head, as `Largest` does.
