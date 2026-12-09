@@ -372,6 +372,26 @@ composition_solves_a_contravariant_variable_test() ->
     M = build_and_load(Src, 'Comp'),
     ?assertEqual(8, M:'Marked'(3)).
 
+%% A variable seen only in arrow domains is solved by the meet of its bounds,
+%% and must sit inside each of them. An open map meeting `map<atom, int>` has
+%% no exact form, and the algebra's answer, `{ K: int, .. }`, is not inside
+%% `map<atom, int>`; solving with it refused `Pick` with a residual equal to
+%% the rejected type. The solution is now a lower bound.
+an_unrepresentable_meet_solves_below_every_bound_test() ->
+    Src = "module Pk\n"
+          "type HasK = { K: int, .. }\n"
+          "public int SumAll(map<atom, int> m)\n"
+          "SumAll(m) -> 0\n"
+          "public int TakeK(HasK h)\n"
+          "TakeK(h) -> h.K\n"
+          "public fn(T) -> int Pick<T>(fn(T) -> int f, fn(T) -> int g)\n"
+          "Pick(f, g) -> f\n"
+          "public int Both()\n"
+          "Both() -> var h = Pick(SumAll/1, TakeK/1)\n"
+          "          h({ K = 1 })\n",
+    ?assertEqual([], [D || D = {error, _, _, {arg_not_accepted, 'Pick', _, _, _}}
+                               <- errors(Src)]).
+
 %% A wider predicate must not widen the list element type in the result.
 a_wider_predicate_keeps_the_lists_type_test() ->
     Src = "module Cheap\n"

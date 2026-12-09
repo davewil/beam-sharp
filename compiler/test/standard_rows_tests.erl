@@ -354,6 +354,19 @@ a_sought_value_against_a_variable_element_is_accepted_test() ->
                   "private bool C<T>(list<T> xs)\n"
                   "C(xs) -> List.Contains(xs, \"x\")\n")).
 
+%% A closed map with string keys holds exactly those keys: a string key is its
+%% literal, not `string`, so looking for another one is fixed in advance, as a
+%% `ValidateAs` of that map refuses an unknown key at run time.
+a_key_a_closed_string_keyed_map_never_holds_is_refused_test() ->
+    Out = compile("type UsageWire = { \"input_tokens\": int, \"output_tokens\": int }\n\n"
+                  "public bool Cached(UsageWire u)\n"
+                  "Cached(u) -> Map.Has(u, \"cached_tokens\")\n"),
+    bad_rc(Out),
+    has(Out, "never equal"),
+    ok_rc(compile("type UsageWire = { \"input_tokens\": int, \"output_tokens\": int }\n\n"
+                  "public bool Input(UsageWire u)\n"
+                  "Input(u) -> Map.Has(u, \"input_tokens\")\n")).
+
 %% An argument the row already refused has its diagnostic; a second, naming a
 %% record's hidden `Kind`, would only mislead.
 a_refused_collection_is_not_also_reported_as_never_found_test() ->

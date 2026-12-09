@@ -162,10 +162,18 @@ is_open_handles_recursive_types_test() ->
                                                     bs_types:recvar('Empty')])),
     ?assertNot(bs_types:is_open(EmptyRec)),
 
+    %% A base case keeps it inhabited, so the answer comes from the tag and not
+    %% from the uninhabited branch above: the same shape untagged is open.
+    %% A bare recursive variable has no parts to union, so the reference sits
+    %% in a one-tuple beside the `:nil` base.
+    Next = bs_types:union(bs_types:atom_lit(nil), bs_types:tuple([bs_types:recvar('Node')])),
     NodeRec = bs_types:mu('Node',
                           bs_types:map_closed(#{'Kind' => bs_types:atom_lit('Node'),
-                                                'Next' => bs_types:recvar('Node')})),
+                                                'Next' => Next})),
+    ?assertNot(bs_types:is_none(NodeRec)),
     ?assertNot(bs_types:is_open(NodeRec)),
+    Untagged = bs_types:mu('Node', bs_types:map_closed(#{'Next' => Next})),
+    ?assert(bs_types:is_open(Untagged)),
 
     %% End-to-end: a catch-all over a recursive type must not crash the checker.
     Src = "module M\n"
@@ -197,6 +205,14 @@ part_readers_unfold_recursive_types_test() ->
           "public list<Tree> F()\n"
           "F() -> [x for x in Make()]\n",
     ?assertMatch({ok, _, []}, check_only(Src)).
+
+%% Two recursive types alike but for their binder's name are one type, and
+%% subtyping between them terminates. Before the binders were told apart by
+%% `=:=`, nested synthetic binders could collide.
+alpha_equivalent_recursive_types_are_one_type_test() ->
+    Tree = fun(N) -> bs_types:mu(N, bs_types:list(bs_types:recvar(N))) end,
+    ?assert(bs_types:is_subtype(Tree('L1'), Tree('L2'))),
+    ?assert(bs_types:is_subtype(Tree('L2'), Tree('L1'))).
 
 %% `union/2` with `none()` acts as identity even for `mu` and `recvar`.
 union_with_none_preserves_mu_and_recvar_test() ->

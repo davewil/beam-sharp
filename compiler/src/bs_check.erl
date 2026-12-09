@@ -949,8 +949,23 @@ known({Lo, _})  -> join(Lo).
 %% The join of no bounds is `none` and the meet of none is `term`.
 join(Bounds) -> bs_types:union([T || {_, T} <- Bounds]).
 
-meet(Bounds) -> lists:foldl(fun({_, U}, Acc) -> bs_types:intersect(Acc, U) end,
-                            bs_types:term(), Bounds).
+%% A variable read only in arrow domains must sit inside every upper bound, so
+%% its solution is a lower bound. `intersect/2` over-approximates where the
+%% meet has no exact form (an open map against `map<K, V>`), which is safe for
+%% narrowing a clause and not here: then a bound below all the others is the
+%% meet, and with none `none` is the bound that is always below.
+meet(Bounds) ->
+    Ups = [U || {_, U} <- Bounds],
+    Below = fun(T) -> lists:all(fun(U) -> bs_types:is_subtype(T, U) end, Ups) end,
+    Meet = lists:foldl(fun(U, Acc) -> bs_types:intersect(Acc, U) end,
+                       bs_types:term(), Ups),
+    case Below(Meet) of
+        true  -> Meet;
+        false -> case lists:filter(Below, Ups) of
+                     [U | _] -> U;
+                     []      -> bs_types:none()
+                 end
+    end.
 
 %% Check lower bounds separately so diagnostics name the contributing arguments
 %% and the offending value, not their union.
