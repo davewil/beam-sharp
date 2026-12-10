@@ -1,0 +1,194 @@
+// Advent of Code 2026, Day 10.
+//
+// The input is a set of regions, with a blank line between one and the
+// next. A region is a map of mazes: walls, open tiles, robots and shelters.
+// A robot moves one tile at a time, and no two robots share a tile.
+//   part one: the fewest moves that put every robot in a region into a
+//             shelter of its own, multiplied together over the regions
+//   part two: the same when every instruction goes to every robot in the
+//             region at once, and a robot that cannot move stays put
+//
+// THE APPROACH (David, 2026-12-10): flood out from every shelter at once. On
+// every map so far, each maze holds one robot and one shelter, so no robot
+// can be in another's way, and a robot's fewest moves are how far its maze's
+// shelter is from it. The flood reaches each tile at its distance from the
+// nearest shelter, one step at a time, and writes that distance down. Part
+// one adds up the robots' distances.
+//
+// What that rests on is checked as the flood goes. Two floods that meet are
+// two shelters in one maze, and a robot the flood never reaches has no
+// shelter in its maze. Either raises: the nearest shelter would no longer be
+// the answer.
+//
+// Part two searches the places all of a region's robots can be at once,
+// fewest instructions first, guided by the flood's distances (A*). An
+// instruction moves each robot at most one tile, so no way home takes fewer
+// instructions than the robot furthest from its shelter is tiles away. Each
+// place is weighed by the instructions spent reaching it plus that furthest
+// distance, and the lightest is taken next; the first place taken with every
+// robot home was reached in the fewest instructions. On the input that looks
+// at about a third of a million places; searching without the distances
+// looks at over a million for one region of two robots.
+
+// The fewest moves each region takes, in the file's order.
+public list<int> Fewest(string path)
+Fewest(path) -> Input.Groups(path) |> List.Map(Moves/1)
+
+public int PartOne(string path)
+PartOne(path) -> List.Fold(Fewest(path), 1, (product, moves) => product * moves)
+
+// The fewest broadcast instructions each region takes.
+public list<int> Broadcast(string path)
+Broadcast(path) -> Input.Groups(path) |> List.Map(Instructions/1)
+
+public int PartTwo(string path)
+PartTwo(path) -> List.Fold(Broadcast(path), 1, (product, n) => product * n)
+
+type Tile = (int, int)
+type Mark = :wall | :open | :robot | :shelter
+
+// A region once read: its open tiles, where its robots start, in the order
+// they are read, and every open tile's distance from its maze's shelter.
+type Region = (set<Tile>, list<Tile>, map<Tile, int>)
+
+// The fewest moves one region, given as its rows, takes.
+public int Moves(list<string> rows)
+Moves(rows) ->
+    var (_, robots, home) = Read(rows)
+    List.Sum([Map.Get(home, at) for at in robots])
+
+// The fewest broadcast instructions one region, given as its rows, takes.
+public int Instructions(list<string> rows)
+Instructions(rows) ->
+    var (open, robots, home) = Read(rows)
+    var start = Weighed(home, 0, robots)
+    Search((open, home), 0, Map.FromList([(start, [(0, robots)])]), Map.FromList([(robots, 0)]))
+
+private Region Read(list<string> rows)
+Read(rows) ->
+    var marks = [((r, c), mark) for (row, r) in Enum.WithIndex(rows) for (mark, c) in Enum.WithIndex(Marks(row))]
+    var open = Set.FromList([at for (at, mark) in marks when mark != :wall])
+    var robots = [at for (at, :robot) in marks]
+    var shelters = [at for (at, :shelter) in marks]
+    var reached = Flood(open, [(at, at) for at in shelters], Map.FromList([(at, (at, 0)) for at in shelters]), 0)
+    (open, Everyone(robots, reached), Map.FromList([(at, far) for (at, (_, far)) in Map.ToList(reached)]))
+
+// The robots, once the flood has reached every one of them.
+private list<Tile> Everyone(list<Tile> robots, map<Tile, (Tile, int)> reached)
+Everyone(robots, reached) -> Unreached(robots, [at for at in robots when Map.Has(reached, at) == false])
+
+private list<Tile> Unreached(list<Tile> robots, list<Tile> missed)
+Unreached(robots, []) -> robots
+Unreached(_, _)       -> raise :a_robot_has_no_shelter
+
+// One step of the flood. `edge` holds the tiles first reached at `step`,
+// each with the shelter it was reached from; `seen` maps every tile reached
+// so far to its shelter and its distance from it. The next step is every
+// open tile beside the edge that the flood has not reached.
+private map<Tile, (Tile, int)> Flood(set<Tile> open, list<(Tile, Tile)> edge, map<Tile, (Tile, int)> seen, int step)
+Flood(_, [], seen, _) -> seen
+Flood(open, edge, seen, step) ->
+    var beside = [(next, from) for (at, from) in edge for next in Beside(at) when Set.Has(open, next)]
+    var fresh = Map.FromList([(next, (from, step + 1)) for (next, from) in beside when Map.Has(seen, next) == false])
+    var met = beside |> List.Filter(tile => Met(seen, tile))
+    Flood(open, [(at, from) for (at, (from, _)) in Map.ToList(fresh)], Apart(met, Map.Merge(seen, fresh)), step + 1)
+
+// A tile beside the flood that another shelter's flood has already reached.
+// Every tile on the edge of the flood is in `seen`, so two floods that meet
+// are found by the step after they touch.
+private bool Met(map<Tile, (Tile, int)> seen, (Tile, Tile) tile)
+Met(seen, (at, from)) when Map.Has(seen, at) -> Other(Map.Get(seen, at), from)
+Met(_, _)                                    -> false
+
+private bool Other((Tile, int) reached, Tile from)
+Other((shelter, _), from) -> shelter != from
+
+private map<Tile, (Tile, int)> Apart(list<(Tile, Tile)> met, map<Tile, (Tile, int)> seen)
+Apart([], seen)          -> seen
+Apart([(at, _), .._], _) -> raise (:two_shelters_in_one_maze, at)
+
+private list<Tile> Beside(Tile at)
+Beside((r, c)) -> [(r - 1, c), (r + 1, c), (r, c - 1), (r, c + 1)]
+
+// Part two's search. A place is where every robot is, in the order they
+// were read. `waiting` holds the places still to look at, by weight: the
+// instructions spent reaching each, with the place. `best` holds the fewest
+// instructions any place has been reached in so far.
+//
+// A place's weight never falls below the weight of the place it was reached
+// from, because one instruction brings no robot more than one tile nearer
+// home. So the waiting places are taken lightest first by walking `weight`
+// up from 0, with no ordering beyond the map's keys.
+type Place = list<Tile>
+type Waiting = map<int, list<(int, Place)>>
+
+// What every step of the search reads: the open tiles, and how far each is
+// from home.
+type Board = (set<Tile>, map<Tile, int>)
+
+private int Search(Board board, int weight, Waiting waiting, map<Place, int> best)
+Search(board, weight, waiting, best) when Map.Has(waiting, weight) ->
+    Take(board, weight, Map.Get(waiting, weight), Map.Remove(waiting, weight), best)
+Search(_, _, waiting, _) when Map.Size(waiting) == 0 -> raise :no_way_home
+Search(board, weight, waiting, best)                 -> Search(board, weight + 1, waiting, best)
+
+// Take the places of one weight in turn.
+private int Take(Board board, int weight, list<(int, Place)> here, Waiting waiting, map<Place, int> best)
+Take(board, weight, [], waiting, best)                     -> Search(board, weight + 1, waiting, best)
+Take(board, weight, [(spent, place), ..rest], waiting, best) ->
+    Visit(Map.Get(best, place) < spent, board, weight, (spent, place), rest, waiting, best)
+
+// A place reached since it waited in fewer instructions is passed over. A
+// place with every robot home is the answer: its weight is what was spent.
+// Any other is moved each of the four ways, and each move that reaches a
+// place in fewer instructions than before waits at its weight, which may be
+// this same weight.
+private int Visit(bool stale, Board board, int weight, (int, Place) next, list<(int, Place)> rest, Waiting waiting, map<Place, int> best)
+Visit(true, board, weight, _, rest, waiting, best)                     -> Take(board, weight, rest, waiting, best)
+Visit(false, _, weight, (spent, _), _, _, _) when weight == spent      -> spent
+Visit(false, (open, home), weight, (spent, place), rest, waiting, best) ->
+    var moves = [(Weighed(home, spent + 1, moved), moved) for way in [(-1, 0), (1, 0), (0, -1), (0, 1)] for moved in [Moved(open, place, way)]]
+    var (later, known) = List.Fold(moves, (Map.Put(waiting, weight, rest), best), (sofar, move) => Wait(sofar, spent + 1, move))
+    Take((open, home), weight, Map.Get(later, weight), Map.Remove(later, weight), known)
+
+// A place's weight: the instructions spent reaching it, and the furthest
+// any robot there is from home. It equals what was spent only when every
+// robot is home.
+private int Weighed(map<Tile, int> home, int spent, Place place)
+Weighed(home, spent, place) -> spent + Enum.Max([Map.Get(home, at) for at in place])
+
+// Put a place on the waiting list at its weight, unless it was reached
+// before in no more instructions.
+private (Waiting, map<Place, int>) Wait((Waiting, map<Place, int>) sofar, int spent, (int, Place) move)
+Wait((waiting, best), spent, (weight, place)) when Map.Has(best, place) -> Kept(Map.Get(best, place), spent, (waiting, best), (weight, place))
+Wait(sofar, spent, move)                                                -> Queued(sofar, spent, move)
+
+private (Waiting, map<Place, int>) Kept(int before, int spent, (Waiting, map<Place, int>) sofar, (int, Place) move)
+Kept(before, spent, sofar, _) when before <= spent -> sofar
+Kept(_, spent, sofar, move)                        -> Queued(sofar, spent, move)
+
+private (Waiting, map<Place, int>) Queued((Waiting, map<Place, int>) sofar, int spent, (int, Place) move)
+Queued((waiting, best), spent, (weight, place)) ->
+    (Map.Update(waiting, weight, [(spent, place)], others => [(spent, place), ..others]), Map.Put(best, place, spent))
+
+// Every robot moved one tile the same way, or left where it is when a wall
+// is in the way.
+private Place Moved(set<Tile> open, Place place, (int, int) way)
+Moved(open, place, way) -> [Step(open, at, way) for at in place]
+
+private Tile Step(set<Tile> open, Tile at, (int, int) way)
+Step(open, (r, c), (down, right)) when Set.Has(open, (r + down, c + right)) -> (r + down, c + right)
+Step(_, at, _)                                                            -> at
+
+// A row as one mark to a tile.
+//
+// A binary's residual is always open, so the last clause is required. It
+// raises, so a character that is none of these stops the run.
+private list<Mark> Marks(binary row) {
+    (<<"#", rest>>) -> [:wall, ..Marks(rest)],
+    (<<".", rest>>) -> [:open, ..Marks(rest)],
+    (<<"@", rest>>) -> [:robot, ..Marks(rest)],
+    (<<"S", rest>>) -> [:shelter, ..Marks(rest)],
+    ("")            -> [],
+    (_)             -> raise :not_a_map_row
+}

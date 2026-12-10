@@ -1,0 +1,43 @@
+// The puzzle text gives three regions, the fewest instructions each takes,
+// and their product. The regions are puzzle text, so they are not in this
+// repository: put them in example.txt beside this file, in the order the
+// puzzle gives them, with a blank line between one region and the next.
+//
+// A test names the file it reads, and `aoc/bin/day.sh` runs it in this
+// directory.
+
+test "part one, on the worked example" ->
+    assert Fewest("example.txt") == [28, 36, 48]
+    assert PartOne("example.txt") == 48384
+
+// Part two broadcasts each instruction to every robot in a region, and gives
+// the fewest each region then takes, and their product.
+test "part two, on the worked example" ->
+    assert Broadcast("example.txt") == [21, 16, 34]
+    assert PartTwo("example.txt") == 11424
+
+// The maps below are not the puzzle's: they are written here for what each
+// one shows.
+//
+// Two robots in one corridor with a shelter at each end. Here each is one
+// move from its nearest shelter and 2 would be right, but with two shelters
+// in one maze the nearest is not in general the answer, so the map is
+// refused where the two floods meet.
+test "two shelters in one maze" ->
+    assert Moves(["#######", "#S@.@S#", "#######"]) raises (:two_shelters_in_one_maze, _)
+
+test "a robot with no shelter in its maze" ->
+    assert Moves(["#####", "#@#S#", "#####"]) raises :a_robot_has_no_shelter
+
+test "a character that is no tile" ->
+    assert Moves(["#X#"]) raises :not_a_map_row
+
+// Robot A's shelter is to its left and robot B's to its right, each in a
+// maze two tiles long. Left takes A home and leaves B where it is; right
+// takes B home and A back out. No broadcast has both home at once.
+test "a region no broadcast can bring home" ->
+    assert Instructions(["#######", "#S@#@S#", "#######"]) raises :no_way_home
+
+// The same two mazes when each robot is told on its own: one move each.
+test "the same region, one robot at a time" ->
+    assert Moves(["#######", "#S@#@S#", "#######"]) == 2
