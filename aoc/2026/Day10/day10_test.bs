@@ -11,7 +11,8 @@ test "part one, on the worked example" ->
     assert PartOne("example.txt") == 48384
 
 // Part two broadcasts each instruction to every robot in a region, and gives
-// the fewest each region then takes, and their product.
+// the fewest each region then takes. Their product, 11424, is worked out
+// here.
 test "part two, on the worked example" ->
     assert Broadcast("example.txt") == [21, 16, 34]
     assert PartTwo("example.txt") == 11424
@@ -25,6 +26,15 @@ test "part two, on the worked example" ->
 // refused where the two floods meet.
 test "two shelters in one maze" ->
     assert Moves(["#######", "#S@.@S#", "#######"]) raises (:two_shelters_in_one_maze, _)
+
+// Two robots and one shelter in one maze: they cannot both be in a shelter
+// of their own, so the map is refused rather than counted.
+test "two robots in one maze" ->
+    assert Moves(["#####", "#@S@#", "#####"]) raises :two_robots_in_one_maze
+
+test "a region with no robot" ->
+    assert Moves(["####", "#.S#", "####"]) raises :a_region_has_no_robots
+    assert Instructions(["####", "#.S#", "####"]) raises :a_region_has_no_robots
 
 test "a robot with no shelter in its maze" ->
     assert Moves(["#####", "#@#S#", "#####"]) raises :a_robot_has_no_shelter

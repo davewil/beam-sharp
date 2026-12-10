@@ -255,25 +255,26 @@ about this.
   Python program, not kept in this repository, that settles the board by sweeps and union-find.
 - **Day 10**: everything apart from what every day's tests go through. Every maze holds one robot
   and one shelter, measured before anything was written, so in part one no robot is in another's
-  way. One flood from every shelter at once writes down each tile's distance home, and checks
-  that as it goes: two floods that meet, or a robot it never reaches, raise. Part one adds up the
-  robots' distances. Part two sends every instruction to every robot, so it searches where all of
-  a region's robots can be at once, by A*: no way home is shorter than the furthest robot's
-  distance, which the flood already gave. B# has no priority queue, and the search needs none.
-  A place's weight never falls from one place to the next, so a map from weight to the places of
-  that weight, read by counting the weight up, takes the lightest first. It looks at about a
-  third of a million places and the day runs in under two seconds; for a region of two robots,
-  searching without the distances looks at 1.25 million. It is the first day to call `Enum.Max`
-  ([F89](../../compiler/features/F89-enum-pairs.md)). Two refusals shaped it, neither a gap: a
-  pattern cannot also name the whole (`(r, c) as at`), and `Map.Get` is refused in a guard, which
-  [ticket 132](../../wayfinder/issues/132-a-standard-operation-in-a-guard.md) held back until a
-  program needed it. This one wanted it to pass over a place since reached more cheaply, and
-  carries a second function with seven parameters instead
-  ([ENG-1203](https://linear.app/davewil/issue/ENG-1203)). That refusal also says a guard
-  "cannot call a function", which stopped being true when ticket 132 allowed five
+  way. One flood from every shelter at once writes down each tile's distance home and the shelter
+  it was reached from, and what part one rests on is checked: a region with no robot, two floods
+  that meet, a robot the flood never reaches, and two robots reached from one shelter each raise.
+  Part one adds up the robots' distances. Part two sends every instruction to every robot, so it
+  searches where all of a region's robots can be at once, by A*: no way home is shorter than the
+  furthest robot's distance, which the flood already gave. B# has no priority queue, and the
+  search needs none. A place's weight never falls from one place to the next, so a map from weight
+  to the places of that weight, read by counting the weight up, takes the lightest first. It looks
+  at about a third of a million places and the day runs in under two seconds; for a region of two
+  robots, searching without the distances looks at 1.25 million. It is the first day to call
+  `Enum.Max` ([F89](../../compiler/features/F89-enum-pairs.md)). Two refusals shaped it, neither a
+  gap: a pattern cannot also name the whole (`(r, c) as at`), and `Map.Get` is refused in a guard,
+  which [ticket 132](../../wayfinder/issues/132-a-standard-operation-in-a-guard.md) held back
+  until a program needed it. This one wanted it to pass over a place since reached more cheaply,
+  and carries a second function with seven parameters instead
+  ([ENG-1203](https://linear.app/davewil/issue/ENG-1203)). That refusal also says a guard "cannot
+  call a function", which stopped being true when ticket 132 allowed five
   ([ENG-1204](https://linear.app/davewil/issue/ENG-1204)). Both answers agree with throwaway
-  Python programs, not kept in this repository; part two's was checked on regions 3 and 4
-  against a search without the distances.
+  Python programs, not kept in this repository; part two's was checked on regions 3 and 4 against
+  a search without the distances.
 - **Days 4, 5 and 6 moved onto `Set.Size`, `Set.ToList` and `Set.Union`** on 2026-12-06 once
   [F84](../../compiler/features/F84-set-size-union-and-to-list.md) ([ticket 130](../../wayfinder/issues/130-set-size-union-and-to-list.md),
   [ENG-1145](https://linear.app/davewil/issue/ENG-1145)) built them over `erlang:map_size/1`,

@@ -15,10 +15,14 @@
 // nearest shelter, one step at a time, and writes that distance down. Part
 // one adds up the robots' distances.
 //
-// What that rests on is checked as the flood goes. Two floods that meet are
-// two shelters in one maze, and a robot the flood never reaches has no
-// shelter in its maze. Either raises: the nearest shelter would no longer be
-// the answer.
+// What that rests on is checked: that a region has a robot, and that every
+// robot has a shelter of its own in its maze. The flood marks every tile
+// with the shelter it was reached from. Two floods that meet are two
+// shelters in one maze; a robot the flood never reaches has no shelter in
+// its maze; two robots reached from one shelter share a maze. Each raises:
+// the nearest shelter would no longer be the answer, and robots in one maze
+// could be in each other's way. A maze with a shelter and no robot is let
+// through, as nothing has to reach it.
 //
 // Part two searches the places all of a region's robots can be at once,
 // fewest instructions first, guided by the flood's distances (A*). An
@@ -35,20 +39,24 @@ public list<int> Fewest(string path)
 Fewest(path) -> Input.Groups(path) |> List.Map(Moves/1)
 
 public int PartOne(string path)
-PartOne(path) -> List.Fold(Fewest(path), 1, (product, moves) => product * moves)
+PartOne(path) -> Product(Fewest(path))
 
 // The fewest broadcast instructions each region takes.
 public list<int> Broadcast(string path)
 Broadcast(path) -> Input.Groups(path) |> List.Map(Instructions/1)
 
 public int PartTwo(string path)
-PartTwo(path) -> List.Fold(Broadcast(path), 1, (product, n) => product * n)
+PartTwo(path) -> Product(Broadcast(path))
+
+private int Product(list<int> counts)
+Product(counts) -> List.Fold(counts, 1, (product, n) => product * n)
 
 type Tile = (int, int)
 type Mark = :wall | :open | :robot | :shelter
 
 // A region once read: its open tiles, where its robots start, in the order
-// they are read, and every open tile's distance from its maze's shelter.
+// they are read, and how far every tile the flood reached is from its
+// maze's shelter.
 type Region = (set<Tile>, list<Tile>, map<Tile, int>)
 
 // The fewest moves one region, given as its rows, takes.
@@ -73,13 +81,24 @@ Read(rows) ->
     var reached = Flood(open, [(at, at) for at in shelters], Map.FromList([(at, (at, 0)) for at in shelters]), 0)
     (open, Everyone(robots, reached), Map.FromList([(at, far) for (at, (_, far)) in Map.ToList(reached)]))
 
-// The robots, once the flood has reached every one of them.
+// The robots, once every one has been reached, each from a shelter of its
+// own. A region with no robot has nothing to bring home, and is no region
+// the puzzle describes.
 private list<Tile> Everyone(list<Tile> robots, map<Tile, (Tile, int)> reached)
-Everyone(robots, reached) -> Unreached(robots, [at for at in robots when Map.Has(reached, at) == false])
+Everyone([], _)           -> raise :a_region_has_no_robots
+Everyone(robots, reached) -> Housed(robots, [at for at in robots when Map.Has(reached, at) == false], reached)
 
-private list<Tile> Unreached(list<Tile> robots, list<Tile> missed)
-Unreached(robots, []) -> robots
-Unreached(_, _)       -> raise :a_robot_has_no_shelter
+private list<Tile> Housed(list<Tile> robots, list<Tile> missed, map<Tile, (Tile, int)> reached)
+Housed(robots, [], reached) -> OnePerMaze(robots, Set.Size(Set.FromList([Shelter(Map.Get(reached, at)) for at in robots])))
+Housed(_, _, _)             -> raise :a_robot_has_no_shelter
+
+private list<Tile> OnePerMaze(list<Tile> robots, int shelters)
+OnePerMaze(robots, shelters) when shelters == List.Length(robots) -> robots
+OnePerMaze(_, _)                                                  -> raise :two_robots_in_one_maze
+
+// The shelter a tile was reached from.
+private Tile Shelter((Tile, int) reached)
+Shelter((shelter, _)) -> shelter
 
 // One step of the flood. `edge` holds the tiles first reached at `step`,
 // each with the shelter it was reached from; `seen` maps every tile reached
@@ -90,19 +109,17 @@ Flood(_, [], seen, _) -> seen
 Flood(open, edge, seen, step) ->
     var beside = [(next, from) for (at, from) in edge for next in Beside(at) when Set.Has(open, next)]
     var fresh = Map.FromList([(next, (from, step + 1)) for (next, from) in beside when Map.Has(seen, next) == false])
-    var met = beside |> List.Filter(tile => Met(seen, tile))
+    var met = beside |> List.Filter(touch => Met(seen, touch))
     Flood(open, [(at, from) for (at, (from, _)) in Map.ToList(fresh)], Apart(met, Map.Merge(seen, fresh)), step + 1)
 
 // A tile beside the flood that another shelter's flood has already reached.
 // Every tile on the edge of the flood is in `seen`, so two floods that meet
 // are found by the step after they touch.
-private bool Met(map<Tile, (Tile, int)> seen, (Tile, Tile) tile)
-Met(seen, (at, from)) when Map.Has(seen, at) -> Other(Map.Get(seen, at), from)
+private bool Met(map<Tile, (Tile, int)> seen, (Tile, Tile) touch)
+Met(seen, (at, from)) when Map.Has(seen, at) -> Shelter(Map.Get(seen, at)) != from
 Met(_, _)                                    -> false
 
-private bool Other((Tile, int) reached, Tile from)
-Other((shelter, _), from) -> shelter != from
-
+// What the flood has reached, when no two floods have met.
 private map<Tile, (Tile, int)> Apart(list<(Tile, Tile)> met, map<Tile, (Tile, int)> seen)
 Apart([], seen)          -> seen
 Apart([(at, _), .._], _) -> raise (:two_shelters_in_one_maze, at)
@@ -121,6 +138,9 @@ Beside((r, c)) -> [(r - 1, c), (r + 1, c), (r, c - 1), (r, c + 1)]
 // up from 0, with no ordering beyond the map's keys.
 type Place = list<Tile>
 type Waiting = map<int, list<(int, Place)>>
+
+// The waiting list with `best`, which move together through every move.
+type Queue = (Waiting, map<Place, int>)
 
 // What every step of the search reads: the open tiles, and how far each is
 // from home.
@@ -159,15 +179,15 @@ Weighed(home, spent, place) -> spent + Enum.Max([Map.Get(home, at) for at in pla
 
 // Put a place on the waiting list at its weight, unless it was reached
 // before in no more instructions.
-private (Waiting, map<Place, int>) Wait((Waiting, map<Place, int>) sofar, int spent, (int, Place) move)
+private Queue Wait(Queue sofar, int spent, (int, Place) move)
 Wait((waiting, best), spent, (weight, place)) when Map.Has(best, place) -> Kept(Map.Get(best, place), spent, (waiting, best), (weight, place))
 Wait(sofar, spent, move)                                                -> Queued(sofar, spent, move)
 
-private (Waiting, map<Place, int>) Kept(int before, int spent, (Waiting, map<Place, int>) sofar, (int, Place) move)
+private Queue Kept(int before, int spent, Queue sofar, (int, Place) move)
 Kept(before, spent, sofar, _) when before <= spent -> sofar
 Kept(_, spent, sofar, move)                        -> Queued(sofar, spent, move)
 
-private (Waiting, map<Place, int>) Queued((Waiting, map<Place, int>) sofar, int spent, (int, Place) move)
+private Queue Queued(Queue sofar, int spent, (int, Place) move)
 Queued((waiting, best), spent, (weight, place)) ->
     (Map.Update(waiting, weight, [(spent, place)], others => [(spent, place), ..others]), Map.Put(best, place, spent))
 
