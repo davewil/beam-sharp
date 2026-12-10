@@ -42,7 +42,7 @@ SUBL="$HERE/syntect/BeamSharp.sublime-syntax"
 # ---------------------------------------------------------------------------
 # --self-test
 #
-# THREE CONTROLS, ONE PER DIRECTION THIS GATE IS BLIND IN WITHOUT IT.
+# FIVE CONTROLS, ONE PER DIRECTION THIS GATE IS BLIND IN WITHOUT IT.
 #
 #   1. THE LEXER GAINS A KEYWORD THE GRAMMARS DO NOT HAVE. This is the real
 #      failure mode and it has already happened: F7 added `switch`, `=>` and the
@@ -54,10 +54,13 @@ SUBL="$HERE/syntect/BeamSharp.sublime-syntax"
 #      it is the half most likely to be edited by someone tidying a grammar.
 #   3. ONE GRAMMAR OF THE THREE LOSES A KEYWORD. Control 1 removes a keyword
 #      from all of them at once, which every column reports — so it cannot show
-#      that the SYNTECT column is compared at all rather than merely opened. A
-#      gate that reads a file and never asks it anything is the vacuity
-#      `bin/check-toolchain.sh` counts its comparisons to avoid, and this is the
-#      newest column and so the one most likely to be half-wired.
+#      that the SYNTECT column is compared at all rather than merely opened.
+#   4. VS CODE LOSES A KEYWORD STILL NAMED IN ITS PROSE (`type`). Without
+#      stripping `_comment` and scope names, deleting `|type` from the match
+#      regex stays green because `_comment` mentions `type`.
+#   5. NEOVIM LOSES A KEYWORD STILL NAMED IN ITS PROSE (`type`). Without
+#      stripping `"` comment lines and `hi` links, deleting `type` from
+#      `syn keyword` stays green because comments mention `type`.
 #
 # The controls copy the real lexer and the real grammars. A fixture grammar
 # would contain whatever the control put in it and nothing else, which proves
@@ -123,6 +126,30 @@ if [ "${1:-}" = "--self-test" ]; then
            st_fail=1 ;;
     esac
 
+    # CONTROL 4 — `type` dropped from VS Code alone, where `_comment` still names it.
+    fresh "$CTL/vscode-shadow"
+    sed -i.bak 's/(module|type|/(module|/' \
+        "$CTL/vscode-shadow/editor/vscode/syntaxes/beam-sharp.tmLanguage.json"
+    rm -f "$CTL/vscode-shadow/editor/vscode/syntaxes/beam-sharp.tmLanguage.json.bak"
+    case "$(control "$CTL/vscode-shadow")" in
+        *MISSING*type*"missing from: vscode"*) ;;
+        *) echo "SELF-TEST FAILED: \`type\` dropped from vscode match was shadowed by"
+           echo "                  prose/comments instead of reported missing"
+           st_fail=1 ;;
+    esac
+
+    # CONTROL 5 — `type` dropped from Neovim alone, where `"` comments still name it.
+    fresh "$CTL/nvim-shadow"
+    sed -i.bak 's/syn keyword bsKeyword     module type /syn keyword bsKeyword     module /' \
+        "$CTL/nvim-shadow/editor/nvim/syntax/bs.vim"
+    rm -f "$CTL/nvim-shadow/editor/nvim/syntax/bs.vim.bak"
+    case "$(control "$CTL/nvim-shadow")" in
+        *MISSING*type*"missing from: nvim"*) ;;
+        *) echo "SELF-TEST FAILED: \`type\` dropped from nvim syn keyword was shadowed by"
+           echo "                  comments instead of reported missing"
+           st_fail=1 ;;
+    esac
+
     # NEGATIVE CONTROL — the lexer and all three grammars as committed.
     fresh "$CTL/clean"
     if CHECK_TOKENS_ROOT="$CTL/clean" "${BASH_SOURCE[0]}" > /dev/null 2>&1; then :; else
@@ -132,9 +159,10 @@ if [ "${1:-}" = "--self-test" ]; then
     fi
 
     if [ "$st_fail" -eq 0 ]; then
-        echo "self-test: named the uncoloured keyword, the dropped operator and the"
-        echo "           keyword missing from one grammar of three; accepted the"
-        echo "           committed grammars — the gate discriminates"
+        echo "self-test: named the uncoloured keyword, the dropped operator, the"
+        echo "           keyword missing from one grammar of three, and prose-shadowed"
+        echo "           deletions in vscode and nvim; accepted the committed grammars"
+        echo "           — the gate discriminates"
         exit 0
     fi
     exit 1
@@ -150,37 +178,61 @@ done
 KEYWORDS="$(grep -oE '^[a-z]+[[:space:]]+:[[:space:]]*\{token,' "$LEXER" \
             | sed -E 's/[[:space:]]*:.*//' | sort -u)"
 
-# PROSE IS NOT A RULE, AND THIS GATE USED TO ACCEPT IT AS ONE.
+# PROSE IS NOT A RULE, AND ALL THREE COLUMNS ARE STRIPPED TO THEIR RULES.
 #
 # Every grammar here is half explanation, and the explanation names the very
-# keywords the rules match: `check-syntect.sh`'s own control 3 has to pick
-# `behavior` precisely BECAUSE it is the one keyword no comment mentions.
-# Measured on the Syntect grammar, 2026-09-20: `type`, `with`, `or`, `atom` and
-# `result` each appear in its prose, so each could lose its rule with this gate
-# green -- and none of the five carries a scope obligation in `check-syntect.sh`
-# either, so nothing at all would have said.
-#
-# The `.sublime-syntax` is YAML, where a comment is a line whose first non-space
-# character is `#`, so stripping them is exact rather than a heuristic. The
-# other two columns are NOT stripped and the hole is still open there: a
-# TextMate `_comment` is a JSON array that no line filter can find the end of,
-# and vim's `"` opens a comment only at the start of a line but also appears
-# inside every `syn match` pattern. Both want a parser rather than a grep, and
-# that is a change to those columns rather than to this one.
+# keywords the rules match. Each format is stripped according to its syntax:
+#   - `.sublime-syntax`: YAML comments (`# ...`) are removed.
+#   - `.tmLanguage.json`: only `match`, `begin`, and `end` regex strings are
+#     extracted via JSON parsing so `_comment` arrays and scope names cannot
+#     shadow a deleted rule.
+#   - `bs.vim`: Vim `"` comment lines and `hi` link lines are removed.
 code_only() {
     case "$1" in
-        *.sublime-syntax) grep -v '^[[:space:]]*#' "$1" ;;
-        *)                cat "$1" ;;
+        *.sublime-syntax)
+            grep -v '^[[:space:]]*#' "$1"
+            ;;
+        *.tmLanguage.json)
+            python3 - "$1" <<'PY'
+import json, sys
+
+with open(sys.argv[1], encoding="utf-8") as fh:
+    doc = json.load(fh)
+
+def walk(node):
+    if isinstance(node, dict):
+        for k, v in node.items():
+            if k in ("match", "begin", "end") and isinstance(v, str):
+                print(v)
+            else:
+                walk(v)
+    elif isinstance(node, list):
+        for item in node:
+            walk(item)
+
+walk(doc)
+PY
+            ;;
+        *.vim)
+            grep -vE '^[[:space:]]*("|hi[[:space:]])' "$1"
+            ;;
+        *)
+            cat "$1"
+            ;;
     esac
 }
 
 fail=0
 
+TM_RULES="$(code_only "$TM")"
+VIM_RULES="$(code_only "$VIM")"
+SUBL_RULES="$(code_only "$SUBL")"
+
 for kw in $KEYWORDS; do
     in_tm=0; in_vim=0; in_subl=0
-    grep -q "\\b$kw\\b" "$TM"   && in_tm=1
-    grep -q "\\b$kw\\b" "$VIM"  && in_vim=1
-    code_only "$SUBL" | grep -q "\\b$kw\\b" && in_subl=1
+    printf '%s\n' "$TM_RULES"   | grep -q "\\b$kw\\b" && in_tm=1
+    printf '%s\n' "$VIM_RULES"  | grep -q "\\b$kw\\b" && in_vim=1
+    printf '%s\n' "$SUBL_RULES" | grep -q "\\b$kw\\b" && in_subl=1
 
     if [ "$in_tm" = 1 ] && [ "$in_vim" = 1 ] && [ "$in_subl" = 1 ]; then
         printf '  %-10s %s\n' "ok" "$kw"
@@ -211,9 +263,9 @@ OPS='-> => |> |?> <<'
 NOPS=0
 for op in $OPS; do
     NOPS=$((NOPS + 1))
-    if grep -qF -- "$op" <(tr -d '\\' < "$TM") &&
-       grep -qF -- "$op" <(tr -d '\\' < "$VIM") &&
-       grep -qF -- "$op" <(code_only "$SUBL" | tr -d '\\'); then
+    if grep -qF -- "$op" <(printf '%s\n' "$TM_RULES" | tr -d '\\') &&
+       grep -qF -- "$op" <(printf '%s\n' "$VIM_RULES" | tr -d '\\') &&
+       grep -qF -- "$op" <(printf '%s\n' "$SUBL_RULES" | tr -d '\\'); then
         printf '  %-10s %s\n' "ok" "$op"
     else
         printf '  %-10s %s  -- an operator the lexer has and a grammar does not\n' \

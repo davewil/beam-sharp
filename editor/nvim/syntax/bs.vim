@@ -42,9 +42,8 @@ syn keyword bsOperator    and or
 " variable in pattern position matches everything.
 syn keyword bsBoolean     true false
 
-" `int`, `atom`, `term`, `bool` are the builtin types; everything else lowercase
-" is a variable or a parameter.
-syn keyword bsType        int atom term bool
+" Builtin types; everything else lowercase is a variable or a parameter.
+syn keyword bsType        int float atom term bool string binary none pid port reference
 
 " --- names -------------------------------------------------------------------
 " A type and a function are the SAME token class -- PascalCase -- so only the
@@ -55,14 +54,16 @@ syn match bsFunction  "\<[A-Z][a-zA-Z0-9_]*\>\ze\s*("
 syn match bsField     "\<[A-Z][a-zA-Z0-9_]*\>\ze\s*:"
 syn match bsVariable  "\<[a-z][a-zA-Z0-9_]*\>"
 
-" Only where a bracket follows: written without one these three are an error
+" Only where a bracket follows: written without one these are an error
 " (needs_type_args), so requiring the `<` is more accurate than a bare word list
-" and leaves `result` free to be an ordinary variable name.
-syn match bsType      "\<\%(list\|option\|result\)\>\ze\s*<"
+" and leaves `result`, `map` or `set` free as ordinary variable names.
+syn match bsType      "\<\%(list\|option\|result\|map\|set\)\>\ze\s*<"
 
 syn match bsNumber    "\<\d\+\>"
 " F51: a float is digits, a dot, digits and an optional exponent.
 syn match bsNumber    "\<\d\+\.\d\+\%([eE][+-]\=\d\+\)\=\>"
+" F13: hex integer literal (last match at the position wins in vim).
+syn match bsNumber    "\<0[xX][0-9a-fA-F]\+\>"
 
 " Exactly `_`. An identifier cannot start with an underscore -- the lexer has no
 " rule for one -- so `_foo` does not lex at all and is not matched here.

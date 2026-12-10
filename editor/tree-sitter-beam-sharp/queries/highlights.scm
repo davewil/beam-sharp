@@ -18,6 +18,7 @@
   "using"
   "behaviour"
   "behavior"
+  "implements"
   "with"
   "public"
   "private"
@@ -90,6 +91,8 @@
 ; reached through different productions, and the highlighter simply asks.
 (function_name) @function
 (call function: (function_name) @function.call)
+(qualified_call function: (uident) @function.call)
+(foreign_call function: (lident) @function.call)
 
 ; F18. A codegen obligation is NOT a call — no such function exists in the
 ; emitted module — so it is coloured as the built-in construct it is rather than
@@ -98,6 +101,7 @@
 
 (field_name) @property
 (variable) @variable
+(apply function: (variable) @function.call)
 (parameter name: (lident) @variable.parameter)
 (wildcard) @variable.builtin
 
@@ -142,3 +146,6 @@
 (generic_type ["<" ">"] @punctuation.bracket)
 (type_alias ["<" ">"] @punctuation.bracket)
 (binary_pattern ["<<" ">"] @punctuation.bracket)
+(instantiation ["<" ">"] @punctuation.bracket)
+(signature ["<" ">"] @punctuation.bracket)
+(implements_declaration ["<" ">"] @punctuation.bracket)

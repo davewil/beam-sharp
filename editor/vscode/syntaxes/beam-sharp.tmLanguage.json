@@ -89,13 +89,13 @@
 
     "builtin-type": {
       "name": "support.type.beam-sharp",
-      "match": "\\b(int|atom|term|bool)\\b"
+      "match": "\\b(int|float|atom|term|bool|string|binary|none|pid|port|reference)\\b"
     },
 
     "parametric-builtin": {
-      "_comment": "Only where a bracket follows. `list`, `option` and `result` are errors written without one (needs_type_args), so requiring the '<' is more accurate than a bare word list -- and it leaves `result` free to be an ordinary variable name, which it very plausibly is.",
+      "_comment": "Only where a bracket follows. `list`, `option`, `result`, `map` and `set` are errors written without one (needs_type_args), so requiring the '<' is more accurate than a bare word list -- and it leaves `result` or `map`/`set` free as ordinary variable names.",
       "name": "support.type.beam-sharp",
-      "match": "\\b(list|option|result)\\b(?=\\s*<)"
+      "match": "\\b(list|option|result|map|set)\\b(?=\\s*<)"
     },
 
     "number": {
@@ -103,6 +103,10 @@
         {
           "name": "constant.numeric.float.beam-sharp",
           "match": "\\b[0-9]+\\.[0-9]+([eE][+-]?[0-9]+)?\\b"
+        },
+        {
+          "name": "constant.numeric.integer.beam-sharp",
+          "match": "\\b0[xX][0-9a-fA-F]+\\b"
         },
         {
           "name": "constant.numeric.integer.beam-sharp",

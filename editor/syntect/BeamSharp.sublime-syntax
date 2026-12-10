@@ -88,20 +88,23 @@ contexts:
     - match: '\b(true|false)\b'
       scope: constant.language.beam-sharp
 
-    - match: '\b(int|atom|term|bool)\b'
+    - match: '\b(int|float|atom|term|bool|string|binary|none|pid|port|reference)\b'
       scope: support.type.beam-sharp
 
-    # Only where a bracket follows. Written without one these three are an
-    # error (`needs_type_args`), so requiring the `<` is more accurate than a
-    # bare word list -- and it leaves `result` free to be an ordinary variable
-    # name, which it very plausibly is.
-    - match: '\b(list|option|result)\b(?=\s*<)'
+    # Only where a bracket follows. Written without one these are an error
+    # (`needs_type_args`), so requiring the `<` is more accurate than a bare
+    # word list -- and it leaves `result`, `map` or `set` free as ordinary
+    # variable names.
+    - match: '\b(list|option|result|map|set)\b(?=\s*<)'
       scope: support.type.beam-sharp
 
-    # Float before integer: both begin at the same character and the first rule
-    # listed takes the position.
+    # Float before integer, hex before decimal: both begin at the same character
+    # and the first rule listed takes the position.
     - match: '\b[0-9]+\.[0-9]+([eE][+-]?[0-9]+)?\b'
       scope: constant.numeric.float.beam-sharp
+
+    - match: '\b0[xX][0-9a-fA-F]+\b'
+      scope: constant.numeric.integer.beam-sharp
 
     - match: '\b[0-9]+\b'
       scope: constant.numeric.integer.beam-sharp

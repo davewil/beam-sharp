@@ -39,6 +39,7 @@ const PREC = {
   pipe: 350,
   add: 400,
   multiply: 500,
+  unary: 550,
   with: 600,
   switch: 700,
 };
@@ -107,9 +108,22 @@ module.exports = grammar({
       $.behaviour_declaration,
       $.foreign_declaration,
       $.import_declaration,
+      $.implements_declaration,
       $.signature,
       $.clause,
       $.test_declaration,
+    ),
+
+    // F64 (ticket 113): `implements Enumerable<int> for Node { ... }`.
+    implements_declaration: $ => seq(
+      'implements',
+      field('protocol', $.type_identifier),
+      optional(seq('<', commaSep1($.type_expression), '>')),
+      'for',
+      field('target', $.module_path),
+      '{',
+      repeat($.clause),
+      '}',
     ),
 
     // F86 (ticket 133): `test "name" ->` and its steps, each a `var` binding or
@@ -172,14 +186,19 @@ module.exports = grammar({
     // F2 / ticket 20 §5 — `type Octet = int where value >= 0 and value <= 255`.
     // `where` was already a keyword, so `check-tokens.sh` was satisfied while no
     // rule in this file consumed it.
-    refinement: $ => seq('where', $._refinement_test,
-                         repeat(seq('and', $._refinement_test))),
+    refinement: $ => seq(
+      'where',
+      $._refinement_test,
+      repeat(seq(choice('and', 'or'), $._refinement_test)),
+    ),
 
     _refinement_test: $ => seq(
       'value',
       choice('>=', '<=', '>', '<', '==', '!='),
-      $.integer,
+      $._signed_integer,
     ),
+
+    _signed_integer: $ => seq(optional('-'), $.integer),
 
     type_parameter: $ => $.uident,
 
@@ -351,12 +370,16 @@ module.exports = grammar({
       $.wildcard,
       $.tuple_pattern,
       $.list_pattern,
+      $.record_pattern,
+      $.typed_binder_pattern,
     ),
 
     // --- patterns ------------------------------------------------------------
     pattern: $ => choice(
       $.integer,
+      seq('-', $.integer),
       $.float,
+      seq('-', $.float),
       // F9 added the `string` TOKEN and never added it here, so a string
       // literal in a clause head — `Method("GET") -> :get`, which is F9's own
       // worked example — did not parse. It was invisible until the binary rule
@@ -387,8 +410,8 @@ module.exports = grammar({
     // rest" in pattern position.
     relational_pattern: $ => prec.left(seq(
       choice('>=', '<=', '>', '<'),
-      $.integer,
-      repeat(seq('and', choice('>=', '<=', '>', '<'), $.integer)),
+      $._signed_integer,
+      repeat(seq(choice('and', 'or'), choice('>=', '<=', '>', '<'), $._signed_integer)),
     )),
 
     tuple_pattern: $ => seq('(', commaSep1($.pattern), ')'),
@@ -497,7 +520,7 @@ module.exports = grammar({
     binary_segment: $ => choice(
       seq(field('value', $.variable), optional($.binary_size)),
       seq(field('value', $.wildcard), optional($.binary_size)),
-      seq(field('value', $.integer), ':', field('size', $.integer)),
+      seq(field('value', $._signed_integer), ':', field('size', $.integer)),
       field('value', $.string),
     ),
 
@@ -509,6 +532,7 @@ module.exports = grammar({
     // here, and it would never match.
     binary_size: $ => choice(
       seq(':', $.integer),
+      seq(':', $.lident),
       $.atom,
     ),
 
@@ -528,6 +552,7 @@ module.exports = grammar({
     _expression_low: $ => choice(
       $.integer,
       $.float,
+      $.unary_expression,
       $.atom,
       $.boolean,
       $.variable,
@@ -606,11 +631,11 @@ module.exports = grammar({
     // Which names are codegen obligations is a fact the checker holds, and a
     // grammar that hardcoded the three would go stale the day a fourth lands
     // while colouring the other two as if they were built.
-    instantiation: $ => seq(
+    instantiation: $ => prec.dynamic(1, seq(
       field('obligation', $.type_identifier),
       '<', commaSep1($.type_expression), '>',
       '(', optional(commaSep1($._expression)), ')',
-    ),
+    )),
 
     // `:ets.lookup(t, k)` — an atom literal on the left, so no variable and no
     // casing convention is involved in telling this from a projection.
@@ -707,6 +732,8 @@ module.exports = grammar({
       'raise',
       field('reason', $._expression_low),
     )),
+
+    unary_expression: $ => prec.right(PREC.unary, seq('-', $._expression_low)),
 
     rest_expression: $ => seq('..', $._expression),
 

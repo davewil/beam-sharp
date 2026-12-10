@@ -133,19 +133,18 @@ editor/bin/check-syntect.sh   every construct keeps its recorded scope when synt
 ```
 
 `check-tokens.sh` greps each grammar for the keyword, and **a grammar is half prose that names the
-very keywords it matches** — so a keyword mentioned in a comment survives the deletion of its rule.
-Measured: `type`, `with`, `or`, `atom` and `result` were all shadowed that way. The Syntect column
-is stripped of its YAML comments before the grep, so the hole is closed there; the other two
-columns still have it, because a TextMate `_comment` is a JSON array no line filter can find the
-end of, and vim's `"` opens a comment at the start of a line and also appears inside every
-`syn match` pattern. Both want a parser rather than a grep.
+very keywords it matches** — so a keyword mentioned in a comment used to survive the deletion of
+its rule. Measured: `type`, `with`, `or`, `atom` and `result` were all shadowed that way. All three
+columns now strip prose before checking: `.sublime-syntax` drops `#` comment lines, `tmLanguage.json`
+extracts only `match`/`begin`/`end` patterns via JSON parsing (excluding `_comment` and scope names),
+and `bs.vim` drops `"` comment lines and `hi` link lines.
 
 The first two do not check that a rule is *correct* — a rule can be present and wrong, and only
 looking at a coloured file catches that. What they check is that a capability cannot ship invisible,
 which is the same bargain `every_shipped_surface_form_has_an_example_test` strikes for `examples/`.
 
 **`check-syntect.sh` is the one that looks at the coloured file**, and it is the newest of the
-three. It runs syntect — the crate Codex links — over `compiler/examples/`, and asserts that 40
+three. It runs syntect — the crate Codex links — over `compiler/examples/`, and asserts that 46
 named constructs come out carrying the scope `vscode/syntaxes/beam-sharp.tmLanguage.json` records
 for them: `Classify` is `entity.name.function`, `Octet` is `entity.name.type`, `=>` is
 `keyword.operator.arrow`, and so on. It makes five other assertions: the two projections declare the
@@ -237,7 +236,7 @@ extension is a question for the hop that adds this grammar to it.
 
 ## Exemplars do not parse, and it is not the grammar's fault
 
-`compiler/examples/*.bs` — the "must run" corpus — parses **8 of 8**. `examples/exemplars/` parses
+`compiler/examples/*.bs` — the "must run" corpus — parses **37 of 37**. `examples/exemplars/` parses
 **1 of 17**, and both causes are documented forks between the exemplars and the compiler rather than
 gaps here:
 
