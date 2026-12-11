@@ -14,5 +14,5 @@ repository = "https://github.com/davewil/beam-sharp"
 # parser.c defines. `path` is in Zed's manifest struct, not in its docs.
 [grammars.beam_sharp]
 repository = "https://github.com/davewil/beam-sharp"
-rev = "c0d528b3935c8389789f18607bb9b29bbadc5df3"
+rev = "29b59c820334ad86d84bd683d688586910931eac"
 path = "editor/tree-sitter-beam-sharp"
