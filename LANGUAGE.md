@@ -1240,6 +1240,27 @@ Ready(b) -> b switch {
 — *this switch in `Ready` is not exhaustive; no arm matches: `false => ...`*. The residual is the
 missing case, so what makes the error legitimate is the same thing that answers it.
 
+The missing case need not have a name. Over an `int` the arms are ranges, an arm may be a span,
+and what no arm covers is a range too:
+
+<!-- Added by ticket 141 (ENG-1227): round 6 of the clean-room audition showed two readers who
+     could not carry §2's interval rule into a switch arm. -->
+<!-- diagnoses: switch_inexhaustive -->
+```csharp
+public atom Family(int status)
+
+Family(status) -> status switch {
+    >= 200 and <= 299 => :success,
+    >= 400 and <= 499 => :client_error,
+    >= 500 and <= 599 => :server_error
+}
+```
+
+— *this switch in `Family` is not exhaustive; no arm matches: `<= 199 => ...`,
+`>= 300 and <= 399 => ...` and `>= 600 => ...`*. Write those three families in and it compiles
+with no catch-all, because the checker subtracts each span from `int` exactly as it does at a
+clause head.
+
 **An arm every earlier arm already covers is dead.** That is `unreachable_arm`, and it is a
 **warning** rather than an error: the program still compiles, because the arm changes nothing.
 The message counts arms from one:

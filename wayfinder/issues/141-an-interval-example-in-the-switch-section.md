@@ -1,7 +1,7 @@
 # 141 — Does `switch_inexhaustive` owe a worked example over integer intervals?
 
 Type: spec shape
-Status: open — [ENG-1227](https://linear.app/davewil/issue/ENG-1227)
+Status: resolved 2026-12-11 — [ENG-1227](https://linear.app/davewil/issue/ENG-1227)
 Raised 2026-12-11 by [round 6 of the clean-room switch audition](../../handoff/audition-switch/evidence/2026-12-11-round6-after-the-spec-grew/NOTES.md).
 Blocked by: —
 
@@ -103,3 +103,31 @@ it.
   weak reader, not yet a hole.
 - **New held-out cases.** If the answer is yes, whether `h01`–`h03` are replaced by cases the
   packet does not show (a refinement subject, say) is a question for the round that follows.
+
+## The answer — 2026-12-11
+
+**Yes.** David, in one round of the one question above.
+
+§5 of `LANGUAGE.md` now carries `Family(int status)` as a second `switch_inexhaustive`
+demonstration, straight after `Ready`, with the message `bsc` prints for it and one sentence
+saying that the checker subtracts each span from `int` exactly as it does at a clause head.
+`check-language.sh` compiles it, `check-switch-diagnostics.sh` finds it inside a packet
+section, and `PACKET.md` is regenerated from it (702 lines to 721). No compiler change.
+
+Rounds after this one are not comparable to rounds 5 and 6 on `h01`–`h03`. Whether those cases
+are replaced by ones the packet does not show stays with the next round, as above.
+
+## Decisions entry
+
+```decisions-entry
+- [Does `switch_inexhaustive` owe a worked example over integer intervals?](issues/141-an-interval-example-in-the-switch-section.md)
+  — **yes: §5 shows `switch_inexhaustive` over `int` ranges as well as over `bool`, with a span
+  in an arm and the missing ranges in the message.** The example is a web handler's status
+  family, three spans with three gaps, beside `Ready`. It reads ticket
+  [71](issues/71-a-worked-example-narrower-than-its-rule.md)'s "one worked example per rule" as
+  counting coverage over a range as its own rule: §2 showed spans and gaps only at clause heads,
+  and two mid-tier readers in rounds 5 and 6 of the clean-room audition could not carry them
+  into a switch arm, one calling a span inexhaustive and one never finding a gap. No compiler
+  delta. Raised and resolved 2026-12-11 by David in one round of one question; `PACKET.md`
+  regenerated, so later rounds are not comparable on `h01`–`h03`.
+```
