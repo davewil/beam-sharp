@@ -170,10 +170,12 @@ A throwaway copy of the compiler, never in this repo, printed both operand types
 `!=` and `assert … ==`, and whether the two share a value.
 
 - **AoC 2026, Days 1 to 10 and `Input`.** 53 comparisons: 19 `==`, 9 `!=` and 25 in an `assert`.
-  All 53 share a value. Each compares a value with a literal of its own type or with another
-  value of its own type, and none has a `term` or a bare `atom` on either side.
-- **`compiler/examples`.** The 36 module directories `check-examples.sh` compiles hold one `==`,
-  in Grove's `Unblocked`, a `bool` against `false`.
+  All 53 share a value, and none has a `term` or a bare `atom` on either side. The two widest
+  pairs are in Day 9. `Counted` compares a `:false | :open | :true` with a `bool`, and `Printed`'s
+  `mark != :blocked` compares a `:blocked | :damaged | list<bool>` with one of its own tags. Both
+  still compile under yes.
+- **`compiler/examples`.** The 36 module directories `check-examples.sh` compiles hold one `==`
+  between two expressions, `Set.Has(trees, at) == false` in Grove's `Unblocked`.
 - **The seven exemplars** stop at their front walls before a body is typed, so they were read by
   grep. 25c compares a byte with an integer literal after `!=` on two guard lines, and no
   exemplar writes `==` between two expressions.
