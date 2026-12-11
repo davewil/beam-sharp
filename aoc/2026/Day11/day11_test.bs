@@ -1,0 +1,22 @@
+// The worked example is puzzle text, so it is not in this repository: put its
+// twelve instructions in example.txt beside this file, one to a line.
+//
+// A test names the file it reads, and `aoc/bin/day.sh` runs it in this
+// directory.
+
+test "part one, on the worked example" ->
+    assert PartOne("example.txt") == 3545
+
+// The two instructions on the puzzle's own numbers: 11 plus -3 is 8, and 93
+// less 8 is 85.
+test "each instruction on its own" ->
+    assert Run([Parse("acc = acc + -3"), Parse("acc = 93 - acc")], 11) == 85
+
+// A condition runs its instruction only when it holds, so the same
+// instruction run twice from 90 stops at 100.
+test "a condition stops the second run" ->
+    assert Run([Parse("acc = acc + 10 if acc < 100"), Parse("acc = acc + 10 if acc < 100")], 90) == 100
+    assert Run([Parse("acc = acc + 10 if acc > 100")], 90) == 90
+
+test "a line that is no instruction" ->
+    assert Parse("acc = acc * 2") raises (:not_an_instruction, _)

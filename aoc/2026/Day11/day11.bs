@@ -1,0 +1,38 @@
+// Advent of Code 2026, Day 11.
+//
+// The input is a program for a machine with one register, the accumulator.
+// Each line either adds a number to it or takes it from a number, and either
+// may carry a condition on the accumulator, `if acc < Y` or `if acc > Y`,
+// that says whether the line runs at all.
+//   part one: run the program from top to bottom with the accumulator
+//             starting at the item number 2026, and give what it holds after
+
+public int PartOne(string path)
+PartOne(path) -> Run([Parse(l) for l in Input.Lines(path)], 2026)
+
+type Step = :add | :from
+type Test = :always | (:below, int) | (:above, int)
+type Instruction = (Step, int, Test)
+
+// The accumulator after running the instructions in order from `acc`.
+public int Run(list<Instruction> program, int acc)
+Run(program, acc) -> List.Fold(program, acc, (a, i) => Apply(i, a))
+
+private int Apply(Instruction i, int acc)
+Apply((_, _, (:below, y)), acc) when acc >= y -> acc
+Apply((_, _, (:above, y)), acc) when acc <= y -> acc
+Apply((:add, x, _), acc)                      -> acc + x
+Apply((:from, x, _), acc)                     -> x - acc
+
+// One line of the program. A line of any other shape raises, carrying it.
+public Instruction Parse(string line)
+Parse(line) -> Words(String.Split(line, " "), line)
+
+private Instruction Words(list<string> words, string line)
+Words(["acc", "=", "acc", "+", x], _)                         -> (:add, Int.FromString(x), :always)
+Words(["acc", "=", x, "-", "acc"], _)                         -> (:from, Int.FromString(x), :always)
+Words(["acc", "=", "acc", "+", x, "if", "acc", "<", y], _)    -> (:add, Int.FromString(x), (:below, Int.FromString(y)))
+Words(["acc", "=", "acc", "+", x, "if", "acc", ">", y], _)    -> (:add, Int.FromString(x), (:above, Int.FromString(y)))
+Words(["acc", "=", x, "-", "acc", "if", "acc", "<", y], _)    -> (:from, Int.FromString(x), (:below, Int.FromString(y)))
+Words(["acc", "=", x, "-", "acc", "if", "acc", ">", y], _)    -> (:from, Int.FromString(x), (:above, Int.FromString(y)))
+Words(_, line)                                                -> raise (:not_an_instruction, line)
