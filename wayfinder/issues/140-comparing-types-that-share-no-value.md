@@ -196,7 +196,7 @@ red by red.
 - **`<`, `>`, `<=` and `>=`.** Their rule is same type, not shared value. `n > 0` over an
   `int >= 1` shares no value with `0` and is an ordinary guard, three times in the examples.
   [Ticket 16](16-ad-hoc-polymorphism.md) §2 decided that rule and it is not built: `n < mark`
-  over an `int` and a `Mark` compiles today. A search of the Linear project on 2026-12-11 found
-  no issue for it.
+  over an `int` and a `Mark` compiles today. That debt is
+  [ENG-1212](https://linear.app/davewil/issue/ENG-1212), filed 2026-12-11.
 - **A type variable against a literal**, `x == 3` over a `T`, is
   [ENG-366](https://linear.app/davewil/issue/ENG-366), the unbuilt guard half of ticket 27 §2.
