@@ -20,3 +20,17 @@ test "a condition stops the second run" ->
 
 test "a line that is no instruction" ->
     assert Parse("acc = acc * 2") raises (:not_an_instruction, _)
+
+// The puzzle lists the 40 locations the example turns into 2026.
+test "part two, on the worked example" ->
+    assert PartTwo("example.txt") == 40
+
+// With no condition every number has one start: 2026 comes from -2026 here.
+test "one start when nothing is cut" ->
+    assert Locations([Parse("acc = 0 - acc")], 2026) == 1
+
+// Below 10 a number is turned round about 20, so 13 is reached from 7 and
+// from 13 itself.
+test "a condition can give one end two starts" ->
+    assert Locations([Parse("acc = 20 - acc if acc < 10")], 13) == 2
+    assert Locations([Parse("acc = 20 - acc if acc < 10")], 5) == 0
