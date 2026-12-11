@@ -62,6 +62,7 @@ A puzzle is **solved** only when the site accepted the answer. `puzzle.md` carri
 | Day 8 | **solved**, both parts: the site accepted `hnnrsmtrnbhrpsmh` and `shmtrnbpprhmtbps` |
 | Day 9 | **solved**, both parts: the site accepted 8049128194 and 8696750819 |
 | Day 10 | **solved**, both parts: the site accepted 34749388800 and 616917600 |
+| Day 11 | **solved**, both parts: the site accepted 3475220307 and 144448761156520 |
 
 ## What each puzzle needed that B# does not have
 
@@ -72,7 +73,7 @@ built in is Linear's, and is not kept here.
 
 | Gap | Puzzles that hit it | Workaround in the solution | Where it stands |
 |---|---|---|---|
-| hand a day's tests to a runner | Day 1 to Day 10 | `aoc/bin/day.sh`: `bsc -o`, then `erl -eval` calling `eunit:test/1` | not a gap in the language. Ticket 24 says any BEAM runner runs a B# test, and EUnit does: [ticket 121](../../wayfinder/issues/121-who-finds-a-modules-tests.md), withdrawn, has the transcripts. `bsc` has no command for the step between. [ENG-1131](https://linear.app/davewil/issue/ENG-1131) |
+| hand a day's tests to a runner | Day 1 to Day 11 | `aoc/bin/day.sh`: `bsc -o`, then `erl -eval` calling `eunit:test/1` | not a gap in the language. Ticket 24 says any BEAM runner runs a B# test, and EUnit does: [ticket 121](../../wayfinder/issues/121-who-finds-a-modules-tests.md), withdrawn, has the transcripts. `bsc` has no command for the step between. [ENG-1131](https://linear.app/davewil/issue/ENG-1131) |
 | measure a string | Day 8 | clause heads count its bytes, `Size(<<_:8, rest>>) -> 1 + Size(rest)` | [ticket 93](../../wayfinder/issues/93-binary-operations-under-a-reserved-qualifier.md) asks for `Binary.Size`, open ([ENG-434](https://linear.app/davewil/issue/ENG-434)). [Ticket 96](../../wayfinder/issues/96-standard-environment-breadth.md) lists `String.Length` among the targets, its name and failure left to a later round |
 | take a piece of a string by position | Day 8 | a switch arm sized by names bound before it, `<<_:before, letter:one, _>>` with `var one = 1`, then `ValidateAs<string>` on the byte | [ticket 96](../../wayfinder/issues/96-standard-environment-breadth.md) lists `String.Slice` among the targets, its name and failure left to a later round. [ENG-1170](https://linear.app/davewil/issue/ENG-1170) |
 
@@ -275,6 +276,20 @@ about this.
   ([ENG-1204](https://linear.app/davewil/issue/ENG-1204)). Both answers agree with throwaway
   Python programs, not kept in this repository; part two's was checked on regions 3 and 4 against
   a search without the distances.
+- **Day 11**: everything apart from what every day's tests go through. A line is read by matching
+  its words, split at spaces, against six list patterns of string literals, one for each kind of
+  step with and without each condition, and part one is a `List.Fold` over the parsed program.
+  Part two runs the same program over spans of numbers: a condition cuts a span at its threshold,
+  and adding or taking from a number shifts or turns it round, each one start to one end, so every
+  span that ends holding 2026 is one location. A list of spans never finished. Fewer than 120
+  differ at any line, but by the last they stand for 1.4 * 10^14, so they are kept as a count of
+  each in a `map<Span, int>`, and the day runs in a few seconds. B# has no infinity, so the run
+  starts from one span just wide enough for every start that could end at 2026. Two things were
+  spelled differently and neither is a gap: a parameter cannot be called `test`, a keyword since
+  F86, and refused only as `syntax error before: test`; and there is no `++`, so the two halves
+  of a cut span are joined with `List.Concat`. Both answers agree with a throwaway Python program,
+  and part two's also with one that runs the program backward from 2026, neither kept in this
+  repository.
 - **Days 4, 5 and 6 moved onto `Set.Size`, `Set.ToList` and `Set.Union`** on 2026-12-06 once
   [F84](../../compiler/features/F84-set-size-union-and-to-list.md) ([ticket 130](../../wayfinder/issues/130-set-size-union-and-to-list.md),
   [ENG-1145](https://linear.app/davewil/issue/ENG-1145)) built them over `erlang:map_size/1`,
