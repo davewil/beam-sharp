@@ -41,8 +41,10 @@ Revealed with `check.sh --reveal` on the final submissions:
 | `h11-vacuous-arm` | | called clean |
 
 The interval cases (`h01`–`h03`) have now tripped a mid-tier lane in both rounds
-that had one. `h11-vacuous-arm` has failed in four rounds. Those two parts of §5
-are the strongest candidates for rewording.
+that had one, and now two models have failed them, which round 5's notes named as
+the mark of a hole in the specification. Ticket 141 asks whether §5 gains an interval
+example. `h11-vacuous-arm` failed in rounds 3 to 5; this is the first round since
+ticket 71 added a second vacuous-arm example to §5, and four of five lanes passed it.
 
 ## What changed about the panel, and why
 
