@@ -7,16 +7,18 @@
 test "part one, on the worked example" ->
     assert PartOne("example.txt") == 3545
 
-// The two instructions on the puzzle's own numbers: 11 plus -3 is 8, and 93
-// less 8 is 85.
+// The programs below are not the puzzle's: they are written here for what
+// each one shows.
+//
+// 20 plus -7 is 13, and 50 less 13 is 37.
 test "each instruction on its own" ->
-    assert Run([Parse("acc = acc + -3"), Parse("acc = 93 - acc")], 11) == 85
+    assert Run([Parse("acc = acc + -7"), Parse("acc = 50 - acc")], 20) == 37
 
 // A condition runs its instruction only when it holds, so the same
-// instruction run twice from 90 stops at 100.
+// instruction run twice from 34 stops at 40.
 test "a condition stops the second run" ->
-    assert Run([Parse("acc = acc + 10 if acc < 100"), Parse("acc = acc + 10 if acc < 100")], 90) == 100
-    assert Run([Parse("acc = acc + 10 if acc > 100")], 90) == 90
+    assert Run([Parse("acc = acc + 6 if acc < 40"), Parse("acc = acc + 6 if acc < 40")], 34) == 40
+    assert Run([Parse("acc = acc + 6 if acc > 40")], 34) == 34
 
 test "a line that is no instruction" ->
     assert Parse("acc = acc * 2") raises (:not_an_instruction, _)
@@ -29,8 +31,19 @@ test "part two, on the worked example" ->
 test "one start when nothing is cut" ->
     assert Locations([Parse("acc = 0 - acc")], 2026) == 1
 
-// Below 10 a number is turned round about 20, so 13 is reached from 7 and
-// from 13 itself.
+// Below 10 a number is taken from 20, so 13 is reached from 7, and from 13
+// itself, which the condition leaves alone.
 test "a condition can give one end two starts" ->
     assert Locations([Parse("acc = 20 - acc if acc < 10")], 13) == 2
     assert Locations([Parse("acc = 20 - acc if acc < 10")], 5) == 0
+
+// Above -5 a number is turned round about 0, so -2026 is reached from 2026,
+// and from -2026 itself, which the condition leaves alone.
+test "a cut above, and a location below zero" ->
+    assert Locations([Parse("acc = 0 - acc if acc > -5")], -2026) == 2
+
+// Above 9 a number is moved up one, so 10 is reached from nothing: 9 is not
+// moved and 10 is. 11 is reached from 10 alone.
+test "the threshold of a cut above stays where it is" ->
+    assert Locations([Parse("acc = acc + 1 if acc > 9")], 10) == 0
+    assert Locations([Parse("acc = acc + 1 if acc > 9")], 11) == 1

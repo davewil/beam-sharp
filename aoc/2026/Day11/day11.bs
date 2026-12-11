@@ -9,9 +9,10 @@
 //   part two: count the starting numbers, location IDs now, that the program
 //             turns into 2026
 //
-// PART TWO runs the program over spans of numbers rather than one number. A
-// condition cuts a span in two at its threshold, and only the part it holds
-// for moves; adding X shifts a span, and taking it from X turns it round.
+// THE APPROACH to part two: run the program over spans of numbers rather
+// than one number. A condition cuts a span in two at its threshold, and only
+// the part it holds for moves; adding X shifts a span, and taking it from X
+// turns it round.
 // Both steps take one start to one end, so each span that comes out holds the
 // ends of one span of starts, one start for each end; a span holding 2026 is
 // one location that gives 2026, and the answer is how many spans hold it.
@@ -21,9 +22,10 @@
 // stand for 1.4 * 10^14 spans of starts, which a list could never hold.
 //
 // The starts are every integer, and a span needs two ends, so the run begins
-// at one span wide enough for every start that could end at 2026. The steps
-// move a number by at most the sum of every X in the program, so such a start
-// is no further from 0 than 2026 is, plus that sum.
+// at one span wide enough for every start that could end at 2026. A step
+// adding X, or taking from X, changes how far a number is from 0 by at most
+// how far X is, whichever way it is run. So a start that ends at 2026 is no
+// further from 0 than 2026 is, plus how far each X in the program is.
 
 public int PartOne(string path)
 PartOne(path) -> Run(Program(path), 2026)
@@ -51,7 +53,7 @@ Apply((:from, x, _), acc)                     -> x - acc
 // How many starting numbers the program turns into `item`.
 public int Locations(list<Instruction> program, int item)
 Locations(program, item) ->
-    var reach = Abs(item) + List.Sum([Abs(x) for (_, x, _) in program]) + 1
+    var reach = Enum.Max([item, -item]) + List.Sum([Enum.Max([x, -x]) for (_, x, _) in program])
     var ends = List.Fold(program, Map.FromList([((-reach, reach), 1)]), (spans, i) => Through(i, spans))
     List.Sum([n for ((lo, hi), n) in Map.ToList(ends) when lo <= item and item <= hi])
 
@@ -63,24 +65,24 @@ type Span = (int, int)
 private map<Span, int> Through(Instruction i, map<Span, int> spans)
 Through(i, spans) ->
     var moved = [(s, n) for (span, n) in Map.ToList(spans) for s in Spans(i, span)]
-    List.Fold(moved, Map.FromList([]), (counts, sn) => Count(counts, sn))
+    List.Fold(moved, Map.FromList([]), (counts, counted) => Tally(counts, counted))
 
-private map<Span, int> Count(map<Span, int> counts, (Span, int) sn)
-Count(counts, (s, n)) -> Map.Update(counts, s, n, k => k + n)
+private map<Span, int> Tally(map<Span, int> counts, (Span, int) counted)
+Tally(counts, (s, n)) -> Map.Update(counts, s, n, k => k + n)
 
 // One span through one instruction: the part its condition holds for moves,
 // and the rest stays where it is.
 private list<Span> Spans(Instruction i, Span span)
-Spans((step, x, cond), (lo, hi)) -> Split(cond, lo, hi) switch {
+Spans((step, x, cond), span) -> Split(cond, span) switch {
     (moves, stays) => List.Concat([Moved(step, x, s) for s in moves], stays)
 }
 
 // The part of a span a condition holds for, and the part it does not. Either
 // may be empty.
-private (list<Span>, list<Span>) Split(Test cond, int lo, int hi)
-Split(:always, lo, hi)      -> ([(lo, hi)], [])
-Split((:below, y), lo, hi)  -> (Kept(lo, Min(hi, y - 1)), Kept(Max(lo, y), hi))
-Split((:above, y), lo, hi)  -> (Kept(Max(lo, y + 1), hi), Kept(lo, Min(hi, y)))
+private (list<Span>, list<Span>) Split(Test cond, Span span)
+Split(:always, span)            -> ([span], [])
+Split((:below, y), (lo, hi))    -> (Kept(lo, Enum.Min([hi, y - 1])), Kept(Enum.Max([lo, y]), hi))
+Split((:above, y), (lo, hi))    -> (Kept(Enum.Max([lo, y + 1]), hi), Kept(lo, Enum.Min([hi, y])))
 
 private list<Span> Kept(int lo, int hi)
 Kept(lo, hi) when lo <= hi -> [(lo, hi)]
@@ -89,18 +91,6 @@ Kept(_, _)                 -> []
 private Span Moved(Step step, int x, Span span)
 Moved(:add, x, (lo, hi))  -> (lo + x, hi + x)
 Moved(:from, x, (lo, hi)) -> (x - hi, x - lo)
-
-private int Min(int a, int b)
-Min(a, b) when a <= b -> a
-Min(_, b)             -> b
-
-private int Max(int a, int b)
-Max(a, b) when a >= b -> a
-Max(_, b)             -> b
-
-private int Abs(int n)
-Abs(n) when n < 0 -> -n
-Abs(n)            -> n
 
 // One line of the program. A line of any other shape raises, carrying it.
 public Instruction Parse(string line)
