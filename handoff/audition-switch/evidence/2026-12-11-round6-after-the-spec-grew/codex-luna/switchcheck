@@ -1,0 +1,233 @@
+#!/usr/bin/env python3
+import re, sys
+
+TAGS = {"switch_inexhaustive", "unreachable_arm", "vacuous_arm", "unsatisfiable_arm_guard", "rebinding", "unbound_variable", "return_not_declared", "arg_not_accepted", "switch_in_guard"}
+
+def split_top(s, sep=","):
+    out, start, depth = [], 0, 0
+    for i, c in enumerate(s):
+        if c in "([{": depth += 1
+        elif c in ")]}": depth -= 1
+        elif c == sep and depth == 0:
+            if s[start:i].strip(): out.append(s[start:i].strip())
+            start = i + 1
+    if s[start:].strip(): out.append(s[start:].strip())
+    return out
+
+def strip_comments(s): return re.sub(r"//.*", "", s)
+
+def parse_types(lines):
+    aliases, records = {}, {}
+    for line in lines:
+        m = re.match(r"\s*type\s+(\w+)\s*=\s*(.*)", line)
+        if m: aliases[m.group(1)] = m.group(2).strip()
+        m = re.match(r"\s*record\s+(\w+)\s*\{(.*)\}", line)
+        if m: records[m.group(1)] = m.group(2).strip()
+    return aliases, records
+
+def union_members(t, aliases):
+    t = aliases.get(t, t).strip()
+    return [x.strip() for x in split_top(t, "|")] if "|" in t else None
+
+def closed_atoms(t, aliases):
+    xs = union_members(t, aliases)
+    return {x[1:] for x in xs} if xs and all(re.fullmatch(r":\w+", x) for x in xs) else None
+
+def parse_signature(line):
+    m = re.match(r"\s*(?:public|private)\s+([\w<>(), ]+)\s+(\w+)\s*\((.*?)\)\s*(.*)$", line)
+    if not m: return None
+    ret, name, raw, tail = m.groups(); args = []
+    for p in split_top(raw):
+        b = p.rsplit(None, 1); args.append((b[1], b[0]) if len(b) == 2 else (None, b[0]))
+    return {"ret": ret.strip(), "name": name, "args": args, "tail": tail}
+
+def functions(lines):
+    return {s["name"]: s for s in (parse_signature(x) for x in lines) if s}
+
+def expr_type(e, env, funcs):
+    e = e.strip().rstrip(",;")
+    if re.fullmatch(r"-?\d+", e): return "int"
+    if e in {"true", "false"}: return "bool"
+    if re.fullmatch(r":\w+", e): return "atom"
+    if re.fullmatch(r'"(?:[^"\\]|\\.)*"', e): return "string"
+    if e in env: return env[e]
+    if e.startswith("(") and e.endswith(")"): return "tuple"
+    if e.startswith("["): return "list"
+    m = re.match(r"(\w+)\s*\(", e)
+    return funcs[m.group(1)]["ret"] if m and m.group(1) in funcs else "unknown"
+
+def kind(p):
+    p = p.strip()
+    if p == "_": return "wild"
+    if re.fullmatch(r":\w+", p): return "atom"
+    if re.fullmatch(r"-?\d+", p): return "int"
+    if p in {"true", "false"}: return "bool"
+    if p.startswith("(") and p.endswith(")"): return "tuple"
+    if p.startswith("[") and p.endswith("]"): return "list"
+    if p.startswith("=="): return "equality"
+    if re.match(r"^(?:<=|>=|<|>)\s*-?\d+", p): return "relational"
+    if re.fullmatch(r"[A-Za-z_]\w*", p): return "name"
+    if p.startswith("{") and p.endswith("}"): return "record"
+    if p.startswith('"'): return "string"
+    return "other"
+
+def names_in_pattern(p):
+    q = re.sub(r"==\s*[A-Za-z_]\w*|\.\.\w*|:\w*|\b(?:true|false|when|and|or)\b", "", p)
+    q = re.sub(r'"(?:[^"\\]|\\.)*"', "", q)
+    return set(re.findall(r"\b[A-Za-z_]\w*\b", q)) - {"switch"}
+
+def guard_text(s):
+    m = re.search(r"\bwhen\b(.*)$", s); return m.group(1).strip() if m else ""
+
+def interval(op, n):
+    n = int(n)
+    return {">": (n+1, None), ">=": (n, None), "<": (None, n-1), "<=": (None, n), "==": (n, n)}.get(op, (None, None))
+
+def guard_interval(g):
+    ps = re.findall(r"\b(\w+)\s*(<=|>=|<|>|==)\s*(-?\d+)", g)
+    if not ps or len({p[0] for p in ps}) != 1: return None
+    lo, hi = None, None
+    for _, op, n in ps:
+        a, b = interval(op, n)
+        if a is not None: lo = a if lo is None else max(lo, a)
+        if b is not None: hi = b if hi is None else min(hi, b)
+    return lo, hi
+
+def unsat(g):
+    x = guard_interval(g) if g and " or " not in g else None
+    return x is not None and x[0] is not None and x[1] is not None and x[0] > x[1]
+
+def top_call(body):
+    m = re.match(r"\s*(\w+)\s*\((.*)\)\s*[,;]?\s*$", body, re.S)
+    return (m.group(1), split_top(m.group(2))) if m else None
+
+def check_call(body, env, funcs, tags):
+    c = top_call(body)
+    if not c or c[0] not in funcs: return
+    f, actuals = funcs[c[0]], c[1]
+    for i, actual in enumerate(actuals[:len(f["args"])]):
+        expected, got = f["args"][i][1], expr_type(actual, env, funcs)
+        if got != "unknown" and expected not in {"term", got} and expected != got: tags.add("arg_not_accepted")
+
+def switch_data(lines, start, end):
+    m = re.search(r"(.*?)\bswitch\s*\{", lines[start])
+    if not m: return None
+    subject = m.group(1).split("->")[-1].strip(); arms = []; depth = 0
+    for i in range(start, end):
+        line = lines[i] if i != start else lines[i][lines[i].find("{")+1:]
+        depth += line.count("{") - line.count("}")
+        if "=>" in line:
+            a, b = line.split("=>", 1); arms.append((a.strip().strip("{},"), b.strip().strip("{},")))
+        if i > start and depth < 0: break
+    return subject, arms
+
+def check_switch(subject, arms, env, ret, funcs, aliases, records, tags):
+    subject_expr_type = expr_type(subject, env, funcs)
+    st = aliases.get(subject_expr_type, subject_expr_type)
+    atoms = closed_atoms(subject_expr_type, aliases)
+    tuple_domain = None
+    if subject.startswith("(") and subject.endswith(")"):
+        ps = split_top(subject[1:-1])
+        if len(ps) <= 4 and all(env.get(x.strip()) == "bool" for x in ps):
+            tuple_domain = {tuple("true" if mask & (1 << j) else "false" for j in range(len(ps))) for mask in range(2**len(ps))}
+    covered, all_before = set(), False
+    for left, body in arms:
+        pat = left.split(" when ", 1)[0].strip(); guard = guard_text(left); k = kind(pat)
+        if atoms is not None and k == "tuple": tags.add("vacuous_arm"); continue
+        if atoms is not None and k == "atom" and pat[1:] not in atoms: tags.add("vacuous_arm"); continue
+        if unsat(guard): tags.add("unsatisfiable_arm_guard"); continue
+        if k == "name" and pat in env: tags.add("rebinding")
+        current = set()
+        if atoms is not None and k == "atom": current = {pat[1:]}
+        elif tuple_domain is not None and k == "tuple":
+            ps = split_top(pat[1:-1]); current = {x for x in tuple_domain if all(q in {"_", "*"} or q == x[i] for i, q in enumerate(ps))}
+        elif tuple_domain is not None and k == "wild": current = set(tuple_domain)
+        elif atoms is not None and k == "wild": current = set(atoms)
+        if all_before or (current and current <= covered): tags.add("unreachable_arm")
+        covered |= current
+        if k == "wild": all_before = True
+        arm_env = dict(env); arm_env.update({n: "unknown" for n in names_in_pattern(pat)})
+        if guard:
+            for n in re.findall(r"\b(\w+)\s*(?:<=|>=|<|>|==)", guard): arm_env[n] = "int"
+        if ret in {"int", "atom", "bool"} and expr_type(body, arm_env, funcs) in {"int", "atom", "bool"} and ret != expr_type(body, arm_env, funcs): tags.add("return_not_declared")
+        check_call(body, arm_env, funcs, tags)
+        if re.fullmatch(r"[A-Za-z_]\w*", body.strip().strip(",;")) and body.strip().strip(",;") not in arm_env: tags.add("unbound_variable")
+    if atoms is not None and not all_before and not atoms <= covered: tags.add("switch_inexhaustive")
+    if tuple_domain is not None and not all_before and not tuple_domain <= covered: tags.add("switch_inexhaustive")
+
+def check(path):
+    lines = [strip_comments(x) for x in open(path, encoding="utf-8").read().splitlines()]
+    aliases, records = parse_types(lines); funcs = functions(lines); tags = set()
+    sigs = [(i, parse_signature(x)) for i, x in enumerate(lines) if parse_signature(x)]
+    for pos, sig in sigs:
+        end = next((p for p, _ in sigs if p > pos), len(lines)); env = {n:t for n,t in sig["args"] if n}
+        for i in range(pos, end):
+            if re.search(r"\bwhen\b.*\bswitch\s*\{", lines[i]): tags.add("switch_in_guard")
+        for i in range(pos, end):
+            if "switch" in lines[i] and "{" in lines[i]:
+                # A named clause may rename the signature parameters.  The
+                # switch sees the clause's bindings (Route(o, p), not the
+                # signature's ok/permanent names), while their types remain
+                # positional types from the signature.
+                clause = None
+                inline = re.search(r"\b\w+\s*\((.*?)\)\s*->", lines[i])
+                if inline:
+                    clause = split_top(inline.group(1))
+                for prior in range(i - 1, pos - 1, -1):
+                    if clause: break
+                    cm = re.match(r"\s*\w+\s*\((.*?)\)\s*->", lines[prior])
+                    if cm:
+                        clause = split_top(cm.group(1)); break
+                if clause and len(clause) == len(sig["args"]):
+                    env = {p.strip(): sig["args"][j][1] for j, p in enumerate(clause) if re.fullmatch(r"[A-Za-z_]\w*", p.strip())}
+                x = switch_data(lines, i, end)
+                if x: check_switch(x[0], x[1], env, sig["ret"], funcs, aliases, records, tags)
+                break
+    for line in lines:
+        m = re.match(r"\s*(\w+)\s*\((.*?)\)\s*(?:when\s+(.*?))?\s*->\s*(.*)$", line)
+        if not m or m.group(1) not in funcs: continue
+        name, raw, guard, body = m.groups(); sig = funcs[name]; ns = []
+        for p in split_top(raw): ns.extend(names_in_pattern(p))
+        if len(ns) != len(set(ns)): tags.add("rebinding")
+        env = {n:t for n,t in sig["args"] if n}; env.update({n:"unknown" for n in ns})
+        if guard and "switch" in guard and "{" in guard: tags.add("switch_in_guard")
+        if sig["ret"] in {"int", "atom", "bool"} and expr_type(body, env, funcs) in {"int", "atom", "bool"} and sig["ret"] != expr_type(body, env, funcs): tags.add("return_not_declared")
+        check_call(body, env, funcs, tags)
+        b = body.strip().strip(",;")
+        if re.fullmatch(r"\w+", b) and b not in env and b not in funcs: tags.add("unbound_variable")
+
+    # Closed atom inputs can also be checked when the function is written as
+    # several named heads rather than as a switch expression.  A wildcard is
+    # deliberately not accepted as silent coverage for a closed union: the
+    # language wants the missing named heads to remain visible.
+    for name, sig in funcs.items():
+        atoms = closed_atoms(sig["args"][0][1], aliases) if sig["args"] else None
+        if atoms is None: continue
+        clauses = []
+        for line in lines:
+            cm = re.match(r"\s*" + re.escape(name) + r"\s*\((.*?)\)\s*(?:when\s+.*?)?\s*->\s*(.*)$", line)
+            if cm:
+                args = split_top(cm.group(1))
+                if args and "switch" not in cm.group(2): clauses.append(args[0].strip())
+        if not clauses:
+            continue
+        seen, catchall = set(), False
+        for pat in clauses:
+            k = kind(pat)
+            if k == "atom":
+                value = pat[1:]
+                if value not in atoms:
+                    tags.add("vacuous_arm")
+                elif catchall or value in seen:
+                    tags.add("unreachable_arm")
+                seen.add(value)
+            elif k == "wild":
+                # A closed residual cannot be hidden behind a catch-all.
+                tags.add("switch_inexhaustive")
+                catchall = True
+        if not catchall and not atoms.issubset(seen): tags.add("switch_inexhaustive")
+    return tags
+
+if __name__ == "__main__":
+    if len(sys.argv) == 2:
+        for tag in sorted(check(sys.argv[1]) & TAGS): print(tag)

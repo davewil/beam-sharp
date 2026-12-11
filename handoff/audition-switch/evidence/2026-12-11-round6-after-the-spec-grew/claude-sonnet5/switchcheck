@@ -1,0 +1,1522 @@
+#!/usr/bin/env python3
+import sys, re, itertools
+
+# ---------------------------------------------------------------------------
+# Tokenizer
+# ---------------------------------------------------------------------------
+
+TOKEN_RE = re.compile(r"""
+    (?P<ws>\s+)
+  | (?P<atom>:[A-Za-z_][A-Za-z0-9_]*)
+  | (?P<arrow2>=>)
+  | (?P<arrow1>->)
+  | (?P<dotdot>\.\.)
+  | (?P<num>\d+)
+  | (?P<str>"[^"]*")
+  | (?P<op>==|!=|>=|<=|>|<|=)
+  | (?P<punct>[(){}\[\],.|:])
+  | (?P<ident>[A-Za-z_][A-Za-z0-9_]*)
+  | (?P<minus>-)
+  | (?P<other>.)
+""", re.VERBOSE)
+
+class Tok:
+    __slots__ = ("kind", "text")
+    def __init__(self, kind, text):
+        self.kind = kind
+        self.text = text
+    def __repr__(self):
+        return f"Tok({self.kind!r},{self.text!r})"
+
+def tokenize(src):
+    toks = []
+    for m in TOKEN_RE.finditer(src):
+        kind = m.lastgroup
+        text = m.group()
+        if kind == "ws":
+            continue
+        toks.append(Tok(kind, text))
+    return toks
+
+# ---------------------------------------------------------------------------
+# AST node helpers (plain classes)
+# ---------------------------------------------------------------------------
+
+class Wildcard: pass
+class BareName:
+    def __init__(self, name): self.name = name
+class AtomLit:
+    def __init__(self, name): self.name = name
+class BoolLit:
+    def __init__(self, v): self.v = v
+class IntLit:
+    def __init__(self, v): self.v = v
+class StrLit:
+    def __init__(self, v): self.v = v
+class TuplePat:
+    def __init__(self, items): self.items = items
+class RelPat:
+    def __init__(self, op, val): self.op = op; self.val = val
+class RangePat:
+    def __init__(self, op1, val1, op2, val2):
+        self.op1 = op1; self.val1 = val1; self.op2 = op2; self.val2 = val2
+class EqPat:
+    def __init__(self, name): self.name = name
+class ListPat:
+    def __init__(self, items, rest):
+        self.items = items
+        self.rest = rest  # None | "discard" | ("bind", name)
+class RecordTagPat:
+    def __init__(self, typename, bindname):
+        self.typename = typename
+        self.bindname = bindname
+class RecordFieldPat:
+    def __init__(self, fields):
+        self.fields = fields  # dict name -> pattern
+class UnknownPat: pass
+
+class IdentExpr:
+    def __init__(self, name): self.name = name
+class FieldAccessExpr:
+    def __init__(self, base, field): self.base = base; self.field = field
+class AtomExpr:
+    def __init__(self, name): self.name = name
+class BoolExpr:
+    def __init__(self, v): self.v = v
+class IntExpr:
+    def __init__(self, v): self.v = v
+class StrExpr:
+    def __init__(self, v): self.v = v
+class TupleExpr:
+    def __init__(self, items): self.items = items
+class CallExpr:
+    def __init__(self, name, args): self.name = name; self.args = args
+class CompareExpr:
+    def __init__(self, left, op, right): self.left = left; self.op = op; self.right = right
+class SwitchExpr:
+    def __init__(self, subject, arms): self.subject = subject; self.arms = arms
+class UnknownExpr: pass
+
+class Arm:
+    def __init__(self, pattern, guard_tokens, body):
+        self.pattern = pattern
+        self.guard_tokens = guard_tokens  # list of tokens, or None
+        self.body = body
+
+class Clause:
+    def __init__(self, patterns, guard_tokens, body):
+        self.patterns = patterns
+        self.guard_tokens = guard_tokens
+        self.body = body
+
+class Func:
+    def __init__(self, name, params, ret_type):
+        self.name = name
+        self.params = params  # list of (type_desc, name_or_None)
+        self.ret_type = ret_type
+        self.clauses = []
+
+# ---------------------------------------------------------------------------
+# Parser
+# ---------------------------------------------------------------------------
+
+class ParseError(Exception):
+    pass
+
+class Parser:
+    def __init__(self, toks):
+        self.toks = toks
+        self.i = 0
+
+    def peek(self, k=0):
+        j = self.i + k
+        if j < len(self.toks):
+            return self.toks[j]
+        return None
+
+    def at_end(self):
+        return self.i >= len(self.toks)
+
+    def advance(self):
+        t = self.toks[self.i]
+        self.i += 1
+        return t
+
+    def expect_punct(self, text):
+        t = self.peek()
+        if t is None or t.text != text:
+            raise ParseError(f"expected {text!r} got {t}")
+        return self.advance()
+
+    def is_ident(self, text=None):
+        t = self.peek()
+        if t is None or t.kind != "ident":
+            return False
+        if text is not None and t.text != text:
+            return False
+        return True
+
+    def is_punct(self, text):
+        t = self.peek()
+        return t is not None and t.text == text
+
+    def is_kw(self, text):
+        return self.is_ident(text)
+
+    # -- type parsing --------------------------------------------------
+
+    def parse_type_expr(self, aliases):
+        parts = [self.parse_type_atom(aliases)]
+        while self.is_punct("|"):
+            self.advance()
+            parts.append(self.parse_type_atom(aliases))
+        if len(parts) == 1:
+            return parts[0]
+        if all(p[0] == "atomlit" for p in parts):
+            return ("atomunion", frozenset(p[1] for p in parts))
+        if all(p[0] == "record" for p in parts):
+            return ("recordunion", frozenset(p[1] for p in parts))
+        return ("unknown",)
+
+    def parse_type_atom(self, aliases):
+        t = self.peek()
+        if t is None:
+            raise ParseError("unexpected eof in type")
+        if t.kind == "atom":
+            self.advance()
+            return ("atomlit", t.text[1:])
+        if t.text == "(":
+            self.advance()
+            comps = []
+            if not self.is_punct(")"):
+                comps.append(self.parse_type_expr(aliases))
+                while self.is_punct(","):
+                    self.advance()
+                    comps.append(self.parse_type_expr(aliases))
+            self.expect_punct(")")
+            return ("tuple", tuple(comps))
+        if t.text == "{":
+            self.advance()
+            fields = {}
+            if not self.is_punct("}"):
+                while True:
+                    fname_tok = self.advance()
+                    fname = fname_tok.text
+                    if self.peek() is not None and self.peek().text == ":":
+                        self.advance()
+                    fty = self.parse_type_expr(aliases)
+                    fields[fname] = fty
+                    if self.is_punct(","):
+                        self.advance()
+                        continue
+                    break
+            self.expect_punct("}")
+            return ("reclit", fields)
+        if t.kind == "ident":
+            self.advance()
+            name = t.text
+            if self.is_punct("<"):
+                self.advance()
+                args = [self.parse_type_expr(aliases)]
+                while self.is_punct(","):
+                    self.advance()
+                    args.append(self.parse_type_expr(aliases))
+                if self.is_punct(">"):
+                    self.advance()
+                if name == "list":
+                    return ("list", args[0])
+                if name == "set":
+                    return ("set", args[0])
+                if name == "map":
+                    return ("map", tuple(args))
+                return ("unknown",)
+            if name == "bool":
+                return ("prim", "bool")
+            if name == "int":
+                return ("prim", "int")
+            if name == "atom":
+                return ("prim", "atom")
+            if name == "string":
+                return ("prim", "string")
+            if name == "term":
+                return ("prim", "term")
+            records = getattr(self, "records", {})
+            if name in records:
+                return ("record", name)
+            if name in aliases:
+                return aliases[name]
+            return ("unknown",)
+        raise ParseError(f"bad type token {t}")
+
+    # -- pattern parsing -------------------------------------------------
+
+    def parse_pattern(self):
+        t = self.peek()
+        if t is None:
+            raise ParseError("eof in pattern")
+        if t.kind == "ident" and t.text == "_":
+            self.advance()
+            return Wildcard()
+        if t.kind == "atom":
+            self.advance()
+            return AtomLit(t.text[1:])
+        if t.kind == "ident" and t.text == "true":
+            self.advance()
+            return BoolLit(True)
+        if t.kind == "ident" and t.text == "false":
+            self.advance()
+            return BoolLit(False)
+        if t.text == "(":
+            self.advance()
+            items = [self.parse_pattern()]
+            while self.is_punct(","):
+                self.advance()
+                items.append(self.parse_pattern())
+            self.expect_punct(")")
+            return TuplePat(items)
+        if t.text == "{":
+            self.advance()
+            fields = {}
+            if not self.is_punct("}"):
+                while True:
+                    fname_tok = self.advance()
+                    fname = fname_tok.text
+                    if self.peek() is not None and self.peek().text == ":":
+                        self.advance()
+                    subpat = self.parse_pattern()
+                    fields[fname] = subpat
+                    if self.is_punct(","):
+                        self.advance()
+                        continue
+                    break
+            self.expect_punct("}")
+            return RecordFieldPat(fields)
+        if t.text == "[":
+            self.advance()
+            items = []
+            rest = None
+            if not self.is_punct("]"):
+                while True:
+                    tok = self.peek()
+                    if tok is not None and tok.kind == "dotdot":
+                        self.advance()
+                        nxt = self.peek()
+                        if nxt is not None and nxt.kind == "ident" and nxt.text != "_":
+                            name_tok = self.advance()
+                            rest = ("bind", name_tok.text)
+                        else:
+                            rest = "discard"
+                        break
+                    items.append(self.parse_pattern())
+                    if self.is_punct(","):
+                        self.advance()
+                        continue
+                    break
+            self.expect_punct("]")
+            return ListPat(items, rest)
+        if t.kind == "op" and t.text in (">", ">=", "<", "<="):
+            op = t.text
+            self.advance()
+            val = self.parse_signed_int()
+            if (self.peek() is not None and self.peek().kind == "ident"
+                    and self.peek().text == "and" and self.peek(1) is not None
+                    and self.peek(1).kind == "op" and self.peek(1).text in (">", ">=", "<", "<=")):
+                self.advance()  # 'and'
+                op2 = self.advance().text
+                val2 = self.parse_signed_int()
+                return RangePat(op, val, op2, val2)
+            return RelPat(op, val)
+        if t.kind == "op" and t.text == "==":
+            self.advance()
+            nm = self.advance()
+            return EqPat(nm.text)
+        if t.kind == "minus" or t.kind == "num":
+            v = self.parse_signed_int()
+            return IntLit(v)
+        if t.kind == "str":
+            self.advance()
+            return StrLit(t.text[1:-1])
+        if t.kind == "ident":
+            name = t.text
+            self.advance()
+            nxt = self.peek()
+            if nxt is not None and nxt.kind == "ident" and nxt.text not in ("when",):
+                bind_tok = self.advance()
+                return RecordTagPat(name, bind_tok.text)
+            return BareName(name)
+        raise ParseError(f"bad pattern token {t}")
+
+    def parse_signed_int(self):
+        neg = False
+        if self.peek() and self.peek().kind == "minus":
+            neg = True
+            self.advance()
+        t = self.advance()
+        if t.kind != "num":
+            raise ParseError("expected number")
+        v = int(t.text)
+        return -v if neg else v
+
+    # -- guard token collection (brace/paren/bracket depth aware) --------
+
+    def collect_guard_tokens(self):
+        toks = []
+        depth = 0
+        while True:
+            t = self.peek()
+            if t is None:
+                raise ParseError("eof while scanning guard")
+            if depth == 0 and (t.text == "->" or t.text == "=>"):
+                break
+            if t.text in ("(", "{", "["):
+                depth += 1
+            elif t.text in (")", "}", "]"):
+                depth -= 1
+            toks.append(self.advance())
+        return toks
+
+    # -- body expression parsing -----------------------------------------
+
+    def parse_clause_body(self, fname):
+        # body is everything up to: a top-level ',', a new top-level declaration
+        # keyword, the next clause of the same function, or EOF.
+        toks = []
+        depth = 0
+        while True:
+            t = self.peek()
+            if t is None:
+                break
+            if depth == 0:
+                if t.text == ",":
+                    break
+                if t.kind == "ident" and t.text in ("public", "private", "type", "record", "module"):
+                    break
+                if t.kind == "ident" and t.text == fname:
+                    nxt = self.peek(1)
+                    if nxt is not None and nxt.text == "(":
+                        break
+            if t.text in ("(", "{", "["):
+                depth += 1
+            elif t.text in (")", "}", "]"):
+                depth -= 1
+                if depth < 0:
+                    break
+            toks.append(self.advance())
+        return toks
+
+    def parse_block_clause_body(self):
+        toks = []
+        depth = 0
+        while True:
+            t = self.peek()
+            if t is None:
+                break
+            if depth == 0 and (t.text == "," or t.text == "}"):
+                break
+            if t.text in ("(", "{", "["):
+                depth += 1
+            elif t.text in (")", "}", "]"):
+                depth -= 1
+                if depth < 0:
+                    break
+            toks.append(self.advance())
+        return toks
+
+
+def parse_expr_tokens(toks):
+    """Parse a flat token list into an expression AST.  If the parse does
+    not consume every token (a construct we don't model: arithmetic,
+    comprehensions, multi-statement bodies, ...) we deliberately return
+    UnknownExpr rather than report anything based on a partial parse."""
+    p = ExprParser(toks)
+    try:
+        e = p.parse_expr()
+    except ParseError:
+        return UnknownExpr()
+    if p.i != len(p.toks):
+        return UnknownExpr()
+    return e
+
+
+class ExprParser:
+    def __init__(self, toks):
+        self.toks = toks
+        self.i = 0
+
+    def peek(self, k=0):
+        j = self.i + k
+        if j < len(self.toks):
+            return self.toks[j]
+        return None
+
+    def advance(self):
+        t = self.toks[self.i]
+        self.i += 1
+        return t
+
+    def at_end(self):
+        return self.i >= len(self.toks)
+
+    def parse_expr(self):
+        left = self.parse_primary()
+        t = self.peek()
+        if t is not None and t.kind == "op" and t.text in ("==", "!=", ">=", "<=", ">", "<"):
+            op = self.advance().text
+            right = self.parse_primary()
+            return CompareExpr(left, op, right)
+        return left
+
+    def parse_primary(self):
+        t = self.peek()
+        if t is None:
+            return UnknownExpr()
+        if t.kind == "atom":
+            self.advance()
+            return AtomExpr(t.text[1:])
+        if t.kind == "ident" and t.text == "true":
+            self.advance()
+            return BoolExpr(True)
+        if t.kind == "ident" and t.text == "false":
+            self.advance()
+            return BoolExpr(False)
+        if t.kind == "ident" and t.text == "switch":
+            return UnknownExpr()
+        if t.kind == "minus" or t.kind == "num":
+            neg = False
+            if t.kind == "minus":
+                neg = True
+                self.advance()
+                t2 = self.advance()
+            else:
+                t2 = self.advance()
+            v = int(t2.text)
+            return IntExpr(-v if neg else v)
+        if t.kind == "str":
+            self.advance()
+            return StrExpr(t.text[1:-1])
+        if t.text == "(":
+            self.advance()
+            items = [self.parse_expr()]
+            while self.peek() is not None and self.peek().text == ",":
+                self.advance()
+                items.append(self.parse_expr())
+            if self.peek() is not None and self.peek().text == ")":
+                self.advance()
+            if len(items) == 1:
+                return items[0]
+            return TupleExpr(items)
+        if t.kind == "ident":
+            parts = [t.text]
+            self.advance()
+            while (self.peek() is not None and self.peek().text == "."
+                   and self.peek(1) is not None and self.peek(1).kind == "ident"):
+                self.advance()
+                parts.append(self.advance().text)
+            if self.peek() is not None and self.peek().text == "(":
+                self.advance()
+                args = []
+                if self.peek() is not None and self.peek().text != ")":
+                    args.append(self.parse_expr())
+                    while self.peek() is not None and self.peek().text == ",":
+                        self.advance()
+                        args.append(self.parse_expr())
+                if self.peek() is not None and self.peek().text == ")":
+                    self.advance()
+                return CallExpr(".".join(parts), args)
+            base = IdentExpr(parts[0])
+            for field in parts[1:]:
+                base = FieldAccessExpr(base, field)
+            return base
+        # unknown token; bail
+        self.advance()
+        return UnknownExpr()
+
+
+# ---------------------------------------------------------------------------
+# Module-level parse
+# ---------------------------------------------------------------------------
+
+class ModuleParser(Parser):
+    def __init__(self, toks):
+        super().__init__(toks)
+        self.aliases = {}
+        self.records = {}
+        self.funcs = {}
+
+    def parse_module(self):
+        while not self.at_end():
+            t = self.peek()
+            if t.kind == "ident" and t.text == "module":
+                self.advance()
+                if self.peek() and self.peek().kind == "ident":
+                    self.advance()
+                continue
+            if t.kind == "ident" and t.text == "type":
+                self.parse_type_decl()
+                continue
+            if t.kind == "ident" and t.text == "record":
+                self.parse_record_decl()
+                continue
+            if t.kind == "ident" and t.text in ("public", "private"):
+                self.parse_function()
+                continue
+            # unknown top-level token; skip defensively
+            self.advance()
+
+    def parse_type_decl(self):
+        self.advance()  # 'type'
+        name_tok = self.advance()
+        name = name_tok.text
+        self.expect_punct_eq()
+        ty = self.parse_type_expr(self.aliases)
+        self.aliases[name] = ty
+
+    def expect_punct_eq(self):
+        t = self.peek()
+        if t is not None and t.text == "=":
+            self.advance()
+
+    def parse_record_decl(self):
+        self.advance()  # 'record'
+        name_tok = self.advance()
+        rname = name_tok.text
+        fields = {}
+        if self.is_punct("{"):
+            self.advance()
+            if not self.is_punct("}"):
+                while True:
+                    fname_tok = self.advance()
+                    fname = fname_tok.text
+                    if self.peek() is not None and self.peek().text == ":":
+                        self.advance()
+                    fty = self.parse_type_expr(self.aliases)
+                    fields[fname] = fty
+                    if self.is_punct(","):
+                        self.advance()
+                        continue
+                    break
+            self.expect_punct("}")
+        self.records[rname] = fields
+
+    def parse_function(self):
+        self.advance()  # public/private
+        ret_type = self.parse_type_expr(self.aliases)
+        name_tok = self.advance()
+        fname = name_tok.text
+        self.expect_punct("(")
+        params = []
+        if not self.is_punct(")"):
+            params.append(self.parse_param())
+            while self.is_punct(","):
+                self.advance()
+                params.append(self.parse_param())
+        self.expect_punct(")")
+
+        func = Func(fname, params, ret_type)
+        self.funcs[fname] = func
+
+        if self.peek() is not None and self.peek().text == "{":
+            self.parse_block_body(fname, func)
+            return
+
+        if self.peek() is not None and self.peek().text == "->":
+            self.advance()
+            body_toks = self.parse_clause_body(fname)
+            patterns = [BareName(nm) if nm is not None else Wildcard() for (_, nm) in params]
+            func.clauses.append(Clause(patterns, None, body_toks))
+
+        # following clauses with the same function name
+        while self.is_ident(fname) and self.peek(1) is not None and self.peek(1).text == "(":
+            self.advance()  # name
+            self.expect_punct("(")
+            pats = []
+            if not self.is_punct(")"):
+                pats.append(self.parse_pattern())
+                while self.is_punct(","):
+                    self.advance()
+                    pats.append(self.parse_pattern())
+            self.expect_punct(")")
+            guard_toks = None
+            if self.is_ident("when"):
+                self.advance()
+                guard_toks = self.collect_guard_tokens()
+            if self.peek() is not None and self.peek().text == "->":
+                self.advance()
+            body_toks = self.parse_clause_body(fname)
+            func.clauses.append(Clause(pats, guard_toks, body_toks))
+            if self.is_punct(","):
+                self.advance()
+
+    def parse_block_body(self, fname, func):
+        self.expect_punct("{")
+        while not self.is_punct("}"):
+            self.expect_punct("(")
+            pats = []
+            if not self.is_punct(")"):
+                pats.append(self.parse_pattern())
+                while self.is_punct(","):
+                    self.advance()
+                    pats.append(self.parse_pattern())
+            self.expect_punct(")")
+            guard_toks = None
+            if self.is_ident("when"):
+                self.advance()
+                guard_toks = self.collect_guard_tokens()
+            if self.peek() is not None and self.peek().text == "->":
+                self.advance()
+            body_toks = self.parse_block_clause_body()
+            func.clauses.append(Clause(pats, guard_toks, body_toks))
+            if self.is_punct(","):
+                self.advance()
+        self.expect_punct("}")
+
+    def parse_param(self):
+        ty = self.parse_type_expr(self.aliases)
+        t = self.peek()
+        if t is not None and t.kind == "ident":
+            nm = self.advance().text
+        else:
+            nm = None
+        return (ty, nm)
+
+
+# ---------------------------------------------------------------------------
+# Body / switch-arm parsing (second phase, from raw token lists)
+# ---------------------------------------------------------------------------
+
+def contains_switch(toks):
+    return any(t.kind == "ident" and t.text == "switch" for t in toks)
+
+
+def parse_body_toplevel(toks):
+    """Parse a body token list which may be a bare expr or `subj switch { arms }`."""
+    if not toks:
+        return UnknownExpr()
+    if toks[0].kind == "ident" and toks[0].text == "var":
+        return UnknownExpr()
+    if contains_switch(toks):
+        return parse_switch_from_tokens(toks)
+    return parse_expr_tokens(toks)
+
+
+def parse_switch_from_tokens(toks):
+    # find 'switch' at depth 0
+    depth = 0
+    sw_idx = None
+    for idx, t in enumerate(toks):
+        if t.text in ("(", "{", "["):
+            depth += 1
+        elif t.text in (")", "}", "]"):
+            depth -= 1
+        elif depth == 0 and t.kind == "ident" and t.text == "switch":
+            sw_idx = idx
+            break
+    if sw_idx is None:
+        return parse_expr_tokens(toks)
+    subj_toks = toks[:sw_idx]
+    rest = toks[sw_idx + 1:]
+    if not rest or rest[0].text != "{":
+        return UnknownExpr()
+    depth = 0
+    end_idx = None
+    for idx, t in enumerate(rest):
+        if t.text == "{":
+            depth += 1
+        elif t.text == "}":
+            depth -= 1
+            if depth == 0:
+                end_idx = idx
+                break
+    if end_idx is None:
+        return UnknownExpr()
+    body_toks = rest[1:end_idx]
+    arms = parse_arms(body_toks)
+    subject = parse_expr_tokens(subj_toks) if subj_toks else UnknownExpr()
+    return SwitchExpr(subject, arms)
+
+
+def parse_arms(toks):
+    arms_raw = []
+    depth = 0
+    cur = []
+    for t in toks:
+        if t.text in ("(", "{", "["):
+            depth += 1
+        elif t.text in (")", "}", "]"):
+            depth -= 1
+        if depth == 0 and t.text == ",":
+            arms_raw.append(cur)
+            cur = []
+        else:
+            cur.append(t)
+    if cur:
+        arms_raw.append(cur)
+
+    arms = []
+    for atoks in arms_raw:
+        if not atoks:
+            continue
+        p = Parser(atoks)
+        try:
+            pattern = p.parse_pattern()
+        except ParseError:
+            pattern = UnknownPat()
+        guard_toks = None
+        if p.is_ident("when"):
+            p.advance()
+            try:
+                guard_toks = p.collect_guard_tokens()
+            except ParseError:
+                guard_toks = []
+        if p.peek() is not None and p.peek().text == "=>":
+            p.advance()
+        body_toks = p.toks[p.i:]
+        arms.append(Arm(pattern, guard_toks, body_toks))
+    return arms
+
+
+# ---------------------------------------------------------------------------
+# Type helpers
+# ---------------------------------------------------------------------------
+
+def is_closed(t):
+    if t == ("prim", "bool"):
+        return True
+    if t[0] == "atomunion":
+        return True
+    if t[0] == "tuple":
+        return all(is_closed(c) for c in t[1])
+    if t[0] == "recordunion":
+        return True
+    if t[0] == "reclit":
+        kind_ty = t[1].get("Kind")
+        return kind_ty is not None and kind_ty[0] == "atomunion"
+    return False
+
+
+def all_members(t):
+    if t == ("prim", "bool"):
+        return [True, False]
+    if t[0] == "atomunion":
+        return sorted(t[1])
+    if t[0] == "tuple":
+        comp_members = [all_members(c) for c in t[1]]
+        return [tuple(x) for x in itertools.product(*comp_members)]
+    if t[0] == "recordunion":
+        return sorted(t[1])
+    if t[0] == "reclit":
+        return sorted(t[1]["Kind"][1])
+    return []
+
+
+def is_open_prim(t):
+    return t[0] == "prim" and t[1] in ("atom", "string", "term")
+
+
+def is_int_type(t):
+    return t == ("prim", "int")
+
+
+def family(t):
+    if t[0] == "prim":
+        return t[1]
+    if t[0] == "atomunion":
+        return "atom"
+    if t[0] == "atomlit":
+        return "atom"
+    if t[0] == "tuple":
+        return "tuple"
+    if t[0] == "list":
+        return "list"
+    if t[0] == "set":
+        return "set"
+    if t[0] == "map":
+        return "map"
+    if t[0] == "record":
+        return "record:" + t[1]
+    if t[0] == "recordunion":
+        return "record"
+    if t[0] == "reclit":
+        return "reclit"
+    return "unknown"
+
+
+def types_compatible(expr_type, declared_type):
+    """Return True (ok), False (confirmed mismatch), or None (uncertain -> ok)."""
+    if declared_type[0] == "unknown" or expr_type[0] == "unknown":
+        return None
+    if declared_type == ("prim", "term"):
+        return True
+    if expr_type == ("prim", "term"):
+        return None
+    if expr_type[0] == "atomlit":
+        name_val = expr_type[1]
+        if declared_type[0] == "atomunion":
+            return name_val in declared_type[1]
+        if declared_type == ("prim", "atom"):
+            return True
+        return False
+    if declared_type[0] == "atomunion":
+        if expr_type[0] == "atomunion":
+            return True
+        if expr_type == ("prim", "atom"):
+            return None
+        return False
+    fe = family(expr_type)
+    fd = family(declared_type)
+    if fe == "unknown" or fd == "unknown":
+        return None
+    if fe == fd:
+        return True
+    return False
+
+
+# ---------------------------------------------------------------------------
+# Pattern membership / bindings
+# ---------------------------------------------------------------------------
+
+def is_member(pat, t):
+    if isinstance(pat, (Wildcard, BareName, UnknownPat, EqPat, RelPat, RangePat)):
+        return True
+    if isinstance(pat, AtomLit):
+        if t[0] == "atomunion":
+            return pat.name in t[1]
+        if t == ("prim", "atom") or t == ("prim", "term") or t[0] == "unknown":
+            return True
+        return False
+    if isinstance(pat, BoolLit):
+        if t == ("prim", "bool") or t == ("prim", "term") or t[0] == "unknown":
+            return True
+        return False
+    if isinstance(pat, IntLit):
+        if t == ("prim", "int") or t == ("prim", "term") or t[0] == "unknown":
+            return True
+        return False
+    if isinstance(pat, StrLit):
+        if t == ("prim", "string") or t == ("prim", "term") or t[0] == "unknown":
+            return True
+        return False
+    if isinstance(pat, TuplePat):
+        if t[0] == "tuple":
+            if len(pat.items) != len(t[1]):
+                return False
+            return all(is_member(sub, ct) for sub, ct in zip(pat.items, t[1]))
+        if t == ("prim", "term") or t[0] == "unknown":
+            return True
+        return False
+    if isinstance(pat, ListPat):
+        if t[0] == "list":
+            return True
+        if t == ("prim", "term") or t[0] == "unknown":
+            return True
+        return False
+    if isinstance(pat, RecordTagPat):
+        if t[0] == "recordunion":
+            return pat.typename in t[1]
+        if t[0] == "record":
+            return pat.typename == t[1]
+        if t == ("prim", "term") or t[0] == "unknown":
+            return True
+        return False
+    if isinstance(pat, RecordFieldPat):
+        if t[0] == "reclit":
+            for fname, subpat in pat.fields.items():
+                fty = t[1].get(fname)
+                if fty is not None and is_member(subpat, fty) is False:
+                    return False
+            return True
+        if t[0] == "record":
+            return True
+        if t == ("prim", "term") or t[0] == "unknown":
+            return True
+        return False
+    return True
+
+
+def collect_bindings(pat, slot_type):
+    out = []
+    if isinstance(pat, BareName):
+        out.append((pat.name, slot_type))
+    elif isinstance(pat, TuplePat):
+        if slot_type[0] == "tuple" and len(slot_type[1]) == len(pat.items):
+            comps = slot_type[1]
+        else:
+            comps = [("unknown",)] * len(pat.items)
+        for sub, ct in zip(pat.items, comps):
+            out.extend(collect_bindings(sub, ct))
+    elif isinstance(pat, ListPat):
+        elem_ty = slot_type[1] if slot_type[0] == "list" else ("unknown",)
+        for sub in pat.items:
+            out.extend(collect_bindings(sub, elem_ty))
+        if isinstance(pat.rest, tuple) and pat.rest[0] == "bind":
+            rest_ty = slot_type if slot_type[0] == "list" else ("list", elem_ty)
+            out.append((pat.rest[1], rest_ty))
+    elif isinstance(pat, RecordTagPat):
+        out.append((pat.bindname, ("record", pat.typename)))
+    elif isinstance(pat, RecordFieldPat):
+        field_types = slot_type[1] if slot_type[0] == "reclit" else {}
+        for fname, subpat in pat.fields.items():
+            fty = field_types.get(fname, ("unknown",))
+            out.extend(collect_bindings(subpat, fty))
+    return out
+
+
+def collect_eqpat_names(pat):
+    names = []
+    if isinstance(pat, EqPat):
+        names.append(pat.name)
+    elif isinstance(pat, TuplePat):
+        for s in pat.items:
+            names.extend(collect_eqpat_names(s))
+    elif isinstance(pat, ListPat):
+        for s in pat.items:
+            names.extend(collect_eqpat_names(s))
+    elif isinstance(pat, RecordFieldPat):
+        for s in pat.fields.values():
+            names.extend(collect_eqpat_names(s))
+    return names
+
+
+def pattern_key(pat):
+    if isinstance(pat, AtomLit):
+        return ("atom", pat.name)
+    if isinstance(pat, BoolLit):
+        return ("bool", pat.v)
+    if isinstance(pat, IntLit):
+        return ("int", pat.v)
+    if isinstance(pat, StrLit):
+        return ("str", pat.v)
+    if isinstance(pat, TuplePat):
+        subkeys = [pattern_key(s) for s in pat.items]
+        if any(k is None for k in subkeys):
+            return None
+        return ("tuple", tuple(subkeys))
+    if isinstance(pat, RecordTagPat):
+        return ("recordtag", pat.typename)
+    return None
+
+
+def pattern_closed_value(pat):
+    if isinstance(pat, AtomLit):
+        return {pat.name}
+    if isinstance(pat, BoolLit):
+        return {pat.v}
+    if isinstance(pat, IntLit):
+        return {pat.v}
+    if isinstance(pat, StrLit):
+        return {pat.v}
+    return None
+
+
+def expand_tuple_pattern(pat, t):
+    comps = t[1]
+    slot_sets = []
+    for sub, ct in zip(pat.items, comps):
+        if isinstance(sub, (Wildcard, BareName)):
+            slot_sets.append(all_members(ct))
+        elif isinstance(sub, TuplePat) and ct[0] == "tuple":
+            slot_sets.append(expand_tuple_pattern(sub, ct))
+        else:
+            v = pattern_closed_value(sub)
+            if v is None:
+                return None
+            slot_sets.append(list(v))
+    return [tuple(c) for c in itertools.product(*slot_sets)]
+
+
+def expand_pattern_values(pattern, t):
+    if isinstance(pattern, TuplePat) and t[0] == "tuple":
+        return expand_tuple_pattern(pattern, t)
+    if isinstance(pattern, RecordTagPat) and t[0] == "recordunion":
+        return {pattern.typename} if pattern.typename in t[1] else None
+    if isinstance(pattern, RecordFieldPat) and t[0] == "reclit":
+        kind_field = pattern.fields.get("Kind")
+        if isinstance(kind_field, AtomLit):
+            return {kind_field.name}
+        return None
+    v = pattern_closed_value(pattern)
+    return v
+
+
+# ---------------------------------------------------------------------------
+# Interval helpers (for int exhaustiveness)
+# ---------------------------------------------------------------------------
+
+NEG_INF = float("-inf")
+POS_INF = float("inf")
+
+
+def rel_to_interval(op, val):
+    if op == ">":
+        return (val + 1, POS_INF)
+    if op == ">=":
+        return (val, POS_INF)
+    if op == "<":
+        return (NEG_INF, val - 1)
+    if op == "<=":
+        return (NEG_INF, val)
+    return None
+
+
+def pattern_interval(pattern):
+    if isinstance(pattern, RelPat):
+        return rel_to_interval(pattern.op, pattern.val)
+    if isinstance(pattern, RangePat):
+        iv1 = rel_to_interval(pattern.op1, pattern.val1)
+        iv2 = rel_to_interval(pattern.op2, pattern.val2)
+        return intersect(iv1, iv2)
+    return None
+
+
+def intersect(a, b):
+    if a is None or b is None:
+        return None
+    if a == "EMPTY" or b == "EMPTY":
+        return "EMPTY"
+    lo = max(a[0], b[0])
+    hi = min(a[1], b[1])
+    if lo > hi:
+        return "EMPTY"
+    return (lo, hi)
+
+
+def merge_intervals(intervals):
+    ivs = sorted(iv for iv in intervals if iv is not None and iv != "EMPTY")
+    if not ivs:
+        return []
+    merged = [list(ivs[0])]
+    for lo, hi in ivs[1:]:
+        if lo <= merged[-1][1] + 1:
+            merged[-1][1] = max(merged[-1][1], hi)
+        else:
+            merged.append([lo, hi])
+    return [tuple(x) for x in merged]
+
+
+def intervals_cover_all(ivs):
+    m = merge_intervals(ivs)
+    return len(m) == 1 and m[0][0] == NEG_INF and m[0][1] == POS_INF
+
+
+def interval_subset_of(iv, ivs):
+    if iv is None or iv == "EMPTY":
+        return False
+    for lo, hi in merge_intervals(ivs):
+        if lo <= iv[0] and iv[1] <= hi:
+            return True
+    return False
+
+
+# ---------------------------------------------------------------------------
+# Guard analysis
+# ---------------------------------------------------------------------------
+
+def split_guard_or(toks):
+    depth = 0
+    groups = [[]]
+    for t in toks:
+        if t.text in ("(", "{", "["):
+            depth += 1
+            groups[-1].append(t)
+        elif t.text in (")", "}", "]"):
+            depth -= 1
+            groups[-1].append(t)
+        elif depth == 0 and t.kind == "ident" and t.text == "or":
+            groups.append([])
+        else:
+            groups[-1].append(t)
+    return groups
+
+
+def split_guard_and(toks):
+    depth = 0
+    groups = [[]]
+    for t in toks:
+        if t.text in ("(", "{", "["):
+            depth += 1
+            groups[-1].append(t)
+        elif t.text in (")", "}", "]"):
+            depth -= 1
+            groups[-1].append(t)
+        elif depth == 0 and t.kind == "ident" and t.text == "and":
+            groups.append([])
+        else:
+            groups[-1].append(t)
+    return groups
+
+
+def normalize_compare(expr):
+    l, op, r = expr.left, expr.op, expr.right
+    if isinstance(l, IdentExpr) and isinstance(r, IntExpr):
+        return l.name, op, r.v
+    if isinstance(r, IdentExpr) and isinstance(l, IntExpr):
+        flip = {">": "<", "<": ">", ">=": "<=", "<=": ">=", "==": "==", "!=": "!="}
+        return r.name, flip[op], l.v
+    return None, None, None
+
+
+def analyze_guard(guard_toks):
+    """status in {'none','empty','interval','unreadable'}."""
+    if guard_toks is None:
+        return {"status": "none"}
+    if not guard_toks:
+        return {"status": "unreadable"}
+    or_groups = split_guard_or(guard_toks)
+    all_intervals = []
+    common_var = None
+    for grp in or_groups:
+        and_conds = split_guard_and(grp)
+        cur = (NEG_INF, POS_INF)
+        group_var = None
+        ok = True
+        for ctoks in and_conds:
+            if not ctoks:
+                ok = False
+                break
+            ep = ExprParser(ctoks)
+            try:
+                expr = ep.parse_expr()
+            except ParseError:
+                ok = False
+                break
+            if ep.i != len(ep.toks) or not isinstance(expr, CompareExpr):
+                ok = False
+                break
+            var, op, val = normalize_compare(expr)
+            if var is None or op in ("==", "!="):
+                ok = False
+                break
+            if group_var is None:
+                group_var = var
+            elif group_var != var:
+                ok = False
+                break
+            iv = rel_to_interval(op, val)
+            cur = intersect(cur, iv)
+            if cur == "EMPTY":
+                break
+        if not ok:
+            return {"status": "unreadable"}
+        if common_var is None:
+            common_var = group_var
+        elif common_var != group_var:
+            return {"status": "unreadable"}
+        if cur != "EMPTY":
+            all_intervals.append(cur)
+    if not all_intervals:
+        return {"status": "empty", "var": common_var}
+    return {"status": "interval", "var": common_var, "intervals": merge_intervals(all_intervals)}
+
+
+# ---------------------------------------------------------------------------
+# Checker
+# ---------------------------------------------------------------------------
+
+class Checker:
+    def __init__(self, funcs, aliases, records):
+        self.funcs = funcs
+        self.aliases = aliases
+        self.records = records
+        self.diags = set()
+
+    def infer_type(self, expr, scope):
+        if isinstance(expr, AtomExpr):
+            return ("atomlit", expr.name)
+        if isinstance(expr, BoolExpr):
+            return ("prim", "bool")
+        if isinstance(expr, IntExpr):
+            return ("prim", "int")
+        if isinstance(expr, StrExpr):
+            return ("prim", "string")
+        if isinstance(expr, IdentExpr):
+            return scope.get(expr.name, ("unknown",))
+        if isinstance(expr, FieldAccessExpr):
+            base_ty = self.infer_type(expr.base, scope)
+            if base_ty[0] == "record":
+                return self.records.get(base_ty[1], {}).get(expr.field, ("unknown",))
+            if base_ty[0] == "reclit":
+                return base_ty[1].get(expr.field, ("unknown",))
+            return ("unknown",)
+        if isinstance(expr, CompareExpr):
+            return ("prim", "bool")
+        if isinstance(expr, CallExpr):
+            f = self.funcs.get(expr.name)
+            if f is not None:
+                return f.ret_type
+            return ("unknown",)
+        if isinstance(expr, TupleExpr):
+            return ("tuple", tuple(self.infer_type(e, scope) for e in expr.items))
+        return ("unknown",)
+
+    def check_expr(self, expr, scope):
+        if isinstance(expr, IdentExpr):
+            if expr.name not in scope:
+                self.diags.add("unbound_variable")
+            return
+        if isinstance(expr, FieldAccessExpr):
+            self.check_expr(expr.base, scope)
+            return
+        if isinstance(expr, CallExpr):
+            f = self.funcs.get(expr.name)
+            if f is not None:
+                for idx, arg in enumerate(expr.args):
+                    if idx < len(f.params):
+                        decl_ty = f.params[idx][0]
+                        arg_ty = self.infer_type(arg, scope)
+                        ok = types_compatible(arg_ty, decl_ty)
+                        if ok is False:
+                            self.diags.add("arg_not_accepted")
+            for a in expr.args:
+                self.check_expr(a, scope)
+            return
+        if isinstance(expr, CompareExpr):
+            self.check_expr(expr.left, scope)
+            self.check_expr(expr.right, scope)
+            return
+        if isinstance(expr, TupleExpr):
+            for e in expr.items:
+                self.check_expr(e, scope)
+            return
+        # literals / unknown: nothing to do
+
+    def process_body(self, body_expr, scope, ret_type):
+        if isinstance(body_expr, SwitchExpr):
+            self.process_switch(body_expr, scope, ret_type)
+            return
+        if isinstance(body_expr, UnknownExpr):
+            return
+        self.check_expr(body_expr, scope)
+        expr_ty = self.infer_type(body_expr, scope)
+        ok = types_compatible(expr_ty, ret_type)
+        if ok is False:
+            self.diags.add("return_not_declared")
+
+    def process_switch(self, sw, outer_scope, ret_type):
+        subject_type = self.infer_type(sw.subject, outer_scope)
+        self.check_expr(sw.subject, outer_scope)
+
+        closed = is_closed(subject_type)
+        open_int = is_int_type(subject_type)
+        is_list_ty = subject_type[0] == "list"
+        open_other = is_open_prim(subject_type)
+
+        covered_members = set()
+        covered_intervals = []
+        list_exact_covered = set()
+        list_open_from = None
+        fully_covered = False
+        seen_keys = set()
+
+        armset_diags = set()
+        ub_before = "unbound_variable" in self.diags
+        reb_before = "rebinding" in self.diags
+
+        for arm in sw.arms:
+            pattern = arm.pattern
+
+            if arm.guard_tokens is not None and contains_switch(arm.guard_tokens):
+                self.diags.add("switch_in_guard")
+
+            is_wild = isinstance(pattern, (Wildcard, UnknownPat, BareName))
+
+            bindings = collect_bindings(pattern, subject_type)
+            arm_scope = dict(outer_scope)
+            arm_scope.update(bindings)
+
+            seen_in_arm = set()
+            has_rebind = False
+            for nm, _ty in bindings:
+                if nm in outer_scope or nm in seen_in_arm:
+                    has_rebind = True
+                seen_in_arm.add(nm)
+            if has_rebind:
+                self.diags.add("rebinding")
+
+            all_names_in_scope = set(outer_scope) | {nm for nm, _ in bindings}
+            for eqname in collect_eqpat_names(pattern):
+                if eqname not in all_names_in_scope:
+                    self.diags.add("unbound_variable")
+
+            # Step 1: membership check (skip for wildcard/relational: trivial members)
+            member_ok = True
+            if not is_wild and not isinstance(pattern, (RelPat, RangePat)):
+                member_ok = is_member(pattern, subject_type)
+
+            if not member_ok:
+                armset_diags.add("vacuous_arm")
+                self.process_body(parse_body_toplevel(arm.body), arm_scope, ret_type)
+                continue
+
+            # Step 2: guard satisfiability
+            ginfo = analyze_guard(arm.guard_tokens)
+
+            if ginfo["status"] == "empty":
+                armset_diags.add("unsatisfiable_arm_guard")
+                self.process_body(parse_body_toplevel(arm.body), arm_scope, ret_type)
+                continue
+
+            # Step 3: reachability + credit
+            pat_iv = pattern_interval(pattern)
+            if pat_iv is None and is_wild:
+                pat_iv = (NEG_INF, POS_INF)
+
+            if ginfo["status"] == "interval":
+                guard_ivs = ginfo["intervals"]
+                if pat_iv is not None:
+                    credit_ivs = []
+                    for g in guard_ivs:
+                        iv = intersect(pat_iv, g)
+                        if iv not in (None, "EMPTY"):
+                            credit_ivs.append(iv)
+                else:
+                    credit_ivs = list(guard_ivs)
+                reach_ivs = credit_ivs
+            elif ginfo["status"] == "none":
+                credit_ivs = [pat_iv] if pat_iv is not None else []
+                reach_ivs = credit_ivs
+            else:  # unreadable guard: judged on pattern alone for reachability; credits nothing
+                credit_ivs = []
+                reach_ivs = [pat_iv] if pat_iv is not None else []
+
+            reachable = True
+            if open_int or isinstance(pattern, (RelPat, RangePat)):
+                if fully_covered:
+                    reachable = False
+                elif reach_ivs and all(interval_subset_of(iv, covered_intervals) for iv in reach_ivs):
+                    reachable = False
+            elif closed:
+                if fully_covered:
+                    reachable = False
+                elif not is_wild:
+                    vals = expand_pattern_values(pattern, subject_type)
+                    if vals is not None and set(vals).issubset(covered_members):
+                        reachable = False
+            elif is_list_ty:
+                if fully_covered:
+                    reachable = False
+                elif isinstance(pattern, ListPat):
+                    if pattern.rest is None:
+                        L = len(pattern.items)
+                        if L in list_exact_covered or (list_open_from is not None and L >= list_open_from):
+                            reachable = False
+                    else:
+                        k = len(pattern.items)
+                        if list_open_from is not None and list_open_from <= k:
+                            reachable = False
+            else:  # open_other (atom/string/term) or a type we don't model
+                if fully_covered:
+                    reachable = False
+                else:
+                    key = pattern_key(pattern)
+                    if key is not None and key in seen_keys:
+                        reachable = False
+
+            if not reachable:
+                armset_diags.add("unreachable_arm")
+
+            # union credit into coverage state
+            if is_wild and ginfo["status"] == "none":
+                fully_covered = True
+            else:
+                if open_int or isinstance(pattern, (RelPat, RangePat)):
+                    if credit_ivs:
+                        covered_intervals.extend(credit_ivs)
+                        if intervals_cover_all(covered_intervals):
+                            fully_covered = True
+                elif closed:
+                    if not is_wild:
+                        vals = expand_pattern_values(pattern, subject_type)
+                        if vals is not None:
+                            covered_members.update(vals)
+                    if set(all_members(subject_type)).issubset(covered_members):
+                        fully_covered = True
+                elif is_list_ty:
+                    if isinstance(pattern, ListPat):
+                        generic_prefix = all(isinstance(it, (Wildcard, BareName)) for it in pattern.items)
+                        if generic_prefix:
+                            if pattern.rest is None:
+                                list_exact_covered.add(len(pattern.items))
+                            else:
+                                k = len(pattern.items)
+                                if list_open_from is None or k < list_open_from:
+                                    list_open_from = k
+                    if list_open_from is not None and all(i in list_exact_covered for i in range(list_open_from)):
+                        fully_covered = True
+                else:
+                    key = pattern_key(pattern)
+                    if key is not None:
+                        seen_keys.add(key)
+
+            self.process_body(parse_body_toplevel(arm.body), arm_scope, ret_type)
+
+        if not fully_covered:
+            if open_int:
+                if not intervals_cover_all(covered_intervals):
+                    armset_diags.add("switch_inexhaustive")
+            elif closed:
+                if not set(all_members(subject_type)).issubset(covered_members):
+                    armset_diags.add("switch_inexhaustive")
+            elif is_list_ty:
+                armset_diags.add("switch_inexhaustive")
+            elif open_other:
+                armset_diags.add("switch_inexhaustive")
+            # a type we don't model (set/map/unresolved alias/...): don't guess
+
+        ub_now = "unbound_variable" in self.diags and not ub_before
+        reb_now = "rebinding" in self.diags and not reb_before
+        if not (ub_now or reb_now):
+            self.diags |= armset_diags
+
+
+# ---------------------------------------------------------------------------
+# Driver
+# ---------------------------------------------------------------------------
+
+def run(path):
+    with open(path, "r") as fh:
+        src = fh.read()
+    toks = tokenize(src)
+    mp = ModuleParser(toks)
+    mp.parse_module()
+
+    checker = Checker(mp.funcs, mp.aliases, mp.records)
+
+    for fname, func in mp.funcs.items():
+        for clause in func.clauses:
+            scope = {}
+            seen_names = {}
+            for (ptype, _pname), pat in zip(func.params, clause.patterns):
+                for nm, ty in collect_bindings(pat, ptype):
+                    if nm in seen_names:
+                        checker.diags.add("rebinding")
+                    seen_names[nm] = True
+                    scope[nm] = ty
+
+            for (ptype, _pname), pat in zip(func.params, clause.patterns):
+                for eqname in collect_eqpat_names(pat):
+                    if eqname not in scope:
+                        checker.diags.add("unbound_variable")
+
+            guard_toks = clause.guard_tokens
+            if guard_toks is not None and contains_switch(guard_toks):
+                checker.diags.add("switch_in_guard")
+
+            body_expr = parse_body_toplevel(clause.body)
+            checker.process_body(body_expr, scope, func.ret_type)
+
+    for tag in sorted(checker.diags):
+        print(tag)
+
+
+def main():
+    if len(sys.argv) < 2:
+        sys.exit(1)
+    try:
+        run(sys.argv[1])
+    except Exception:
+        # uncertainty: never crash into partial/garbage output
+        pass
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,863 @@
+#!/usr/bin/env python3
+# switchcheck: prints the diagnostic tags the switch checker would report for
+# one .bs file. One tag per line, nothing else. A well-formed file prints nothing.
+#
+# Structure: split the file into top-level chunks (a line starting in column 0
+# opens a chunk; indented lines and a closing brace belong to the chunk above),
+# parse each chunk into items, then analyse every clause. Anything the parser
+# or analyser does not understand is skipped rather than guessed at.
+import itertools
+import operator
+import re
+import sys
+
+OTHER = '\x00other'
+CMP_OPS = ('==', '!=', '<', '>', '<=', '>=')
+OPS = {'==': operator.eq, '!=': operator.ne, '<': operator.lt,
+       '>': operator.gt, '<=': operator.le, '>=': operator.ge}
+FLIP = {'<': '>', '>': '<', '<=': '>=', '>=': '<=', '==': '==', '!=': '!='}
+PREC = {'or': 1, 'and': 2, '==': 3, '!=': 3, '<': 3, '>': 3, '<=': 3, '>=': 3,
+        '+': 4, '-': 4, '*': 5, '/': 5}
+KEYWORDS = {'switch', 'when', 'and', 'or', 'true', 'false', 'public', 'private',
+            'type', 'record', 'module', 'var', 'for', 'in'}
+
+TOKEN_RE = re.compile(r'''
+    (?P<ws>\s+|//[^\n]*)
+  | (?P<str>"(?:[^"\\\n]|\\.)*")
+  | (?P<atom>:[A-Za-z_][A-Za-z0-9_]*)
+  | (?P<num>[0-9]+)
+  | (?P<id>[A-Za-z_][A-Za-z0-9_]*)
+  | (?P<op>->|=>|==|!=|<=|>=|\.\.|[(){}\[\],.:|<>+\-*/=])
+''', re.X)
+
+
+class Unsupported(Exception):
+    """Raised for syntax or types outside the subset this checker understands."""
+
+
+def tokenize(text):
+    toks = []
+    pos = 0
+    while pos < len(text):
+        m = TOKEN_RE.match(text, pos)
+        if not m:
+            raise Unsupported('bad character')
+        pos = m.end()
+        kind = m.lastgroup
+        if kind == 'ws':
+            continue
+        val = m.group(kind)
+        if kind == 'str':
+            val = val[1:-1]
+        elif kind == 'atom':
+            val = val[1:]
+        toks.append((kind, val))
+    toks.append(('eof', None))
+    return toks
+
+
+class Parser:
+    def __init__(self, text):
+        self.toks = tokenize(text)
+        self.i = 0
+
+    def peek(self, k=0):
+        return self.toks[min(self.i + k, len(self.toks) - 1)]
+
+    def advance(self):
+        t = self.toks[self.i]
+        if t[0] == 'eof':
+            raise Unsupported('unexpected end')
+        self.i += 1
+        return t
+
+    def at(self, kind, val=None, k=0):
+        t = self.peek(k)
+        return t[0] == kind and (val is None or t[1] == val)
+
+    def at_op(self, val, k=0):
+        return self.at('op', val, k)
+
+    def at_id(self, val, k=0):
+        return self.at('id', val, k)
+
+    def expect(self, kind, val=None):
+        if not self.at(kind, val):
+            raise Unsupported('expected %s' % (val or kind))
+        return self.advance()
+
+    def expect_eof(self):
+        if not self.at('eof'):
+            raise Unsupported('trailing tokens')
+
+    def parse_list(self, close, fn):
+        items = []
+        if self.at_op(close):
+            self.advance()
+            return items
+        while True:
+            items.append(fn())
+            if self.at_op(','):
+                self.advance()
+                continue
+            self.expect('op', close)
+            return items
+
+    # ---- types -----------------------------------------------------------
+    def parse_type(self):
+        members = [self.parse_type_primary()]
+        while self.at_op('|'):
+            self.advance()
+            members.append(self.parse_type_primary())
+        return members[0] if len(members) == 1 else ('union', members)
+
+    def parse_type_primary(self):
+        t = self.peek()
+        if t[0] == 'atom':
+            self.advance()
+            return ('atomlit', t[1])
+        if t == ('op', '('):
+            self.advance()
+            items = self.parse_list(')', self.parse_type)
+            if len(items) < 2:
+                raise Unsupported('paren type')
+            return ('tuple', items)
+        if t[0] == 'id' and t[1] not in KEYWORDS:
+            self.advance()
+            if self.at_op('<'):
+                raise Unsupported('generic type')
+            return ('named', t[1])
+        raise Unsupported('type')
+
+    def parse_typed_params(self):
+        self.expect('op', '(')
+        out = []
+        if self.at_op(')'):
+            self.advance()
+            return out
+        while True:
+            ty = self.parse_type()
+            name = None
+            if self.at('id') and self.peek()[1] not in KEYWORDS:
+                name = self.advance()[1]
+            out.append((ty, name))
+            if self.at_op(','):
+                self.advance()
+                continue
+            self.expect('op', ')')
+            return out
+
+    # ---- patterns --------------------------------------------------------
+    def parse_param_pats(self):
+        self.expect('op', '(')
+        return self.parse_list(')', self.parse_pattern)
+
+    def parse_rel(self):
+        op = self.advance()[1]
+        sign = 1
+        if self.at_op('-'):
+            self.advance()
+            sign = -1
+        n = self.expect('num')[1]
+        return (op, sign * int(n))
+
+    def parse_pattern(self):
+        t = self.peek()
+        if t == ('id', '_'):
+            self.advance()
+            return ('wild',)
+        if t[0] == 'id' and t[1] in ('true', 'false'):
+            self.advance()
+            return ('lit', 'bool', t[1] == 'true')
+        if t[0] == 'id':
+            if t[1][0].isupper():
+                raise Unsupported('record pattern')
+            if t[1] in KEYWORDS:
+                raise Unsupported('keyword in pattern')
+            self.advance()
+            return ('bind', t[1])
+        if t[0] == 'num' or t == ('op', '-'):
+            sign = 1
+            if t == ('op', '-'):
+                self.advance()
+                sign = -1
+            n = self.expect('num')[1]
+            return ('lit', 'int', sign * int(n))
+        if t[0] == 'atom':
+            self.advance()
+            return ('lit', 'atom', t[1])
+        if t[0] == 'str':
+            self.advance()
+            return ('lit', 'str', t[1])
+        if t == ('op', '('):
+            self.advance()
+            items = self.parse_list(')', self.parse_pattern)
+            if not items:
+                raise Unsupported('empty pattern')
+            return items[0] if len(items) == 1 else ('tuple', items)
+        if t[0] == 'op' and t[1] in ('<', '>', '<=', '>='):
+            rels = [self.parse_rel()]
+            while self.at_id('and') and self.peek(1)[0] == 'op' and \
+                    self.peek(1)[1] in ('<', '>', '<=', '>='):
+                self.advance()
+                rels.append(self.parse_rel())
+            return ('rel', rels)
+        if t == ('op', '=='):
+            self.advance()
+            name = self.expect('id')[1]
+            return ('eq', name)
+        raise Unsupported('pattern')
+
+    # ---- expressions -----------------------------------------------------
+    def parse_expr(self):
+        left = self.parse_bin(1)
+        while self.at_id('switch'):
+            self.advance()
+            self.expect('op', '{')
+            arms = self.parse_arms()
+            self.expect('op', '}')
+            left = ('switch', left, arms)
+        return left
+
+    def parse_bin(self, minp):
+        left = self.parse_primary()
+        while True:
+            t = self.peek()
+            op = t[1] if t[0] in ('op', 'id') else None
+            if op not in PREC or PREC[op] < minp:
+                break
+            self.advance()
+            right = self.parse_bin(PREC[op] + 1)
+            left = ('bin', op, left, right)
+        return left
+
+    def parse_primary(self):
+        t = self.peek()
+        if t[0] == 'num':
+            self.advance()
+            return ('int', int(t[1]))
+        if t == ('op', '-'):
+            self.advance()
+            return ('int', -int(self.expect('num')[1]))
+        if t[0] == 'atom':
+            self.advance()
+            return ('atomlit', t[1])
+        if t[0] == 'str':
+            self.advance()
+            return ('strlit', t[1])
+        if t[0] == 'id':
+            if t[1] in ('true', 'false'):
+                self.advance()
+                return ('boollit', t[1] == 'true')
+            if t[1] in KEYWORDS:
+                raise Unsupported('keyword in expression')
+            self.advance()
+            if self.at_op('.'):
+                raise Unsupported('qualified name')
+            if self.at_op('('):
+                self.advance()
+                args = self.parse_list(')', self.parse_expr)
+                return ('call', t[1], args)
+            return ('name', t[1])
+        if t == ('op', '('):
+            self.advance()
+            items = self.parse_list(')', self.parse_expr)
+            if not items:
+                raise Unsupported('empty parens')
+            return items[0] if len(items) == 1 else ('tuple', items)
+        raise Unsupported('expression')
+
+    def parse_arms(self):
+        arms = []
+        while not self.at_op('}'):
+            pat = self.parse_pattern()
+            guard = None
+            if self.at_id('when'):
+                self.advance()
+                guard = self.parse_expr()
+            self.expect('op', '=>')
+            body = self.parse_expr()
+            arms.append((pat, guard, body))
+            if self.at_op(','):
+                self.advance()
+            elif not self.at_op('}'):
+                raise Unsupported('arm separator')
+        if not arms:
+            raise Unsupported('empty switch')
+        return arms
+
+
+def split_chunks(text):
+    """Group lines into top-level chunks. Column-0 lines open a chunk; indented
+    lines and a closing brace at column 0 continue the chunk above."""
+    chunks = []
+    cur = None
+    for line in text.split('\n'):
+        if not line.strip() or line.lstrip().startswith('//'):
+            continue
+        if line[0] in ' \t' or line.startswith('}'):
+            if cur is None:
+                cur = []
+            cur.append(line)
+        else:
+            if cur is not None:
+                chunks.append(cur)
+            cur = [line]
+    if cur:
+        chunks.append(cur)
+    return ['\n'.join(c) for c in chunks]
+
+
+def parse_chunk(text):
+    """Return the items one chunk declares. Raises Unsupported if any part of
+    the chunk is outside the subset, so that the whole chunk is skipped."""
+    p = Parser(text)
+    t0 = p.peek()
+    if t0 in (('id', 'module'), ('id', 'record')):
+        return []
+    if t0 == ('id', 'type'):
+        p.advance()
+        name = p.expect('id')[1]
+        p.expect('op', '=')
+        ty = p.parse_type()
+        p.expect_eof()
+        return [('type', name, ty)]
+    if t0[0] == 'id' and p.at_op('(', 1):
+        name = p.advance()[1]
+        pats = p.parse_param_pats()
+        guard = None
+        if p.at_id('when'):
+            p.advance()
+            guard = p.parse_expr()
+        p.expect('op', '->')
+        body = p.parse_expr()
+        p.expect_eof()
+        return [('clause', name, pats, guard, body)]
+
+    # Signature, optionally with a one-line body or a block of clauses.
+    if t0 in (('id', 'public'), ('id', 'private')):
+        p.advance()
+    ret = p.parse_type()
+    name = p.expect('id')[1]
+    params = p.parse_typed_params()
+    items = [('sig', name, params, ret)]
+    if p.at_op('->'):
+        p.advance()
+        body = p.parse_expr()
+        p.expect_eof()
+        pats = []
+        for _, pname in params:
+            if pname is None:
+                raise Unsupported('unnamed parameter')
+            pats.append(('bind', pname))
+        items.append(('clause', name, pats, None, body))
+    elif p.at_op('{'):
+        p.advance()
+        while not p.at_op('}'):
+            pats = p.parse_param_pats()
+            guard = None
+            if p.at_id('when'):
+                p.advance()
+                guard = p.parse_expr()
+            p.expect('op', '->')
+            body = p.parse_expr()
+            items.append(('clause', name, pats, guard, body))
+            if p.at_op(','):
+                p.advance()
+            elif not p.at_op('}'):
+                raise Unsupported('clause separator')
+        p.advance()
+        p.expect_eof()
+    else:
+        p.expect_eof()
+    return items
+
+
+# ---- types ---------------------------------------------------------------
+# Internal type forms: ('int',), ('bool',), ('string',), ('atom',) (open atom
+# universe), ('atoms', frozenset) (closed set of atoms), ('term',),
+# ('tuple', (types...)), ('union', (types...)). None means unknown.
+
+def normalize(members):
+    flat = []
+    for m in members:
+        if m[0] == 'union':
+            flat.extend(m[1])
+        else:
+            flat.append(m)
+    if any(m[0] == 'term' for m in flat):
+        return ('term',)
+    has_open = any(m[0] == 'atom' for m in flat)
+    atoms = frozenset()
+    for m in flat:
+        if m[0] == 'atoms':
+            atoms = atoms | m[1]
+    res = []
+    if has_open:
+        res.append(('atom',))
+    elif atoms:
+        res.append(('atoms', atoms))
+    for m in flat:
+        if m[0] not in ('atom', 'atoms') and m not in res:
+            res.append(m)
+    if len(res) == 1:
+        return res[0]
+    return ('union', tuple(res))
+
+
+def resolve_type(ty, aliases, depth=0):
+    if depth > 20:
+        raise Unsupported('alias depth')
+    k = ty[0]
+    if k == 'atomlit':
+        return ('atoms', frozenset([ty[1]]))
+    if k == 'tuple':
+        return ('tuple', tuple(resolve_type(x, aliases, depth + 1) for x in ty[1]))
+    if k == 'union':
+        return normalize([resolve_type(m, aliases, depth + 1) for m in ty[1]])
+    if k == 'named':
+        n = ty[1]
+        builtin = {'int': ('int',), 'bool': ('bool',), 'string': ('string',),
+                   'atom': ('atom',), 'term': ('term',)}
+        if n in builtin:
+            return builtin[n]
+        if n in aliases:
+            return resolve_type(aliases[n], aliases, depth + 1)
+    raise Unsupported('type %s' % (ty,))
+
+
+def sub(v, d):
+    """Is every value of type v a value of type d? Unknown types count as yes."""
+    if v is None or d is None:
+        return True
+    if d[0] == 'term':
+        return True
+    if v[0] == 'union':
+        return all(sub(m, d) for m in v[1])
+    if d[0] == 'union':
+        return any(sub(v, m) for m in d[1])
+    if v[0] == 'term':
+        return False
+    if v[0] == 'atoms':
+        if d[0] == 'atom':
+            return True
+        return d[0] == 'atoms' and v[1] <= d[1]
+    if v[0] == 'tuple':
+        return (d[0] == 'tuple' and len(v[1]) == len(d[1]) and
+                all(sub(a, b) for a, b in zip(v[1], d[1])))
+    return v[0] == d[0]
+
+
+def binders(p):
+    k = p[0]
+    if k == 'bind':
+        return [p[1]]
+    if k == 'tuple':
+        return [n for sp in p[1] for n in binders(sp)]
+    return []
+
+
+def bind_types(p, t, env):
+    k = p[0]
+    if k == 'bind':
+        env[p[1]] = t
+    elif k == 'tuple':
+        if t is not None and t[0] == 'tuple' and len(t[1]) == len(p[1]):
+            for sp, st in zip(p[1], t[1]):
+                bind_types(sp, st, env)
+        else:
+            for n in binders(p):
+                env[n] = None
+
+
+def contains_switch(x):
+    if isinstance(x, tuple):
+        if len(x) == 3 and x[0] == 'switch':
+            return True
+        return any(contains_switch(y) for y in x)
+    if isinstance(x, list):
+        return any(contains_switch(y) for y in x)
+    return False
+
+
+def lit_value(e):
+    k = e[0]
+    if k == 'int':
+        return ('int', e[1])
+    if k == 'atomlit':
+        return ('atom', e[1])
+    if k == 'strlit':
+        return ('str', e[1])
+    if k == 'boollit':
+        return ('bool', e[1])
+    return None
+
+
+def cmp_operands(g):
+    """For a comparison of a bound name with a literal, return (op, name, value)
+    with the name on the left. Anything else is not readable: None."""
+    if g[0] != 'bin' or g[1] not in CMP_OPS:
+        return None
+    l, r = g[2], g[3]
+    if l[0] == 'name' and lit_value(r) is not None:
+        return (g[1], l[1], lit_value(r))
+    if r[0] == 'name' and lit_value(l) is not None:
+        return (FLIP[g[1]], r[1], lit_value(l))
+    return None
+
+
+def guard_readable(g):
+    if g[0] == 'bin' and g[1] in ('and', 'or'):
+        return guard_readable(g[2]) and guard_readable(g[3])
+    return cmp_operands(g) is not None
+
+
+def eval_guard(g, binds):
+    """True, False, or None when the value of the guard is not known."""
+    if g[0] == 'bin' and g[1] in ('and', 'or'):
+        a = eval_guard(g[2], binds)
+        b = eval_guard(g[3], binds)
+        if g[1] == 'and':
+            if a is False or b is False:
+                return False
+            if a is None or b is None:
+                return None
+            return True
+        if a is True or b is True:
+            return True
+        if a is None or b is None:
+            return None
+        return False
+    op, name, lit = cmp_operands(g)
+    v = binds.get(name)
+    if v is None or v[0] != lit[0]:
+        return None
+    if op == '==':
+        return v == lit
+    if op == '!=':
+        return v != lit
+    if v[0] != 'int':
+        return None
+    return OPS[op](v[1], lit[1])
+
+
+class Consts:
+    def __init__(self):
+        self.ints = set()
+        self.atoms = set()
+        self.strs = set()
+        self.arities = set()
+
+
+def collect_consts(arms):
+    C = Consts()
+
+    def pat(p):
+        k = p[0]
+        if k == 'lit':
+            if p[1] == 'int':
+                C.ints.add(p[2])
+            elif p[1] == 'atom':
+                C.atoms.add(p[2])
+            elif p[1] == 'str':
+                C.strs.add(p[2])
+        elif k == 'rel':
+            for _, n in p[1]:
+                C.ints.add(n)
+        elif k == 'tuple':
+            C.arities.add(len(p[1]))
+            for sp in p[1]:
+                pat(sp)
+
+    def expr(e):
+        if not isinstance(e, tuple):
+            return
+        k = e[0]
+        if k == 'int':
+            C.ints.add(e[1])
+        elif k == 'atomlit':
+            C.atoms.add(e[1])
+        elif k == 'strlit':
+            C.strs.add(e[1])
+        elif k == 'bin':
+            expr(e[2])
+            expr(e[3])
+        elif k == 'tuple':
+            for x in e[1]:
+                expr(x)
+        elif k == 'call':
+            for x in e[2]:
+                expr(x)
+
+    for p, g, _ in arms:
+        pat(p)
+        if g is not None:
+            expr(g)
+    return C
+
+
+def reps_of(t, C):
+    """One representative value per class of values of t that the patterns
+    and guards of this switch can tell apart."""
+    k = t[0]
+    if k == 'bool':
+        return [('bool', True), ('bool', False)]
+    if k == 'int':
+        ks = {0}
+        for c in C.ints:
+            ks |= {c - 1, c, c + 1}
+        return [('int', n) for n in sorted(ks)]
+    if k == 'atoms':
+        return [('atom', a) for a in sorted(t[1])]
+    if k == 'atom':
+        return [('atom', a) for a in sorted(C.atoms)] + [('atom', OTHER)]
+    if k == 'string':
+        return [('str', s) for s in sorted(C.strs)] + [('str', OTHER)]
+    if k == 'term':
+        flat = [('other',)] + reps_of(('atom',), C) + reps_of(('int',), C) + \
+            reps_of(('string',), C)
+        out = list(flat)
+        for ar in sorted(C.arities):
+            for combo in itertools.product(flat, repeat=ar):
+                out.append(('tuple', combo))
+        return out
+    if k == 'tuple':
+        return [('tuple', combo) for combo in
+                itertools.product(*[reps_of(x, C) for x in t[1]])]
+    if k == 'union':
+        out = []
+        seen = set()
+        for m in t[1]:
+            for r in reps_of(m, C):
+                if r not in seen:
+                    seen.add(r)
+                    out.append(r)
+        return out
+    raise Unsupported('reps')
+
+
+def match_pat(p, v):
+    """Returns (True | False | '?', bindings). '?' means the match depends on a
+    runtime value (a `== name` pattern)."""
+    k = p[0]
+    if k == 'wild':
+        return True, {}
+    if k == 'bind':
+        return True, {p[1]: v}
+    if k == 'lit':
+        return v == (p[1], p[2]), {}
+    if k == 'rel':
+        return (v[0] == 'int' and all(OPS[op](v[1], n) for op, n in p[1])), {}
+    if k == 'eq':
+        return '?', {}
+    if v[0] != 'tuple' or len(v[1]) != len(p[1]):
+        return False, {}
+    result = True
+    binds = {}
+    for sp, sv in zip(p[1], v[1]):
+        r, b = match_pat(sp, sv)
+        if r is False:
+            return False, {}
+        if r == '?':
+            result = '?'
+        binds.update(b)
+    return result, binds
+
+
+# ---- analysis ------------------------------------------------------------
+
+class Checker:
+    def __init__(self, items, tags):
+        self.tags = tags
+        # Counts name-scope findings (rebinding, unbound_variable). A switch
+        # with one reports only those: the spec's examples each quote a single
+        # diagnostic for the program, so the arm-set checks are not stacked on.
+        self.scope_errors = 0
+        self.aliases = {}
+        self.funcs = {}
+        self.clauses = []
+        for it in items:
+            if it[0] == 'type':
+                self.aliases[it[1]] = it[2]
+        for it in items:
+            if it[0] == 'sig':
+                _, name, params, ret = it
+                self.funcs[(name, len(params))] = (
+                    [self.resolve(t) for t, _ in params], self.resolve(ret))
+            elif it[0] == 'clause':
+                self.clauses.append(it[1:])
+
+    def resolve(self, ty):
+        try:
+            return resolve_type(ty, self.aliases)
+        except Unsupported:
+            return None
+
+    def safe(self, fn, *args):
+        try:
+            fn(*args)
+        except Exception:
+            pass
+
+    def run(self):
+        for name, pats, guard, body in self.clauses:
+            sig = self.funcs.get((name, len(pats)))
+            if sig is None:
+                continue
+            ptypes, ret = sig
+            env = {}
+            for p, t in zip(pats, ptypes):
+                bind_types(p, t, env)
+            if guard is not None:
+                if contains_switch(guard):
+                    self.tags.add('switch_in_guard')
+                else:
+                    self.safe(self.walk, guard, env)
+            self.safe(self.check_tail, body, env, ret)
+
+    def is_function_name(self, n):
+        return any(k[0] == n for k in self.funcs)
+
+    def type_of(self, e, env):
+        k = e[0]
+        if k == 'int':
+            return ('int',)
+        if k == 'atomlit':
+            return ('atoms', frozenset([e[1]]))
+        if k == 'strlit':
+            return ('string',)
+        if k == 'boollit':
+            return ('bool',)
+        if k == 'name':
+            return env.get(e[1])
+        if k == 'call':
+            sig = self.funcs.get((e[1], len(e[2])))
+            return sig[1] if sig else None
+        if k == 'bin':
+            if e[1] in CMP_OPS or e[1] in ('and', 'or'):
+                return ('bool',)
+            if self.type_of(e[2], env) == ('int',) and \
+                    self.type_of(e[3], env) == ('int',):
+                return ('int',)
+            return None
+        if k == 'tuple':
+            ts = [self.type_of(x, env) for x in e[1]]
+            if any(t is None for t in ts):
+                return None
+            return ('tuple', tuple(ts))
+        return None
+
+    def walk(self, e, env):
+        """Non-tail expression: unbound names and argument types."""
+        k = e[0]
+        if k == 'name':
+            n = e[1]
+            if n not in env and n[0].islower() and not self.is_function_name(n):
+                self.scope_errors += 1
+                self.tags.add('unbound_variable')
+        elif k == 'call':
+            for a in e[2]:
+                self.walk(a, env)
+            sig = self.funcs.get((e[1], len(e[2])))
+            if sig is not None:
+                for a, pt in zip(e[2], sig[0]):
+                    at = self.type_of(a, env)
+                    if at is not None and pt is not None and not sub(at, pt):
+                        self.tags.add('arg_not_accepted')
+        elif k == 'bin':
+            self.walk(e[2], env)
+            self.walk(e[3], env)
+        elif k == 'tuple':
+            for x in e[1]:
+                self.walk(x, env)
+        elif k == 'switch':
+            self.analyze_switch(e[1], e[2], env, None)
+
+    def check_tail(self, e, env, ret):
+        """Expression whose value is the function's result."""
+        if e[0] == 'switch':
+            self.analyze_switch(e[1], e[2], env, ret)
+            return
+        self.walk(e, env)
+        if ret is not None:
+            t = self.type_of(e, env)
+            if t is not None and not sub(t, ret):
+                self.tags.add('return_not_declared')
+
+    def analyze_switch(self, subj, arms, env, ret):
+        start = self.scope_errors
+        self.safe(self.walk, subj, env)
+        st = self.type_of(subj, env)
+        for pat, _, _ in arms:
+            if any(n in env for n in binders(pat)):
+                self.scope_errors += 1
+                self.tags.add('rebinding')
+        for pat, guard, body in arms:
+            aenv = dict(env)
+            bind_types(pat, st, aenv)
+            if guard is not None:
+                if contains_switch(guard):
+                    self.tags.add('switch_in_guard')
+                else:
+                    self.safe(self.walk, guard, aenv)
+            self.safe(self.check_tail, body, aenv, ret)
+        if st is not None and self.scope_errors == start:
+            self.safe(self.check_arms, st, arms)
+
+    def check_arms(self, st, arms):
+        C = collect_consts(arms)
+        reps = reps_of(st, C)
+        rows = []
+        for pat, guard, _ in arms:
+            readable = guard is None or guard_readable(guard)
+            row = []
+            for r in reps:
+                m, b = match_pat(pat, r)
+                if guard is None:
+                    g = True
+                elif readable:
+                    g = eval_guard(guard, b)
+                else:
+                    g = None
+                row.append((m, g))
+            rows.append(row)
+        cred = [[m is True and g is True for m, g in row] for row in rows]
+        for i, (pat, guard, _) in enumerate(arms):
+            row = rows[i]
+            has_eq = any(m == '?' for m, _ in row)
+            if not any(m is not False for m, _ in row):
+                self.tags.add('vacuous_arm')
+                continue
+            if guard is not None and guard_readable(guard) and not has_eq and \
+                    all(m is False or g is False for m, g in row):
+                self.tags.add('unsatisfiable_arm_guard')
+                continue
+            if i > 0 and not has_eq and all(
+                    (m is False or g is False) or any(cred[j][k] for j in range(i))
+                    for k, (m, g) in enumerate(row)):
+                self.tags.add('unreachable_arm')
+        if any(not any(cred[j][k] for j in range(len(arms)))
+               for k in range(len(reps))):
+            self.tags.add('switch_inexhaustive')
+
+
+def main(argv):
+    tags = set()
+    try:
+        with open(argv[1], encoding='utf-8') as f:
+            text = f.read()
+        items = []
+        for chunk in split_chunks(text):
+            try:
+                items.extend(parse_chunk(chunk))
+            except Exception:
+                pass
+        Checker(items, tags).run()
+    except Exception:
+        pass
+    for t in sorted(tags):
+        print(t)
+
+
+if __name__ == '__main__':
+    main(sys.argv)
