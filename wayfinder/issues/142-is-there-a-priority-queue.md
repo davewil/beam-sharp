@@ -1,9 +1,9 @@
 # 142 — Is there a collection that hands back its smallest element?
 
 Type: grilling
-Status: claimed — round 3 open, 2026-12-12 — [ENG-1248](https://linear.app/davewil/issue/ENG-1248)
+Status: resolved 2026-12-12 — [ENG-1248](https://linear.app/davewil/issue/ENG-1248)
 Raised 2026-12-12 by David, after [AoC 2026 Day 12](../../aoc/2026/Day12/day12.bs) wrote a skew heap
-of its own; rounds 1 and 2 answered, round 3 asks the names and the extras
+of its own; three rounds, five questions, all answered the same day
 Blocked by: —
 
 ## Why this is raised
@@ -324,6 +324,18 @@ Compiler delta: none if no; a row or an emitted function each if yes (`gb_sets:s
 Days 4 to 6 needed them (ticket [130](130-set-size-union-and-to-list.md)); the same path serves
 here, an operation added when a program needs it.
 
+**Answered 2026-12-12 (David): Q4 yes, Q5 no.** Both leans were in this file under their questions
+when he answered. His words were *"Yes, both"*.
+
+- **Q4.** The type is `heap<E, P>`, and its operations are `Heap.FromList`, taking a
+  `list<(E, P)>`, `Heap.Put(h, e, p)`, and the pair `Heap.Pop` and `Heap.?Pop`, each handing back
+  `(e, p, rest)`; `Heap.Pop` crashes on an empty heap and `Heap.?Pop` answers `:nothing`.
+  `'Heap'` is reserved (96 Q6).
+- **Q5.** The first build offers those four and nothing else. A size, a peek, a walk in order and
+  the largest are each added when a program needs it, as ticket 130 added `Set`'s.
+
+Every question this ticket held is answered, here or by ticket 143.
+
 ## Not asked here
 
 - **Day 10's map from cost to places.** It serves where every step costs the same, and Day 10
@@ -338,18 +350,25 @@ here, an operation added when a program needs it.
 
 ```decisions-entry
 - [Is there a collection that hands back its smallest element?](issues/142-is-there-a-priority-queue.md)
-  — **yes: B# has a collection that hands back its smallest element, and the rest.** Raised
-  2026-12-12 by David after AoC 2026 Day 12 wrote a skew heap of its own for Dijkstra's search,
-  where steps cost anything from 0 to millions; resolved the same day in one round of one
-  question. An author has three ways today, measured on Day 12: the hand-written heap (fastest,
-  written again by every program that needs one), a list kept sorted (nearly as fast on Day 12's
-  small grids, each insert walking the list), and OTP's `gb_sets` through `using` (slowest, and
-  the set is `term`, so the element type is lost). Not decided, because each exists only under
-  this yes and none was asked: what the type is to the checker (OTP's `gb_sets` shape, a recursive
-  type the algebra already carries, or a part of its own), its names (`heap<T>`, `Heap.Put` and
-  `Heap.?Take` were placeholders), whether two equal elements are one, whether the priority sits
-  inside the element or beside it as in C#, and what else it offers. Whatever qualifier holds its
-  operations becomes reserved (ticket [96](issues/96-standard-environment-breadth.md) Q6). Not
-  built — [ENG-1249](https://linear.app/davewil/issue/ENG-1249), which needs the first of those
-  answered by a ticket before any build.
+  — **yes: B# has `heap<E, P>`, with `Heap.FromList`, `Heap.Put(h, e, p)`, and `Heap.Pop` /
+  `Heap.?Pop` handing back `(e, p, rest)`.** Raised 2026-12-12 by David after AoC 2026 Day 12
+  wrote a skew heap of its own for Dijkstra's search, where steps cost anything from 0 to
+  millions; resolved the same day in three rounds of five questions, with ticket
+  [143](issues/143-is-a-heap-the-tuple-gb-sets-builds.md) settling the shape between them. An
+  author had three ways, measured on Day 12: the hand-written heap (fastest, written again by
+  every program that needs one), a list kept sorted (nearly as fast there), and OTP's `gb_sets`
+  through `using` (slowest, and the set is `term`). Q2: the priority is handed over beside the
+  element, as C#'s `PriorityQueue<TElement, TPriority>` has it, because an element written
+  priority-second compiles and the heap hands back the wrong one (measured); the value is
+  `gb_sets`' tuple over `{P, E}`, amending 143's body to `(int, Tree<(P, E)>)`, and the put and
+  the take are emitted functions that build and unpack the pair. Q3: two equal entries, element
+  and priority together, are one, as `gb_sets` keeps them. Q4: the names follow `Map`'s, as ticket
+  [128](issues/128-what-a-set-is.md) Q2's did for `Set`, since Elixir has no such collection to
+  borrow from; the take is `Pop` because `Map.Take` already means `maps:with/2`, and it comes as
+  ticket 48 Q8's pair. `'Heap'` is reserved (ticket
+  [96](issues/96-standard-environment-breadth.md) Q6). Q5: nothing else in the first build; a
+  size, a peek, a walk and the largest are added when a program needs one, as ticket
+  [130](issues/130-set-size-union-and-to-list.md) did for `Set`. Not built —
+  [ENG-1249](https://linear.app/davewil/issue/ENG-1249), whose first check is Dialyzer over a
+  heap in a `-spec`, since OTP declares `gb_sets:set()` opaque as F83 found for `sets`.
 ```
