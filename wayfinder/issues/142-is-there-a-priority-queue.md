@@ -368,7 +368,9 @@ Every question this ticket held is answered, here or by ticket 143.
   ticket 48 Q8's pair. `'Heap'` is reserved (ticket
   [96](issues/96-standard-environment-breadth.md) Q6). Q5: nothing else in the first build; a
   size, a peek, a walk and the largest are added when a program needs one, as ticket
-  [130](issues/130-set-size-union-and-to-list.md) did for `Set`. Not built —
-  [ENG-1249](https://linear.app/davewil/issue/ENG-1249), whose first check is Dialyzer over a
-  heap in a `-spec`, since OTP declares `gb_sets:set()` opaque as F83 found for `sets`.
+  [130](issues/130-set-size-union-and-to-list.md) did for `Set`. Built 2026-12-12 by
+  [F90](../../compiler/features/F90-a-heap.md),
+  [ENG-1249](https://linear.app/davewil/issue/ENG-1249); Dialyzer, which holds `gb_sets:set()`
+  opaque, meets the calls through a literal `erlang:apply/3` that `erlc` folds into the direct
+  call. Day 12 moved onto it the same day.
 ```

@@ -768,6 +768,14 @@ record_short_name(Tag) ->
 
 tuple_offender(top, _Pass) ->
     none;
+%% F90: a heap's tree is recursive, and is named as the heap it is, not by
+%% its binder, which no author can write.
+tuple_offender(Products, structural) ->
+    case [H || P <- Products, H <- [bs_types:heap_name(P)], H =/= none] of
+        [Heap | _] -> {recursive, list_to_atom(Heap), none, inside};
+        []         -> first([fun() -> offender(M, structural, inside) end
+                             || M <- lists:append(Products)])
+    end;
 tuple_offender(Products, Pass) ->
     first([fun() -> offender(M, Pass, inside) end || M <- lists:append(Products)]).
 
@@ -1395,6 +1403,20 @@ stratum_one() ->
       set => {parametric, ['T'],
               {t_generic, map, [{t_ref, 'T'},
                                 {t_generic, list, [{t_builtin, none}]}]}},
+      %% Tickets 142 and 143: the tuple OTP's `gb_sets` builds, a size and a
+      %% tree, over `{P, E}` so the smallest priority comes out first. The tree
+      %% is recursive, so it has a name of its own; `$` is outside the
+      %% type-name grammar, so no author writes it or shadows it.
+      %% Rationale: compiler/features/F90-a-heap.md.
+      heap => {parametric, ['E', 'P'],
+               {t_tuple, [{t_builtin, int},
+                          {t_generic, 'heap$tree',
+                           [{t_tuple, [{t_ref, 'P'}, {t_ref, 'E'}]}]}]}},
+      'heap$tree' => {parametric, ['T'],
+                      {t_union, [{t_atom, nil},
+                                 {t_tuple, [{t_ref, 'T'},
+                                            {t_generic, 'heap$tree', [{t_ref, 'T'}]},
+                                            {t_generic, 'heap$tree', [{t_ref, 'T'}]}]}]}},
       %% Exception classes are distinct by tag, so collapse checks accept them.
       foreign_error =>
           {t_union, [{t_tuple, [{t_atom, error}, {t_builtin, term}]},
@@ -1825,7 +1847,7 @@ implements_advice(P, Name) ->
 
 %% `Map` is reserved even without operations.
 reserved_qualifiers() ->
-    ['List', 'Map', 'Term', 'Float', 'String', 'Int', 'Enum', 'File', 'Set'].
+    ['List', 'Map', 'Term', 'Float', 'String', 'Int', 'Enum', 'File', 'Set', 'Heap'].
 
 %% The standard environment's rows: `{Qualifier, Name, Arity}`, with the kind
 %% of collection after it where an operation has a row for each (F82), and the OTP
@@ -1840,7 +1862,14 @@ standard_table() ->
      {{'List', 'Fold', 3},     {lists, foldl}},
      {{'List', 'FoldRight', 3}, {lists, foldr}},
      {{'List', 'Flatten', 1},  {lists, flatten}},
-     {{'Term', 'Compare', 2},  generated}]
+     {{'Term', 'Compare', 2},  generated},
+     %% Ticket 142: each turns `(e, p)` into the `{P, E}` `gb_sets` orders, and
+     %% back. `Pop` crashes on an empty heap with `gb_sets`' own crash; `?Pop`
+     %% answers `:nothing` (ticket 48 Q8). Typed by `reserved_sig/4`.
+     {{'Heap', 'FromList', 1}, generated},
+     {{'Heap', 'Put', 3},      generated},
+     {{'Heap', 'Pop', 1},      generated},
+     {{'Heap', '?Pop', 1},     generated}]
     ++ [{Key, Target} || {Key, Target, _Order, _Sig} <- declared_rows()].
 
 %% Rows whose signature is B# source, typed as a call to a user's polymorphic
@@ -2088,7 +2117,37 @@ reserved_sig('List', 'Flatten', 1, [ATy]) ->
 reserved_sig('Term', 'Compare', 2, _ATys) ->
     %% Three singleton atoms enable exhaustive switches and named residuals.
     {ok, {[bs_types:term(), bs_types:term()], order_type()}};
+%% Tickets 142 and 143. As B# source these would read `heap<E, P> Put<E, P>(heap<E, P> h,
+%% E e, P p)` and the like, but a declared row is typed through `template/4`,
+%% which solves a variable under a recursive alias to `term` (F45's erasure),
+%% and every heap would be `heap<term, term>`. So the element and priority
+%% types are read off the argument, at every depth of its tree: a heap written
+%% by hand may hold another type below its root.
+%% Rationale: compiler/features/F90-a-heap.md.
+reserved_sig('Heap', 'FromList', 1, [ATy]) ->
+    Pair = bs_types:list_elem(bs_types:unfold(ATy)),
+    {ok, {[bs_types:list(bs_types:tuple([bs_types:term(), bs_types:term()]))],
+          heap_type(bs_types:tuple_comp(Pair, 2, 1), bs_types:tuple_comp(Pair, 2, 2))}};
+reserved_sig('Heap', 'Put', 3, [HTy, ETy, PTy]) ->
+    {E, P} = bs_types:heap_parts(HTy),
+    {ok, {[any_heap(), bs_types:term(), bs_types:term()],
+          heap_type(bs_types:union(E, ETy), bs_types:union(P, PTy))}};
+reserved_sig('Heap', 'Pop', 1, [HTy]) ->
+    {E, P} = bs_types:heap_parts(HTy),
+    {ok, {[any_heap()], popped(E, P)}};
+reserved_sig('Heap', '?Pop', 1, [HTy]) ->
+    {E, P} = bs_types:heap_parts(HTy),
+    {ok, {[any_heap()], bs_types:union(popped(E, P), bs_types:atom_lit(nothing))}};
 reserved_sig(_Q, _Fun, _Arity, _ATys) -> error.
+
+%% `heap<E, P>` over resolved types, through the prelude alias an author's
+%% `heap<string, int>` resolves through, so the two are one binder.
+heap_type(E, P) -> resolve({t_generic, heap, [E, P]}, stratum_one()).
+
+any_heap() -> heap_type(bs_types:term(), bs_types:term()).
+
+%% What `Heap.Pop` hands back: the element, its priority and the rest.
+popped(E, P) -> bs_types:tuple([E, P, heap_type(E, P)]).
 
 order_type() ->
     bs_types:union([bs_types:atom_lit(lt),
@@ -2747,9 +2806,18 @@ replaced(true, RetSrc, Rendered) -> {RetSrc, Rendered};
 replaced(false, _RetSrc, _Rendered) -> none.
 
 %% Check rendered text: `bs_types` prints unwritable record field sets with
-%% braces and binary complements with backslashes, even inside composites.
+%% braces and binary complements with backslashes, even inside composites. A
+%% recursive type with no alias prints one unfolding with `...` where it
+%% recurs, and one an alias resolved prints its binder, `Tree$115070510`;
+%% neither lexes. Both are looked for outside quoted atoms and string
+%% literals, since `:'$end_of_table'` and `"..."` are types a signature can
+%% say. Refusing them here, before `is_subtype/2` below, matters: over two
+%% different binary trees that check can run for minutes (F90).
 writable(S) ->
-    string:find(S, "{") =:= nomatch andalso string:find(S, "\\") =:= nomatch.
+    Bare = re:replace(S, "'(?:[^'\\\\]|\\\\.)*'|\"(?:[^\"\\\\]|\\\\.)*\"", "",
+                      [global, unicode, {return, list}]),
+    string:find(S, "{") =:= nomatch andalso string:find(S, "\\") =:= nomatch
+        andalso string:find(Bare, "...") =:= nomatch andalso string:find(Bare, "$") =:= nomatch.
 
 %% Preserve the original visibility in the suggested signature.
 vis_source(public) -> "public ";

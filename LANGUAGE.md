@@ -2290,7 +2290,7 @@ operation; the rows built today are `Sum`, `Length`, `Reverse`, `Sort`, `Map`, `
 `FoldRight`, `Seq`, `Concat`, `Zip`, `Flatten`, `Insert`, `Contains`, `Delete` and `Duplicate` under
 `List`; `FromList`, `ToList`, `Put`, `Get`, `Remove`, `Update`, `Has`, `Keys`, `Values`, `Size`, `Merge`,
 `Take` and `Drop` under `Map`; `Split` and `Replace` under `String`; `Term.Compare`,
-`Float.FromInt`, `Int.FromString`, `Enum.SortBy`, `Enum.WithIndex`, `Enum.Map`, `Enum.Sum`, `File.Read`, `Set.FromList`, `Set.Has`, `Set.Size`, `Set.ToList` and `Set.Union`. For `List` and `Map` the names, argument order and
+`Float.FromInt`, `Int.FromString`, `Enum.SortBy`, `Enum.WithIndex`, `Enum.Map`, `Enum.Sum`, `File.Read`, `Set.FromList`, `Set.Has`, `Set.Size`, `Set.ToList`, `Set.Union`, `Heap.FromList`, `Heap.Put`, `Heap.Pop` and `Heap.?Pop`. For `List` and `Map` the names, argument order and
 behaviour are Elixir's, the collection first so a pipe feeds it: `List.Zip` stops at the shorter
 list, `List.Flatten` flattens at every depth, `List.Insert` counts a negative index from the end,
 and `Map.Update` takes a default for a missing key. A row keeps its argument's types: `Map.Put`
@@ -2459,6 +2459,43 @@ combines two sets. `set<T>` is another way to write `map<T, list<none>>`, the ma
 handed to Erlang is OTP's own set, and one coming back is checked as any map is. No literal builds a set, and
 intersection and difference are not built.
 <!-- decided by ticket 128 and ticket 130; built by F83 and F84 -->
+
+A heap is written `heap<E, P>`: elements of type `E`, each with a priority of type `P`, handed
+back smallest priority first. Four operations are built under `Heap`:
+
+```csharp
+module Retries
+
+// Webhook deliveries waiting to be retried, and when each is due.
+public heap<string, int> Waiting(list<(string, int)> due)
+Waiting(due) -> Heap.FromList(due)
+
+public heap<string, int> Later(heap<string, int> waiting, string delivery, int at)
+Later(waiting, delivery, at) -> Heap.Put(waiting, delivery, at)
+
+public list<string> InOrder(heap<string, int> waiting)
+InOrder(waiting) -> Heap.?Pop(waiting) switch {
+    (delivery, _, rest) => [delivery, ..InOrder(rest)],
+    :nothing            => []
+}
+
+public int Count(heap<string, int> waiting)
+Count((n, _)) -> n
+```
+
+`Heap.FromList` builds a heap from `(element, priority)` pairs; `Heap.Put` adds one, the element
+and its priority handed over apart; `Heap.Pop` hands back the element with the smallest priority,
+that priority, and the rest of the heap, and crashes on an empty heap, where `Heap.?Pop` answers
+`:nothing`. Of two entries with one priority the smaller element comes out first, and an entry put
+twice is kept once. `heap<E, P>` is another way to write `(int, Tree<(P, E)>)`, with
+`Tree<T> = :nil | (T, Tree<T>, Tree<T>)`: the size and the balanced tree OTP's `gb_sets` builds
+over `(priority, element)` pairs. So a pattern takes one apart, as `Count` does, and a heap handed
+to Erlang is OTP's own. The tree's order is a rule its shape does not state: its root is not the
+smallest entry, and a tuple written by hand out of order is a heap that answers wrongly. A
+function written over `heap<E, P>` with `E` and `P` its own type variables answers `term` for
+them, as it does for a type variable inside any recursive type. Nothing reads a heap's smallest
+entry without taking it, or its largest.
+<!-- decided by ticket 142 and ticket 143; built by F90 -->
 
 Looking for a value the collection cannot hold is refused, because the answer is known before the
 program runs:
@@ -4209,6 +4246,7 @@ the parser accepts back exactly what the printer emits. **shipped**
 | `Enum.Map` over a list, over OTP's `lists:map/2`, and over a map, where its function takes the key and the value and the answer is a list; `Enum.Sum` over a list of `int` | **built** — F82, not closed. `Enum.Sum`, `Enum.SortBy` and `Enum.WithIndex` over a `map` have not been asked |
 | `Enum.WithIndex` over a list: each item and then its place, counting from 0, emitted as a single-pass loop | **built** — F80, not closed. What it does over a `map`, and a second argument saying where the count starts, have not been asked |
 | `set<T>`, the map OTP's `sets` builds, with `Set.FromList`, `Set.Has`, `Set.Size`, `Set.ToList` and `Set.Union` over `maps:from_keys/2`, `maps:is_key/2`, `erlang:map_size/1`, `maps:keys/1` and `maps:merge/2` | **built** — F83, F84, not closed. Intersection, difference, add/remove one element, a literal, and ranging over a set's elements have not been asked |
+| `heap<E, P>`, the tuple OTP's `gb_sets` builds over `(priority, element)` pairs, with `Heap.FromList`, `Heap.Put`, `Heap.Pop` and `Heap.?Pop`, each a function written into the module that calls `gb_sets` | **built** — F90, not closed. A size, a peek, a walk and the largest have not been asked; a function generic over a heap's types answers `term` for them |
 | `File.Read`, a file's bytes, over OTP's `file:read_file/1`; a file that cannot be read crashes naming OTP's reason and the path | **built** — F79, not closed. `File.?Read`, which would answer without crashing, and `File.Write` have not been asked |
 | `Map.Get` and `Map.?Get` — the second form of a pair, called with a `?` after the qualifier's dot | **built** — F81, not closed. The `map<K, V>` type itself is **shipped** — F33 — and `ValidateAs` walks one — F43 |
 | `List.First` and `List.Last`, each with its second form `List.?First` and `List.?Last` | **built** — F88, not closed. The plain form crashes on an empty list with OTP's own error; the second form answers `:nothing` |

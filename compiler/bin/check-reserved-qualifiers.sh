@@ -82,7 +82,9 @@
 # raises. `Enum` is the third (F78), and its one more is what an argument of two
 # kinds is told, and what one operation answers over a map and then a list (F82). `File` is the fourth (F79), and its one output more is what a file that
 # cannot be read raises (ticket 127 Q2). `Set` is the fifth (F83), and its one more
-# is what a set is called in a diagnostic (ticket 128). The probe reads the beam's imports as
+# is what a set is called in a diagnostic (ticket 128). `Heap` is the sixth (F90),
+# and its two more are what a heap is called in a diagnostic and what `Heap.Pop`
+# of an empty heap does (tickets 142 and 143). The probe reads the beam's imports as
 # `module:function/arity`, because `erlang` is in every beam and a row over a BIF
 # would pass a check on the module alone.
 #
@@ -470,6 +472,50 @@ public int Go(list<string> names)
 Go(names) -> Set.FromList(names)
 ' > "$1/Set/src/N/N.bs"
   "$BSC" --src-root "$1/Set/src" "$1/Set/src/N" Go '["a"]' > "$1/Set/named.out" 2>&1 || true
+
+  ## Every `Heap` row at once. Entries go in out of order, one twice, and two
+  ## share a priority, so a heap ordered by element, one that keeps a repeated
+  ## entry, and one that loses `Put` each show in the value; the second half is
+  ## `?Pop` of the empty heap written as the literal it is (ticket 143).
+  probe_qualifier "$1" Heap \
+    'module U
+
+public (list<(string, int)>, option<(string, int, heap<string, int>)>) Go(list<(string, int)> due)
+Go(due) -> (Drain(Heap.Put(Heap.FromList(due), "c", 1)), Heap.?Pop((0, :nil)))
+
+list<(string, int)> Drain(heap<string, int> h)
+Drain(h) -> Heap.?Pop(h) switch {
+    (e, p, rest) => [(e, p), ..Drain(rest)],
+    :nothing     => []
+}
+' '[("a",3),("b",1),("a",3)]' \
+    'module Shop.Text.Heap
+
+public int Put(int n)
+Put(n) -> n + 6
+' 'Put 1' \
+    'module S
+
+using Shop.Text
+
+public int Go(int n)
+Go(n) -> Heap.Put(n)
+'
+  ## What a heap is called where the compiler names a type (ticket 143), and
+  ## the plain form over an empty heap, which crashes (ticket 142 Q4, 48 Q8).
+  mkdir -p "$1/Heap/src/N" "$1/Heap/src/E"
+  printf '%s' 'module N
+
+public int Go(list<(string, int)> due)
+Go(due) -> Heap.FromList(due)
+' > "$1/Heap/src/N/N.bs"
+  "$BSC" --src-root "$1/Heap/src" "$1/Heap/src/N" Go '[("a",1)]' > "$1/Heap/named.out" 2>&1 || true
+  printf '%s' 'module E
+
+public (string, int, heap<string, int>) Go(list<(string, int)> due)
+Go(due) -> Heap.Pop(Heap.FromList(due))
+' > "$1/Heap/src/E/E.bs"
+  "$BSC" --src-root "$1/Heap/src" "$1/Heap/src/E" Go '[]' > "$1/Heap/crash.out" 2>&1 || true
 }
 
 ## The probe's text holds two `;` and one `,`, so each row's `all` shows in the
@@ -540,12 +586,39 @@ judge_set() {
   esac
 }
 
+## A heap is the tuple OTP's `gb_sets` builds over `{P, E}` (tickets 142 and
+## 143). Each row reaches `gb_sets` through a literal `erlang:apply/3`, which
+## `erlc` folds into the direct call, so the beam imports `gb_sets`' own
+## functions and never `apply`. A beam cannot show whether the source called
+## `gb_sets` directly, which Dialyzer refuses: `spec-check.sh` reads
+## `examples/Retries` for that.
+judge_heap() {
+  local calls named crash
+  judge_qualifier "$1" Heap '([("b", 1), ("c", 1), ("a", 3)], :nothing)' 7 \
+    gb_sets:from_list/1 gb_sets:add_element/2 gb_sets:take_smallest/1 gb_sets:is_empty/1
+  calls="$(cat "$1/Heap/calls.out")"
+  case " $calls " in
+    *" erlang:apply/3 "*) echo "Heap calls: the beam calls erlang:apply/3 ('$calls') — the rows hand apply a literal module and function, which erlc folds into the direct call" ;;
+  esac
+  named="$(cat "$1/Heap/named.out")"
+  case "$named" in
+    *"heap<string, int>"*) ;;
+    *) echo "Heap named: a heap returned where an int is declared was not named heap<string, int> (got '$named') — ticket 143 writes gb_sets' tuple over (P, E) as heap<E, P>" ;;
+  esac
+  crash="$(cat "$1/Heap/crash.out")"
+  case "$crash" in
+    *crashed*function_clause*) ;;
+    *) echo "Heap crash: Heap.Pop of an empty heap gave '$crash', wanted gb_sets' own function_clause crash — the plain form of 48 Q8's pair never answers for nothing" ;;
+  esac
+}
+
 judge_added() {
   judge_string "$1"
   judge_int "$1"
   judge_enum "$1"
   judge_file "$1"
   judge_set "$1"
+  judge_heap "$1"
 }
 
 # ---------------------------------------------------------------------------
@@ -685,10 +758,10 @@ called_functions() {
 }
 
 # ---------------------------------------------------------------------------
-# --self-test — seventy-six defects and six correct forms.
+# --self-test — eighty-four defects and seven correct forms.
 #
 # A check that fires on everything passes the red half and is worthless, so the
-# green half is not optional. Four of the seventy-six are CRY-WOLF stubs: they
+# green half is not optional. Four of the eighty-four are CRY-WOLF stubs: they
 # satisfy a red probe by being too aggressive, which is the failure mode a gate
 # written only from the refusals cannot see.
 # ---------------------------------------------------------------------------
@@ -1129,8 +1202,70 @@ if [ "${1:-}" = "--self-test" ]; then
     echo "  ok green on the correct form of Set"
   fi
 
+  ## judge_heap. `Heap` carries what is its own: master before F90, a `Heap`
+  ## written in B# and shipped, an `apply` the compiler could not fold, a heap
+  ## ordered by element, one that keeps an entry put twice, a heap named as
+  ## the tuple it is, a plain `Pop` that answers for nothing, and a `?Pop`
+  ## that crashes.
+  H_VALUE='([("b", 1), ("c", 1), ("a", 3)], :nothing)'
+  H_CALLS="erlang:get_module_info/1 erlang:get_module_info/2 gb_sets:add_element/2 gb_sets:from_list/1 gb_sets:is_empty/1 gb_sets:take_smallest/1"
+  H_BARE="error: \`Heap\` is a reserved qualifier, so no module may be called it"
+  H_SHADOW="error: Go calls Heap.Put, and \`Heap\` means two things here
+  \`Heap\` is a reserved qualifier — the compiler's own operations —
+  and a \`using\` line also short-qualifies these to it:
+    Shop.Text.Heap.Put(...)"
+  H_NAMED="error: Go returns a value its signature does not declare
+  not covered by the declared return type:
+    heap<string, int>"
+  H_CRASH="crashed: error:function_clause"
+  hstub() {
+    mkdir -p "$W/$1/Heap"
+    printf '%s' "$2" > "$W/$1/Heap/value.out"; printf '%s' "$3" > "$W/$1/Heap/calls.out"
+    printf '%s' "$4" > "$W/$1/Heap/bare.out";  printf '%s' "$5" > "$W/$1/Heap/dotted.out"
+    printf '%s' "$6" > "$W/$1/Heap/shadow.out"; printf '%s' "$7" > "$W/$1/Heap/named.out"
+    printf '%s' "$8" > "$W/$1/Heap/crash.out"
+  }
+  #                     value       calls       bare       dotted  shadow       named       crash
+  hstub h_good          "$H_VALUE"  "$H_CALLS"  "$H_BARE"  "7"     "$H_SHADOW"  "$H_NAMED"  "$H_CRASH"
+  ## Master before F90: `Heap` was an unimported module and `heap` no type.
+  hstub h_no_rows       "error: Heap is called but never imported" "BEAM-UNREADABLE" \
+                                                "1"        "7"     "7" \
+                        "error: unknown type heap" "error: unknown type heap"
+  ## A `Heap` written in B# and shipped, which ticket 96 Q6's terms rule out.
+  hstub h_shipped       "$H_VALUE"  "Heap:FromList/1 Heap:Put/3 Heap:Pop/1 erlang:get_module_info/1 erlang:get_module_info/2" \
+                                                "$H_BARE"  "7"     "$H_SHADOW"  "$H_NAMED"  "$H_CRASH"
+  ## `apply` handed a module held in a variable, which erlc cannot fold.
+  hstub h_apply_unfolded "$H_VALUE" "$H_CALLS erlang:apply/3" \
+                                                "$H_BARE"  "7"     "$H_SHADOW"  "$H_NAMED"  "$H_CRASH"
+  ## The pair handed to `gb_sets` element first: ordered by element, not priority.
+  hstub h_by_element    '([("a", 3), ("b", 1), ("c", 1)], :nothing)' "$H_CALLS" "$H_BARE" "7" "$H_SHADOW" "$H_NAMED" "$H_CRASH"
+  ## A heap of its own that keeps an entry put twice (ticket 142 Q3 keeps one).
+  hstub h_keeps_dups    '([("b", 1), ("c", 1), ("a", 3), ("a", 3)], :nothing)' "$H_CALLS" "$H_BARE" "7" "$H_SHADOW" "$H_NAMED" "$H_CRASH"
+  ## The type named as the tuple it is, with the tree's hidden name showing.
+  hstub h_named_a_tuple "$H_VALUE"  "$H_CALLS"  "$H_BARE"  "7"     "$H_SHADOW" \
+                        "error: Go returns a value its signature does not declare
+  not covered by the declared return type:
+    (int, heap\$tree\$41)"  "$H_CRASH"
+  ## The plain form answering `:nothing`, the silent-absent read 48 Q8 refused.
+  hstub h_pop_answers   "$H_VALUE"  "$H_CALLS"  "$H_BARE"  "7"     "$H_SHADOW"  "$H_NAMED"  ":nothing"
+  ## The marked form crashing where it must answer.
+  hstub h_marked_crashes 'crashed: error:function_clause' "$H_CALLS" "$H_BARE" "7" "$H_SHADOW" "$H_NAMED" "$H_CRASH"
+  for bad in h_no_rows h_shipped h_apply_unfolded h_by_element h_keeps_dups \
+             h_named_a_tuple h_pop_answers h_marked_crashes; do
+    if [ -z "$(judge_heap "$W/$bad")" ]; then
+      echo "  x SELF-TEST: '$bad' produced no complaint - the gate cannot see it"; fail=1
+    else
+      echo "  ok red on $bad"
+    fi
+  done
+  if [ -n "$(judge_heap "$W/h_good")" ]; then
+    echo "  x SELF-TEST: the CORRECT form of Heap was rejected -"; judge_heap "$W/h_good"; fail=1
+  else
+    echo "  ok green on the correct form of Heap"
+  fi
+
   [ "$fail" -eq 0 ] || { echo "self-test FAILED"; exit 1; }
-  echo "self-test passed: seventy-six defects seen, all six correct forms accepted"
+  echo "self-test passed: eighty-four defects seen, all seven correct forms accepted"
   exit 0
 fi
 
@@ -1140,4 +1275,4 @@ probe "$W"
 probe_added "$W"
 out="$(judge "$W"; judge_added "$W")"
 if [ -n "$out" ]; then echo "$out"; exit 1; fi
-echo "  ok         List/Term/Map/Float/String/Int/Enum/File/Set are reserved qualifiers, lowered to OTP at the site or through a function written into the module, and refused when shadowed; Map's rows lower to maps, String's to string, Map.Get crashes on a missing key and Map.?Get answers, List.First and List.Last crash on [] and their ? forms answer :nothing, Int.FromString raises (:badarg, text) and Int.?FromString answers (:error, text), Enum.SortBy is stable and refuses a list-or-map argument, Enum.WithIndex gives the item then its place from 0, Enum.Max, Min, MaxBy, MinBy, Find and At crash where nothing answers and their ? forms answer :nothing while List.Max is refused, Enum.Map over a map answers a list, File.Read raises (reason, path), and Set.FromList, Set.Has, Set.Size, Set.ToList and Set.Union operate on the map OTP's sets builds, through maps, over a type named set<T>"
+echo "  ok         List/Term/Map/Float/String/Int/Enum/File/Set/Heap are reserved qualifiers, lowered to OTP at the site or through a function written into the module, and refused when shadowed; Map's rows lower to maps, String's to string, Map.Get crashes on a missing key and Map.?Get answers, List.First and List.Last crash on [] and their ? forms answer :nothing, Int.FromString raises (:badarg, text) and Int.?FromString answers (:error, text), Enum.SortBy is stable and refuses a list-or-map argument, Enum.WithIndex gives the item then its place from 0, Enum.Max, Min, MaxBy, MinBy, Find and At crash where nothing answers and their ? forms answer :nothing while List.Max is refused, Enum.Map over a map answers a list, File.Read raises (reason, path), Set.FromList, Set.Has, Set.Size, Set.ToList and Set.Union operate on the map OTP's sets builds, through maps, over a type named set<T>, and Heap.FromList, Heap.Put and the Heap.Pop pair operate on the tuple OTP's gb_sets builds, smallest priority first, over a type named heap<E, P>"

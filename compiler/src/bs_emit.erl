@@ -2416,6 +2416,34 @@ reserved_form(Key = {'Set', 'FromList', 1}) ->
     Text = "from_list(Xs) ->\n"
            "    maps:from_keys(Xs, []).\n",
     erl_text_form(Key, Text);
+%% Tickets 142 and 143: a heap is `gb_sets`' tuple over `{P, E}`. Each call
+%% hands `apply` a literal module and function, which `erlc` folds into the
+%% direct call, so the beam imports `gb_sets`' own functions. Dialyzer reads
+%% the source, where `apply` answers `term`: called directly, `gb_sets`' opaque
+%% `set()` contradicts every `-spec` that writes a heap as the tuple it is.
+%% Rationale: compiler/features/F90-a-heap.md.
+reserved_form(Key = {'Heap', 'FromList', 1}) ->
+    Text = "from_list(Xs) ->\n"
+           "    erlang:apply(gb_sets, from_list, [[{P, E} || {E, P} <- Xs]]).\n",
+    erl_text_form(Key, Text);
+reserved_form(Key = {'Heap', 'Put', 3}) ->
+    Text = "put(H, E, P) ->\n"
+           "    erlang:apply(gb_sets, add_element, [{P, E}, H]).\n",
+    erl_text_form(Key, Text);
+reserved_form(Key = {'Heap', 'Pop', 1}) ->
+    Text = "pop(H) ->\n"
+           "    {{P, E}, Rest} = erlang:apply(gb_sets, take_smallest, [H]),\n"
+           "    {E, P, Rest}.\n",
+    erl_text_form(Key, Text);
+reserved_form(Key = {'Heap', '?Pop', 1}) ->
+    Text = "pop(H) ->\n"
+           "    case erlang:apply(gb_sets, is_empty, [H]) of\n"
+           "        true  -> nothing;\n"
+           "        false ->\n"
+           "            {{P, E}, Rest} = erlang:apply(gb_sets, take_smallest, [H]),\n"
+           "            {E, P, Rest}\n"
+           "    end.\n",
+    erl_text_form(Key, Text);
 %% Ticket 127 Q2: a file that cannot be read raises the pair of OTP's reason
 %% and the path, which `bsc` prints as `crashed: enoent "/no/such.txt"`.
 reserved_form(Key = {'File', 'Read', 1}) ->

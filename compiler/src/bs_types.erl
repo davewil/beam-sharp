@@ -18,6 +18,8 @@
 -export([list_elem/1, flat_elem/1, names_var/2, has_lists/1, has_nil/1, has_cons/1, spine/2]).
 %% Signature inference uses the union of types at a tuple position.
 -export([tuple_comp/3]).
+%% F90: what a heap holds, read off every depth of its tree.
+-export([heap_parts/1, heap_name/1]).
 -export([binary_top/0, string/0, str_lit/1, only_str_lits/1, widen_strs/1]).
 %% F60: a process, a reference and a port, opaque to the type language.
 -export([opaque/1]).
@@ -1446,6 +1448,55 @@ sp_str({P, {open, _}})     -> "[" ++ sp_items(P) ++ ", ..]".
 
 sp_items(P) -> string:join([to_string(T) || T <- P], ", ").
 
+%%% --- Heaps ---
+%%%
+%%% Tickets 142 and 143: `heap<E, P>` is `(int, Tree<(P, E)>)`, with
+%%% `Tree<T> = :nil | (T, Tree<T>, Tree<T>)`, the tuple OTP's `gb_sets` builds.
+%%% Rationale: compiler/features/F90-a-heap.md.
+
+%% The element and the priority types a heap holds, `{E, P}`, joined over
+%% every entry of its tree. A heap written by hand may hold another type below
+%% its root, so the root alone would be a lie. A recursive tree's unfolding
+%% hands back the binder itself, which stops the walk; past `?HEAP_WALK`
+%% distinct trees the answer is `term`, which is never narrower than the truth.
+-define(HEAP_WALK, 64).
+
+heap_parts(H) ->
+    Entries = tree_entries([tuple_comp(H, 2, 2)], [], none(), ?HEAP_WALK),
+    {tuple_comp(Entries, 2, 2), tuple_comp(Entries, 2, 1)}.
+
+tree_entries([], _Seen, Acc, _Fuel) -> Acc;
+tree_entries(_Trees, _Seen, _Acc, 0) -> tuple([term(), term()]);
+tree_entries([T | Ts], Seen, Acc, Fuel) ->
+    case is_none(T) orelse lists:member(T, Seen) of
+        true  -> tree_entries(Ts, Seen, Acc, Fuel);
+        false ->
+            Kids = [tuple_comp(T, 3, 2), tuple_comp(T, 3, 3)],
+            tree_entries(Kids ++ Ts, [T | Seen], union(Acc, tuple_comp(T, 3, 1)), Fuel - 1)
+    end.
+
+%% A pair of `int` and a recursive tree over pairs is printed as the heap it
+%% is, whichever spelling its author wrote: an alias of the tree resolves to a
+%% named binder whose body is `:nil | (X, self, self)`, X one pair. The test
+%% reads that shape alone. Asking whether a type equals the heap's tree is two
+%% subtype checks over recursive products, which a residual built by
+%% subtraction can make too slow to print.
+heap_of([I, #{mu := N, body := B}]) ->
+    case I =:= int() andalso not synthetic(N) andalso tree_body(N, B) of
+        {ok, [Pr, E]} -> {ok, E, Pr};
+        _             -> none
+    end;
+heap_of(_) -> none.
+
+tree_body(N, B = #{atoms := {finite, [nil]}, tuples := [[#{tuples := [[_, _] = Pair]} = X,
+                                                         #{recvar := N}, #{recvar := N}]]}) ->
+    case B =:= union(atom_lit(nil), tuple([X, recvar(N), recvar(N)]))
+         andalso X =:= tuple(Pair) of
+        true  -> {ok, Pair};
+        false -> none
+    end;
+tree_body(_N, _B) -> none.
+
 %%% --- Printing ---
 
 %% Only the whole top prints as `term`; partial residuals stay enumerated. An
@@ -1464,15 +1515,20 @@ to_string(T) ->
 %%% unfolding with `...` at back-references, so printing terminates.
 %%% Rationale: compiler/features/F28-recursive-types.md.
 rec_str(N) ->
-    case synthetic(N) of
+    case unnamed(N) of
         false -> atom_to_list(N);
         true  -> "..."
     end.
 
 synthetic(N) -> lists:prefix("$mu", atom_to_list(N)).
 
+%% A binder printed as `...`, unfolded where it stands: one the algebra made,
+%% or a heap's tree (F90), whose alias no author can write. A heap prints as
+%% `heap<E, P>` whole; this is for a residual that split one apart.
+unnamed(N) -> synthetic(N) orelse lists:prefix("heap$tree", atom_to_list(N)).
+
 parts(#{mu := N, body := B}) ->
-    case synthetic(N) of
+    case unnamed(N) of
         false -> [atom_to_list(N)];
         true  -> parts(B)
     end;
@@ -1563,7 +1619,7 @@ pattern_parts(T) ->
 
 %% Describe the exact top as `term`; `_` is refused over closed residuals.
 pat_parts(#{mu := N, body := B}) ->
-    case synthetic(N) of
+    case unnamed(N) of
         false -> [atom_to_list(N)];
         true  -> pat_parts(B)
     end;
@@ -1577,9 +1633,10 @@ pat_parts(T = #{atoms := As, ints := Is, floats := Fl, tuples := Ts, lists := Ls
     end.
 
 ts_pat(top) -> ["tuple"];
-ts_pat(Ps)  -> [case view_of_tuple(P) of
-                   {ok, Name, Named} -> view_pat(Name, Named);
-                   none -> "(" ++ string:join([to_pattern(C) || C <- P], ", ") ++ ")"
+ts_pat(Ps)  -> [case {heap_of(P), view_of_tuple(P)} of
+                   {{ok, E, Pr}, _}       -> heap_str(E, Pr);
+                   {none, {ok, Name, Named}} -> view_pat(Name, Named);
+                   {none, none} -> "(" ++ string:join([to_pattern(C) || C <- P], ", ") ++ ")"
                end || P <- Ps].
 
 %% F60: a view prints by name, naming only the parts narrower than `term`.
@@ -1911,9 +1968,11 @@ i_pat({Lo, Hi}, nested)         ->
 ts_hd(top, _Names, _Seen) -> [{binder, binder("t")}];
 ts_hd(Ps, Names, Seen)    ->
     lists:append(
-      [case view_of_tuple(P) of
-           {ok, Name, Named} -> view_hd(Name, Named, Names, Seen);
-           none ->
+      [case {heap_of(P), view_of_tuple(P)} of
+           %% F90: as a set is (F83), a heap is named by a typed binder.
+           {{ok, E, Pr}, _} -> [{annotated, binder("h") ++ ": " ++ heap_str(E, Pr)}];
+           {none, {ok, Name, Named}} -> view_hd(Name, Named, Names, Seen);
+           {none, none} ->
                [{shape, "(" ++ string:join(Combo, ", ") ++ ")"}
                 || Combo <- combos([texts(hd_parts(C, Names, nested, Seen)) || C <- P])]
        end || P <- Ps]).
@@ -2101,6 +2160,21 @@ i_str({Lo, pos_inf})      -> "int >= " ++ integer_to_list(Lo);
 i_str({Lo, Hi})           -> integer_to_list(Lo) ++ ".." ++ integer_to_list(Hi).
 
 t_str(P) ->
+    case heap_of(P) of
+        {ok, E, Pr} -> heap_str(E, Pr);
+        none        -> t_str_plain(P)
+    end.
+
+heap_str(E, Pr) -> "heap<" ++ to_string(E) ++ ", " ++ to_string(Pr) ++ ">".
+
+%% The name a tuple's components print as when they are a heap, or `none`.
+heap_name(P) ->
+    case heap_of(P) of
+        {ok, E, Pr} -> heap_str(E, Pr);
+        none        -> none
+    end.
+
+t_str_plain(P) ->
     case view_of_tuple(P) of
         {ok, Name, Named} ->
             %% The whole view prints as its name; a narrowed one by its parts.

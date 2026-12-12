@@ -93,9 +93,9 @@
     },
 
     "parametric-builtin": {
-      "_comment": "Only where a bracket follows. `list`, `option`, `result`, `map` and `set` are errors written without one (needs_type_args), so requiring the '<' is more accurate than a bare word list -- and it leaves `result` or `map`/`set` free as ordinary variable names.",
+      "_comment": "Only where a bracket follows. `list`, `option`, `result`, `map`, `set` and `heap` are errors written without one (needs_type_args), so requiring the '<' is more accurate than a bare word list -- and it leaves `result` or `map`/`set`/`heap` free as ordinary variable names.",
       "name": "support.type.beam-sharp",
-      "match": "\\b(list|option|result|map|set)\\b(?=\\s*<)"
+      "match": "\\b(list|option|result|map|set|heap)\\b(?=\\s*<)"
     },
 
     "number": {

@@ -1,0 +1,31 @@
+module Retries
+
+// Webhook deliveries waiting to be retried: each delivery's id, and when it is
+// due, in milliseconds since the dispatcher started. The earliest comes out first.
+public heap<string, int> Waiting(list<(string, int)> due)
+Waiting(due) -> Heap.FromList(due)
+
+public heap<string, int> Nobody()
+Nobody() -> (0, :nil)
+
+public heap<string, int> Later(heap<string, int> waiting, string delivery, int at)
+Later(waiting, delivery, at) -> Heap.Put(waiting, delivery, at)
+
+public option<(string, int)> Next(heap<string, int> waiting)
+Next(waiting) -> Heap.?Pop(waiting) switch {
+    (delivery, at, _) => (delivery, at),
+    :nothing          => :nothing
+}
+
+public list<string> InOrder(heap<string, int> waiting)
+InOrder(waiting) -> Heap.?Pop(waiting) switch {
+    (delivery, _, rest) => [delivery, ..InOrder(rest)],
+    :nothing            => []
+}
+
+// The dashboard's count, read off the heap's own size.
+public int Count(heap<string, int> waiting)
+Count((n, _)) -> n
+
+public list<string> Dispatch(list<(string, int)> due, string delivery, int at)
+Dispatch(due, delivery, at) -> InOrder(Later(Waiting(due), delivery, at))

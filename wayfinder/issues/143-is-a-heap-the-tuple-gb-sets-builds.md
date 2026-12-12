@@ -179,6 +179,29 @@ build ([ENG-1249](https://linear.app/davewil/issue/ENG-1249)).
   `gb_sets` answer wrong. The build is one parametric alias in `bs_check:stratum_one/0` and a
   printer clause. The spelling `heap<T>` is a placeholder; names, equal elements, where the
   priority sits and what else it offers stay held by 142. **Amended by 142 Q2** (2026-12-12): the
-  priority sits beside the element, so the alias is `heap<E, P> = (int, Tree<(P, E)>)`. Not built —
-  [ENG-1249](https://linear.app/davewil/issue/ENG-1249).
+  priority sits beside the element, so the alias is `heap<E, P> = (int, Tree<(P, E)>)`. Built
+  2026-12-12 by [F90](../../compiler/features/F90-a-heap.md),
+  [ENG-1249](https://linear.app/davewil/issue/ENG-1249), at more cost than "one alias and a printer
+  clause": see *Found while building*.
 ```
+
+## Found while building (2026-12-12)
+
+Nothing here changes the decision; it corrects the cost the entry gave.
+
+- **Two aliases, not one.** The tree is recursive, so it is its own parametric entry beside
+  `heap`, keyed `'heap$tree'`, a name outside the type-name grammar so that a module's own `Tree`
+  neither collides with it nor changes what `heap` means.
+- **The rows are typed by hand.** Declared as B# source, `heap<E, P> Put<E, P>(heap<E, P> h, …)`
+  answers `heap<term, term>`: F45 erases a type variable standing under a recursive alias. So
+  `bs_check:reserved_sig/4` reads `E` and `P` off each argument, walking every entry of the tree.
+- **The printer needed three clauses, and the signature check a guard.** A heap is named in the
+  type printer, the residual printer and the clause proposer. Once a heap had a spelling, a
+  residual holding one reached `signature_line/3`'s subtype check for the first time, and over two
+  trees with union entries that check ran for minutes; a rendering that cannot lex is now refused
+  before the check.
+- **The emitter calls `gb_sets` through a literal `erlang:apply/3`**, not by writing the spec as
+  `gb_sets:set()`: that spelling refused a heap written as a literal, which this ticket allows.
+- **A foreign function may not promise a heap.** It is recursive, so F40's one-guard rule refuses
+  it as a foreign return; `ValidateAs<heap<E, P>>` over a `term` is the route.
+

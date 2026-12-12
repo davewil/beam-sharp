@@ -130,6 +130,7 @@ UseSpan(xs) -> Span(xs) switch { (n, s) => n + s }
 | Count things | `List.Fold(ids, Map.FromList([]), (m, id) => Map.Update(m, id, 1, n => n + 1))` |
 | Read a count that may be missing | `Map.?Get(m, id) switch { :nothing => 0, n => n }` |
 | A set of points | `Set.FromList(ps)`, `Set.Has(s, p)`, `Set.Size(s)`, `Set.Union(a, b)` |
+| The cheapest next (Dijkstra) | `Heap.FromList([(start, 0)])`, `Heap.Put(h, place, cost)`; `Heap.?Pop(h) switch { (place, cost, rest) => …, :nothing => … }` takes the smallest cost first |
 | Sort by a key | `Enum.SortBy(xs, ((id, n)) => (n, id))`; it is stable |
 | Index and item | `[(i + 1, s) for (s, i) in Enum.WithIndex(xs)]`; the index counts from 0 |
 | Largest of a list | `Enum.Max(xs)`, `Enum.Min(xs)`; by a key, `Enum.MaxBy(xs, ((id, n)) => n)` keeps the first of equal keys |
