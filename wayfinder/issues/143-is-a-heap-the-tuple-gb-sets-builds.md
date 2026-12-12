@@ -178,6 +178,7 @@ build ([ENG-1249](https://linear.app/davewil/issue/ENG-1249)).
   the earliest is due at 1000, and a hand-built tuple out of order type-checks and makes
   `gb_sets` answer wrong. The build is one parametric alias in `bs_check:stratum_one/0` and a
   printer clause. The spelling `heap<T>` is a placeholder; names, equal elements, where the
-  priority sits and what else it offers stay held by 142. Not built —
+  priority sits and what else it offers stay held by 142. **Amended by 142 Q2** (2026-12-12): the
+  priority sits beside the element, so the alias is `heap<E, P> = (int, Tree<(P, E)>)`. Not built —
   [ENG-1249](https://linear.app/davewil/issue/ENG-1249).
 ```

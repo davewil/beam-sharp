@@ -1,9 +1,9 @@
 # 142 — Is there a collection that hands back its smallest element?
 
 Type: grilling
-Status: claimed — round 2 open, 2026-12-12 — [ENG-1248](https://linear.app/davewil/issue/ENG-1248)
+Status: claimed — round 3 open, 2026-12-12 — [ENG-1248](https://linear.app/davewil/issue/ENG-1248)
 Raised 2026-12-12 by David, after [AoC 2026 Day 12](../../aoc/2026/Day12/day12.bs) wrote a skew heap
-of its own; round 1 answered, round 2 asks two of the held questions
+of its own; rounds 1 and 2 answered, round 3 asks the names and the extras
 Blocked by: —
 
 ## Why this is raised
@@ -257,6 +257,72 @@ Compiler delta:
 **Lean (Claude, 2026-12-12): keep one**, and say so in the §8 entry. Both programs that wanted a
 heap so far are content with it, and keep-both changes the shape 143 settled an hour after it was
 settled, for a program nobody has written yet.
+
+**Answered 2026-12-12 (David): Q2 beside, Q3 keep one.** Both leans were in this file under their
+questions when he answered. His words were *"Yes, both"*.
+
+- **Q2.** The priority is handed over beside the element: `heap<E, P>`, a put taking the element
+  and its priority, and a take handing back the element, its priority and the rest. Ticket
+  143's body becomes `heap<E, P> = (int, Tree<(P, E)>)`, the priority first inside, which 143
+  left to this ticket. The put and the take are emitted functions, not plain rows.
+- **Q3.** A heap keeps one of two equal entries, as `gb_sets` does; an entry is the element and
+  its priority together. The §8 entry says so.
+
+## Round 3
+
+Asked 2026-12-12, after round 2. Two questions, neither waiting on the other: the names, and what
+the first build offers beyond them.
+
+**Q4. Are the names `heap<E, P>`, `Heap.FromList`, `Heap.Put` and `Heap.Pop` with `Heap.?Pop`?**
+
+The retry scheduler, spelled that way:
+
+```csharp
+// Load what was waiting when the service last stopped: each delivery and when it is due.
+public heap<string, int> Restore(list<(string, int)> saved)
+Restore(saved) -> Heap.FromList(saved)
+
+public heap<string, int> Failed(heap<string, int> waiting, string id, int now, int attempt)
+Failed(waiting, id, now, attempt) -> Heap.Put(waiting, id, now + 60000 * attempt)
+
+public (list<string>, heap<string, int>) Due(heap<string, int> waiting, int now)
+Due(waiting, now) -> Heap.?Pop(waiting) switch {
+    (id, at, rest) when at <= now => Then(id, Due(rest, now)),
+    _                             => ([], waiting)
+}
+```
+
+Where each name comes from. Ticket 96 takes names from Elixir, and Elixir's standard library has
+no such collection, so there is nothing to borrow there. Ticket 128 Q2 gave `Set` the names `Map`
+already uses, `FromList` and `Has`, over Elixir's `MapSet.new` and `member?`, and the same rule
+gives `FromList` and `Put` here. The take cannot have `Map`'s name: `Map.Take` is
+`maps:with/2`, which keeps the listed keys, so `Heap.Take` would be a second meaning under one
+word. `Pop` is the word Python's `heapq`, Rust's `BinaryHeap`, C++'s `priority_queue` and Go's
+`container/heap` use for it. The pair is ticket 48
+Q8's: `Heap.Pop` crashes on an empty heap, and `Heap.?Pop` answers `:nothing`.
+
+C# spells the same program `PriorityQueue<string, int>`, `Enqueue` and `TryDequeue`. Under those
+names the type is not lowercase like `list`, `map` and `set`, and the take is named for a queue,
+which OTP's `queue` module already is, first in, first out.
+
+Compiler delta: the names are strings in the rows and the alias; whichever is chosen costs the
+same. `'Heap'` is the qualifier ticket 96 Q6 then reserves.
+
+**Lean (Claude, 2026-12-12): yes.**
+
+**Q5. Does the first build offer anything beyond those four?**
+
+The candidates are a size, the smallest without taking it, a walk in order, and the largest. No
+program written so far wants any of them: Day 12 puts and pops, and `Due` above returns the heap
+it was given when the earliest is not yet due, so it does not need a peek. An admin page that
+shows *"14 retries waiting"* would want a size, and that page is not written.
+
+Compiler delta: none if no; a row or an emitted function each if yes (`gb_sets:size/1`,
+`smallest/1`, `to_list/1`, `largest/1`, each reshaping `{P, E}`).
+
+**Lean (Claude, 2026-12-12): no.** `Set` shipped two operations and gained three more when AoC
+Days 4 to 6 needed them (ticket [130](130-set-size-union-and-to-list.md)); the same path serves
+here, an operation added when a program needs it.
 
 ## Not asked here
 
