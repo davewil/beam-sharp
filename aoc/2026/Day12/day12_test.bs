@@ -1,0 +1,38 @@
+// The worked example is puzzle text, so it is not in this repository: put
+// its four rooms in example.txt beside this file, as the puzzle gives them.
+//
+// A test names the file it reads, and `aoc/bin/day.sh` runs it in this
+// directory.
+
+test "part one, on the worked example" ->
+    assert PartOne("example.txt") == 19472200
+
+test "the worked example with no expansion" ->
+    assert Fewest(Schematic("example.txt"), 0) == 40
+
+// The schematic below is not the puzzle's: it is made up for what it shows.
+// Its first map, room `T`'s three names deployed, is crossed in 20 steps
+// both ways of counting. After one expansion the fewest are 62, through the
+// middles, while the bound from anywhere along a side says 27: a block
+// below is cheap to cross only between openings that do not line up. A
+// Python search over every room of the map agrees on 20 and 62.
+private map<int, Room> Made()
+Made() -> Read([
+    ["Room \"T\":"], ["Tbb", "bbT", "aba"], ["##.##", "#...#", "..#..", "##.##", "##.##"],
+    ["Room \"a\":"], ["aaa", "abb", "bTT"], ["##.##", "###.#", ".#...", "#..##", "##.##"],
+    ["Room \"b\":"], ["aba", "bTb", "bTb"], ["##.##", "###.#", "..#..", "#...#", "##.##"]
+])
+
+test "a made-up schematic whose two counts agree" ->
+    assert Fewest(Made(), 0) == 20
+
+test "a made-up schematic whose two counts differ raises" ->
+    assert Fewest(Made(), 1) raises (:bounds_differ, 27, 62)
+
+// A room of one name, itself, whose floor is cut through the middle: no
+// walk crosses it.
+test "a room that cannot be crossed raises" ->
+    assert Fewest(Read([["Room \"T\":"], ["T"], ["##.##", "##.##", "..#..", "##.##", "##.##"]]), 0) raises (:no_way_across, :middle)
+
+test "a name that is not quoted raises" ->
+    assert Read([["Room T:"], ["T"], ["."]]) raises (:not_a_room, "Room T:")

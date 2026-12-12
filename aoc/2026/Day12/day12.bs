@@ -1,0 +1,197 @@
+// Day 12. The input is a schematic of room types. Each type has two
+// drawings: a square grid of room names, used when the room is deployed
+// recursively, and a square grid of walls and floor, used when it is
+// deployed mundanely. Every mundane room has one opening in the middle of
+// each outer wall. The workshop is room `T` deployed recursively, expanded
+// some number of times, with every room then deployed mundanely. Part one
+// asks for the fewest steps from any floor in the leftmost column to any
+// floor in the rightmost, after eight expansions. Nine nested grids of 19
+// make a map about six million million cells wide, so it is never drawn.
+//
+// THE APPROACH. A room at a level is a block: at level 0 its mundane
+// drawing, and at level k + 1 its grid of names, each name a block of level
+// k. What a block is known by is what it costs to cross it from one side to
+// another. Level 0 counts that cell by cell. Every level above counts it
+// over a grid of blocks from the level below, with the step from one block
+// into the next costing 1. Both are one search: a cell of a mundane room is
+// a block that costs nothing to cross in any direction, and a wall is a
+// block that cannot be crossed at all.
+//
+// A big block has an opening wherever one of its edge rooms does, so it is
+// crossed in more places than four. It is counted twice, to bound what any
+// of those crossings costs:
+//
+// - from the middle of one side to the middle of another, through the
+//   middles of the blocks below. That is a walk that exists, so it is never
+//   fewer steps than the fewest;
+// - from anywhere along one side to anywhere along another, as if every
+//   block below could be left from anywhere along a side it was entered on.
+//   That can only cost less than any walk that exists.
+//
+// When the two agree, the fewest steps lie between them and are their
+// value. They agree on the example and on the puzzle's input, at every
+// level and for every room; where they differ the program raises rather
+// than answer.
+
+// A side of a block.
+type Side = :n | :e | :s | :w
+
+// A place in a grid, row then column.
+type Cell = (int, int)
+
+// Where a crossing stands: at one side of the block in a cell.
+type Door = (Cell, Side)
+
+// What crossing a block costs from one side to another. A pair it cannot
+// be crossed between is missing.
+type Costs = map<(Side, Side), int>
+
+// A room's two drawings: its grid of names, each name a byte, and its grid
+// of floor, `true` for floor.
+type Room = (list<list<int>>, list<list<bool>>)
+
+// Which openings a side's crossings are counted from: the middle one, or
+// any along it.
+type Reach = :middle | :along
+
+public int PartOne(string path)
+PartOne(path) -> Fewest(Schematic(path), 8)
+
+// The fewest steps across the workshop after `expansions` expansions.
+public int Fewest(map<int, Room> rooms, int expansions)
+Fewest(rooms, expansions) -> Agreed(Crossing(rooms, :middle, expansions), Crossing(rooms, :along, expansions))
+
+private int Agreed(int above, int below)
+Agreed(above, below) when above == below -> above
+Agreed(above, below)                     -> raise (:bounds_differ, below, above)
+
+// Room `T` after the expansions and the mundane deployment is a block of
+// level `expansions + 1`, crossed from west to east.
+private int Crossing(map<int, Room> rooms, Reach reach, int expansions)
+Crossing(rooms, reach, expansions) ->
+    var mundane = Map.FromList([(name, Across(reach, Cells(plan), List.Length(plan))) for (name, (_, plan)) in Map.ToList(rooms)])
+    var top = List.Fold(List.Seq(0, expansions), mundane, (below, _) => Up(rooms, reach, below))
+    Crossed(Map.Get(top, Byte("T")), reach)
+
+private int Crossed(Costs costs, Reach reach)
+Crossed(costs, _) when Map.Has(costs, (:w, :e)) -> Map.Get(costs, (:w, :e))
+Crossed(_, reach)                               -> raise (:no_way_across, reach)
+
+// Every room one level up, from the costs of the level below.
+private map<int, Costs> Up(map<int, Room> rooms, Reach reach, map<int, Costs> below)
+Up(rooms, reach, below) ->
+    Map.FromList([(name, Across(reach, Blocks(names, below), List.Length(names))) for (name, (names, _)) in Map.ToList(rooms)])
+
+private map<Cell, Costs> Blocks(list<list<int>> names, map<int, Costs> below)
+Blocks(names, below) ->
+    Map.FromList([((r, c), Map.Get(below, name)) for (row, r) in Enum.WithIndex(names) for (name, c) in Enum.WithIndex(row)])
+
+private map<Cell, Costs> Cells(list<list<bool>> plan)
+Cells(plan) -> Map.FromList([((r, c), Cell(floor)) for (row, r) in Enum.WithIndex(plan) for (floor, c) in Enum.WithIndex(row)])
+
+private Costs Cell(bool floor)
+Cell(true)  -> Map.FromList([((a, b), 0) for a in Sides() for b in Sides()])
+Cell(false) -> Map.FromList([])
+
+private list<Side> Sides()
+Sides() -> [:n, :e, :s, :w]
+
+// What crossing an n by n grid of blocks costs, side to side.
+private Costs Across(Reach reach, map<Cell, Costs> blocks, int n)
+Across(reach, blocks, n) ->
+    var crossings = [Leaving(reach, n, s, t, Search(blocks, Starts(reach, n, s), Map.FromList([]))) for s in Sides() for t in Sides()]
+    Map.FromList(List.Flatten(crossings))
+
+private Heap Starts(Reach reach, int n, Side side)
+Starts(reach, n, side) -> List.Fold(Along(reach, n, side), :empty, (h, cell) => Merge(h, (0, (cell, side), :empty, :empty)))
+
+// The cheapest way out at side t, as a list of one crossing, or of none.
+private list<((Side, Side), int)> Leaving(Reach reach, int n, Side s, Side t, map<Door, int> reached)
+Leaving(reach, n, s, t, reached) ->
+    [Map.Get(reached, (cell, t)) for cell in Along(reach, n, t) when Map.Has(reached, (cell, t))] switch {
+        []    => [],
+        costs => [((s, t), Enum.Min(costs))]
+    }
+
+// The cells of a side that a crossing may start or end in.
+private list<Cell> Along(Reach reach, int n, Side side)
+Along(:middle, n, :n) -> [(0, n / 2)]
+Along(:middle, n, :e) -> [(n / 2, n - 1)]
+Along(:middle, n, :s) -> [(n - 1, n / 2)]
+Along(:middle, n, :w) -> [(n / 2, 0)]
+Along(:along, n, :n)  -> [(0, i) for i in List.Seq(0, n - 1)]
+Along(:along, n, :e)  -> [(i, n - 1) for i in List.Seq(0, n - 1)]
+Along(:along, n, :s)  -> [(n - 1, i) for i in List.Seq(0, n - 1)]
+Along(:along, n, :w)  -> [(i, 0) for i in List.Seq(0, n - 1)]
+
+// Dijkstra's search over the doors of a grid of blocks: a door is written
+// down the first time it comes off the top of the waiting doors. B# has no
+// priority queue, and Day 10's map from cost to places does not serve here,
+// where one step can cost millions: so the waiting doors are kept in a skew
+// heap, written here, cheapest on top.
+type Heap = :empty | (int, Door, Heap, Heap)
+
+private map<Door, int> Search(map<Cell, Costs> blocks, Heap waiting, map<Door, int> reached)
+Search(_, :empty, reached) -> reached
+Search(blocks, (_, door, l, r), reached) when Map.Has(reached, door) -> Search(blocks, Merge(l, r), reached)
+Search(blocks, (cost, door, l, r), reached) ->
+    Search(blocks, List.Fold(Next(blocks, door, cost), Merge(l, r), (h, move) => Push(h, move)), Map.Put(reached, door, cost))
+
+private Heap Push(Heap h, (int, Door) move)
+Push(h, (cost, door)) -> Merge(h, (cost, door, :empty, :empty))
+
+private Heap Merge(Heap a, Heap b)
+Merge(:empty, b) -> b
+Merge(a, :empty) -> a
+Merge((ka, da, la, ra), (kb, db, lb, rb)) when ka <= kb -> (ka, da, Merge(ra, (kb, db, lb, rb)), la)
+Merge(a, (kb, db, lb, rb))                              -> (kb, db, Merge(a, rb), lb)
+
+// From a door: across its own block to another side, or one step through
+// it into the block beyond, when there is one.
+private list<(int, Door)> Next(map<Cell, Costs> blocks, Door door, int cost)
+Next(blocks, (cell, side), cost) ->
+    var across = [(cost + w, (cell, to)) for ((from, to), w) in Map.ToList(Map.Get(blocks, cell)) when from == side]
+    var through = [(cost + 1, (beyond, back)) for (beyond, back) in [Beyond(cell, side)] when Map.Has(blocks, beyond)]
+    List.Concat(across, through)
+
+private Door Beyond(Cell cell, Side side)
+Beyond((r, c), :n) -> ((r - 1, c), :s)
+Beyond((r, c), :e) -> ((r, c + 1), :w)
+Beyond((r, c), :s) -> ((r + 1, c), :n)
+Beyond((r, c), :w) -> ((r, c - 1), :e)
+
+// The schematic, by the byte of each room's name.
+public map<int, Room> Schematic(string path)
+Schematic(path) -> Read(Input.Groups(path))
+
+public map<int, Room> Read(list<list<string>> groups)
+Read(groups) -> Map.FromList(Rooms(groups))
+
+// A room is three groups of lines: its name, its names and its floor.
+private list<(int, Room)> Rooms(list<list<string>> groups)
+Rooms([]) -> []
+Rooms([[header], names, plan, ..rest]) -> [(Name(header), ([Bytes(l) for l in names], [Floor(l) for l in plan])), ..Rooms(rest)]
+Rooms(groups) -> raise (:not_a_schematic, groups)
+
+private int Name(binary header) {
+    (<<"Room \"", name:8, "\":">>) -> name,
+    (other)                        -> raise (:not_a_room, other)
+}
+
+private int Byte(binary one) {
+    (<<b:8>>) -> b,
+    (other)   -> raise (:not_one_byte, other)
+}
+
+private list<int> Bytes(binary line) {
+    (<<b:8, rest>>) -> [b, ..Bytes(rest)],
+    ("")            -> [],
+    (other)         -> raise (:not_bytes, other)
+}
+
+private list<bool> Floor(binary line) {
+    (<<".", rest>>) -> [true, ..Floor(rest)],
+    (<<"#", rest>>) -> [false, ..Floor(rest)],
+    ("")            -> [],
+    (other)         -> raise (:not_a_floor, other)
+}
