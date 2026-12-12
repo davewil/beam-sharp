@@ -1,9 +1,9 @@
 # 142 — Is there a collection that hands back its smallest element?
 
 Type: grilling
-Status: resolved 2026-12-12 — [ENG-1248](https://linear.app/davewil/issue/ENG-1248)
+Status: claimed — round 2 open, 2026-12-12 — [ENG-1248](https://linear.app/davewil/issue/ENG-1248)
 Raised 2026-12-12 by David, after [AoC 2026 Day 12](../../aoc/2026/Day12/day12.bs) wrote a skew heap
-of its own; one round, one question
+of its own; round 1 answered, round 2 asks two of the held questions
 Blocked by: —
 
 ## Why this is raised
@@ -180,6 +180,83 @@ the alias's body is, is not decided either, so the delta above is still incomple
 that answered first, by a ticket. Nothing is built.
 [ENG-1249](https://linear.app/davewil/issue/ENG-1249) holds the build, and Day 12 keeps its heap
 and its gap row until it lands.
+
+## Round 2
+
+Asked 2026-12-12 by `/grill-me 142`, after ticket [143](143-is-a-heap-the-tuple-gb-sets-builds.md)
+made a heap the tuple OTP's `gb_sets` builds. Two of the held questions are open now, and neither
+waits on the other. The names and what else it offers wait on Q2, because the type's arity and
+what "the smallest without taking it" hands back both follow from where the priority sits.
+
+**Q2. Does the program put the priority into the element, or hand it over beside it?**
+
+Into the element, as `gb_sets` has it and as `Retries` above was written: the heap orders whole
+elements, so the element must be written priority first.
+
+```csharp
+type Retry = (int, string)          // due, then the delivery's id
+
+public heap<Retry> Failed(heap<Retry> waiting, string id, int now, int attempt)
+Failed(waiting, id, now, attempt) -> Heap.Put(waiting, (now + 60000 * attempt, id))
+```
+
+The trap is the order of the fields. Written id first, `type Retry = (string, int)`, the same
+program compiles and the heap hands back the delivery whose id sorts first. Measured:
+`gb_sets:smallest/1` of `{<<"del-3">>, 9000}` and `{<<"del-7">>, 1000}` answers the one due at
+9000. Nothing refuses it, since both orders are tuples the type allows.
+
+Beside it, as C#'s `PriorityQueue<TElement, TPriority>` has it:
+
+```csharp
+public heap<string, int> Failed(heap<string, int> waiting, string id, int now, int attempt)
+Failed(waiting, id, now, attempt) -> Heap.Put(waiting, id, now + 60000 * attempt)
+
+public (list<string>, heap<string, int>) Due(heap<string, int> waiting, int now)
+Due(waiting, now) -> Heap.?Take(waiting) switch {
+    (id, at, rest) when at <= now => Then(id, Due(rest, now)),
+    _                             => ([], waiting)
+}
+```
+
+The order cannot be got wrong, because the program never writes the pair.
+
+Compiler delta:
+
+- **Into:** ticket 143's alias as it stands, `heap<T> = (int, Tree<T>)`. `Heap.Put` is the row
+  `{gb_sets, add_element}` with its arguments swapped; `Heap.Take` is `{gb_sets, take_smallest}`
+  and hands back `(T, heap<T>)` as OTP does.
+- **Beside:** the alias becomes `heap<E, P> = (int, Tree<(P, E)>)`, priority first inside, so a
+  pattern on it, which 143 allows, sees the pair the other way round from the signature. Neither
+  operation is a plain row any more: `Heap.Put(h, e, p)` builds `{P, E}` and `Heap.Take` turns
+  `{{P, E}, Rest}` into `(e, p, rest)`, so each is an emitted function, as F81 emitted the second
+  form of `Map.?Get`.
+
+**Lean (Claude, 2026-12-12): beside.** The field-order trap is silent and costs a wrong answer at
+run time, the cost ticket 143 took knowingly for a pattern on the tree; here it reaches the
+ordinary use, not a pattern an author chose to write. Beside costs two emitted functions where
+into costs two rows.
+
+**Q3. When the same element is put twice, does the heap keep both?**
+
+`gb_sets` is a set: it keeps one. Measured: putting `{5000, <<"digest-42">>}` twice leaves a size
+of 1. Under beside, the pair is what is compared, so the same id at two different times is two
+entries, and only the same id at the same time is one.
+
+A digest scheduler that queues *"send user 42's digest at 09:00"* from two places sends it once
+under keep-one. Day 12 and `Retries` lose nothing by it, and for the scheduler it is often what is
+wanted. A program that counts on two equal jobs both running loses one, silently.
+
+Compiler delta:
+
+- **Keep one:** none; it is what `gb_sets` does.
+- **Keep both:** every entry gains a tie-breaker, `{P, N, E}` with `N` a counter or
+  `erlang:unique_integer/1`, so ticket 143's `Tree<T>` becomes `Tree<(P, int, E)>` or its
+  equivalent, the put grows a generated part to mint `N`, and the take drops it. Equal priorities
+  then come out in the order they went in, which C# does not promise and `gb_sets` cannot.
+
+**Lean (Claude, 2026-12-12): keep one**, and say so in the §8 entry. Both programs that wanted a
+heap so far are content with it, and keep-both changes the shape 143 settled an hour after it was
+settled, for a program nobody has written yet.
 
 ## Not asked here
 
