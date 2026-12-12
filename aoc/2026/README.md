@@ -63,6 +63,7 @@ A puzzle is **solved** only when the site accepted the answer. `puzzle.md` carri
 | Day 9 | **solved**, both parts: the site accepted 8049128194 and 8696750819 |
 | Day 10 | **solved**, both parts: the site accepted 34749388800 and 616917600 |
 | Day 11 | **solved**, both parts: the site accepted 3475220307 and 144448761156520 |
+| Day 12 | **solved**: the site accepted 886941768387302 for part one. Part two asks for no answer and needed no code |
 
 ## What each puzzle needed that B# does not have
 
@@ -73,8 +74,9 @@ built in is Linear's, and is not kept here.
 
 | Gap | Puzzles that hit it | Workaround in the solution | Where it stands |
 |---|---|---|---|
-| hand a day's tests to a runner | Day 1 to Day 11 | `aoc/bin/day.sh`: `bsc -o`, then `erl -eval` calling `eunit:test/1` | not a gap in the language. Ticket 24 says any BEAM runner runs a B# test, and EUnit does: [ticket 121](../../wayfinder/issues/121-who-finds-a-modules-tests.md), withdrawn, has the transcripts. `bsc` has no command for the step between. [ENG-1131](https://linear.app/davewil/issue/ENG-1131) |
+| hand a day's tests to a runner | Day 1 to Day 12 | `aoc/bin/day.sh`: `bsc -o`, then `erl -eval` calling `eunit:test/1` | not a gap in the language. Ticket 24 says any BEAM runner runs a B# test, and EUnit does: [ticket 121](../../wayfinder/issues/121-who-finds-a-modules-tests.md), withdrawn, has the transcripts. `bsc` has no command for the step between. [ENG-1131](https://linear.app/davewil/issue/ENG-1131) |
 | measure a string | Day 8 | clause heads count its bytes, `Size(<<_:8, rest>>) -> 1 + Size(rest)` | [ticket 93](../../wayfinder/issues/93-binary-operations-under-a-reserved-qualifier.md) asks for `Binary.Size`, open ([ENG-434](https://linear.app/davewil/issue/ENG-434)). [Ticket 96](../../wayfinder/issues/96-standard-environment-breadth.md) lists `String.Length` among the targets, its name and failure left to a later round |
+| take the cheapest from a changing collection | Day 12 | a skew heap written in the day, `type Heap = :empty \| (int, Door, Heap, Heap)` with `Merge` and `Push`, for Dijkstra's search | no ticket asks for a priority queue or an ordered set yet. Day 10 needed none, since one step there costs 1, and a map from cost to places read by counting the cost up served |
 | take a piece of a string by position | Day 8 | a switch arm sized by names bound before it, `<<_:before, letter:one, _>>` with `var one = 1`, then `ValidateAs<string>` on the byte | [ticket 96](../../wayfinder/issues/96-standard-environment-breadth.md) lists `String.Slice` among the targets, its name and failure left to a later round. [ENG-1170](https://linear.app/davewil/issue/ENG-1170) |
 
 **Gaps the puzzles have closed.** A row moves here when the workaround has left the solution.
@@ -290,6 +292,22 @@ about this.
   of a cut span are joined with `List.Concat`. Both answers agree with a throwaway Python program,
   and part two's also with one that runs the program backward from 2026, neither kept in this
   repository.
+- **Day 12**: everything apart from the priority queue. The map is ten nested grids of 19, far
+  too wide to draw, so a room at a level is known only by what crossing it costs from each side
+  to each other side, counted over its grid of rooms from the level below. One search counts
+  every level: a floor cell is a block that costs nothing to cross, and a wall one that cannot
+  be crossed. A big block opens all along its sides, so each crossing is counted twice, from the
+  middle of a side to the middle of another (a walk that exists) and from anywhere along one side
+  to anywhere along another (a bound no walk beats). The program answers only when the two agree,
+  and they do on the example and the input; on made-up schematics they often differ, and a test
+  holds one where they do. Dijkstra's search needs the cheapest door next, and one step can cost
+  millions, so Day 10's map from cost to places does not serve. A skew heap is written in the day
+  as a recursive type, `type Heap = :empty | (int, Door, Heap, Heap)`, and that is the gap row.
+  A room's name is one byte, read by `<<"Room \"", name:8, "\":">>` in a clause head, and the
+  grid of names stays as bytes, so no piece of a string is taken. A clause block does not bind
+  the signature's parameter names, so each catch-all names its own argument. The answer agrees
+  with a throwaway Python program, checked against a search over every room of the map on the
+  first two levels, not kept in this repository.
 - **Days 4, 5 and 6 moved onto `Set.Size`, `Set.ToList` and `Set.Union`** on 2026-12-06 once
   [F84](../../compiler/features/F84-set-size-union-and-to-list.md) ([ticket 130](../../wayfinder/issues/130-set-size-union-and-to-list.md),
   [ENG-1145](https://linear.app/davewil/issue/ENG-1145)) built them over `erlang:map_size/1`,
