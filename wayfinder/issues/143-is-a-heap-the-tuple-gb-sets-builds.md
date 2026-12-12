@@ -1,7 +1,7 @@
 # 143 — Is a heap the tuple OTP's `gb_sets` builds?
 
 Type: grilling
-Status: open — [ENG-1250](https://linear.app/davewil/issue/ENG-1250)
+Status: resolved 2026-12-12 — [ENG-1250](https://linear.app/davewil/issue/ENG-1250)
 Raised 2026-12-12 by David, to unblock the build of ticket [142](142-is-there-a-priority-queue.md)'s
 collection ([ENG-1249](https://linear.app/davewil/issue/ENG-1249)); one round, one question
 Blocked by: —
@@ -132,6 +132,25 @@ natural first pattern on a heap reads the wrong element and is not refused, and 
 tuple is a heap that `gb_sets` answers wrongly about. Ticket 128's yes was free of that cost,
 because a set's type holds nothing but sets. This one is not.
 
+**Answered 2026-12-12 (David): Q1 yes.** The lean put to him was yes, narrowly, and it was in this
+file under the question when he answered. The round was first put as `Next` above and read as a
+compiler test, not a program; it was put again as an admin page's "next retry" line, with the queue
+as the REPL prints it, `(5, ((5000, 1), ((3000, 3), ((1000, 2), :nil, :nil), :nil), …))`, and the
+page showing 12:05 while the worker sends 12:01. He then asked what ticket 09's rule means, and was
+shown `OrderId` and `CustomerId` over `string`, which `Refund(Who())` mixes up and the compiler
+passes, beside the tagged pair `(:order, string)` and `(:customer, string)`, which it refuses. His
+words were *"Ok, take the recommendation"*.
+
+- **Q1.** `heap<T>` is another way to write `(int, Tree<T>)` with
+  `Tree<T> = :nil | (T, Tree<T>, Tree<T>)`, the tuple `gb_sets` builds. `Next` compiles, and a
+  pattern can take a heap apart, as ticket 09's rule and ticket 128's set have it.
+
+The cost is the one the "under yes" list names, taken knowingly: a pattern on a heap reads
+`gb_sets`' layout, which is near its middle and not its smallest, and a tuple literal of the right
+shape is a heap whatever its size and order say. The compiler does not refuse either. The answer
+leaves ticket 142's other held questions where they were, and completes the delta above for the
+build ([ENG-1249](https://linear.app/davewil/issue/ENG-1249)).
+
 ## Not asked here
 
 - **The names, equal elements, where the priority sits, and what else it offers.** Ticket 142
@@ -139,3 +158,26 @@ because a set's type holds nothing but sets. This one is not.
 - **What a `using` line may promise about a heap.** F42 lets a foreign return promise only what
   one guard decides in O(1), and under either answer no guard decides a heap. It is asked when a
   program hands one across.
+
+## Decisions entry
+
+<!-- This ticket's entry. Read whole, here; the map (ENG-165) carries one line. -->
+
+```decisions-entry
+- [Is a heap the tuple OTP's `gb_sets` builds?](issues/143-is-a-heap-the-tuple-gb-sets-builds.md)
+  — **yes: `heap<T>` is another way to write `(int, Tree<T>)`, with
+  `Tree<T> = :nil | (T, Tree<T>, Tree<T>)`, the tuple `gb_sets` builds, and a pattern can take one
+  apart.** Raised 2026-12-12 to unblock the build of ticket
+  [142](issues/142-is-there-a-priority-queue.md)'s collection; resolved the same day in one round
+  of one question, put twice. The precedent decided it: ticket
+  [09](issues/09-union-representation.md)'s "no newtypes" makes a type its values, and ticket
+  [128](issues/128-what-a-set-is.md) made `set<T>` the map `sets` builds; refusing patterns on a
+  heap would have made it the first type told apart by name and not by value. The cost is taken
+  knowingly and differs from 128's, because `gb_sets`' size and order are rules its shape does not
+  state: measured, a clause head reading the root compiles and answers the retry due at 5000 where
+  the earliest is due at 1000, and a hand-built tuple out of order type-checks and makes
+  `gb_sets` answer wrong. The build is one parametric alias in `bs_check:stratum_one/0` and a
+  printer clause. The spelling `heap<T>` is a placeholder; names, equal elements, where the
+  priority sits and what else it offers stay held by 142. Not built —
+  [ENG-1249](https://linear.app/davewil/issue/ENG-1249).
+```
