@@ -1,7 +1,7 @@
 # 142 — Is there a collection that hands back its smallest element?
 
 Type: grilling
-Status: open — [ENG-1248](https://linear.app/davewil/issue/ENG-1248)
+Status: resolved 2026-12-12 — [ENG-1248](https://linear.app/davewil/issue/ENG-1248)
 Raised 2026-12-12 by David, after [AoC 2026 Day 12](../../aoc/2026/Day12/day12.bs) wrote a skew heap
 of its own; one round, one question
 Blocked by: —
@@ -169,6 +169,18 @@ pass one guard. A yes decides that B# has one; it does not build it. One part of
 guess and not a measurement: that programs past the puzzles, a scheduler, a rate limiter, a
 timer wheel, will want the earliest of something often enough for the heap to be written again.
 
+**Answered 2026-12-12 (David): Q1 yes.** The lean put to him was yes, and it was in this file
+under the question when he answered. His word was *"Yes"*.
+
+- **Q1.** B# has a collection that hands back its smallest element, and the rest.
+
+The answer does not choose what was held, and none of it is asked here. `heap<T>`, `Heap.Put` and
+`Heap.?Take` are the placeholder spellings the programs used, not names this ticket decided. What
+the alias's body is, is not decided either, so the delta above is still incomplete: a build needs
+that answered first, by a ticket. Nothing is built.
+[ENG-1249](https://linear.app/davewil/issue/ENG-1249) holds the build, and Day 12 keeps its heap
+and its gap row until it lands.
+
 ## Not asked here
 
 - **Day 10's map from cost to places.** It serves where every step costs the same, and Day 10
@@ -176,3 +188,25 @@ timer wheel, will want the earliest of something often enough for the heap to be
 - **The refusal's hint.** *"the standard environment has `list<T>`, `option<T>` and
   `result<T, E>`"* leaves out `set<T>` and `map<K, V>`, both built. Seen in passing while
   measuring; it is a defect of the message, not a question.
+
+## Decisions entry
+
+<!-- This ticket's entry. Read whole, here; the map (ENG-165) carries one line. -->
+
+```decisions-entry
+- [Is there a collection that hands back its smallest element?](issues/142-is-there-a-priority-queue.md)
+  — **yes: B# has a collection that hands back its smallest element, and the rest.** Raised
+  2026-12-12 by David after AoC 2026 Day 12 wrote a skew heap of its own for Dijkstra's search,
+  where steps cost anything from 0 to millions; resolved the same day in one round of one
+  question. An author has three ways today, measured on Day 12: the hand-written heap (fastest,
+  written again by every program that needs one), a list kept sorted (nearly as fast on Day 12's
+  small grids, each insert walking the list), and OTP's `gb_sets` through `using` (slowest, and
+  the set is `term`, so the element type is lost). Not decided, because each exists only under
+  this yes and none was asked: what the type is to the checker (OTP's `gb_sets` shape, a recursive
+  type the algebra already carries, or a part of its own), its names (`heap<T>`, `Heap.Put` and
+  `Heap.?Take` were placeholders), whether two equal elements are one, whether the priority sits
+  inside the element or beside it as in C#, and what else it offers. Whatever qualifier holds its
+  operations becomes reserved (ticket [96](issues/96-standard-environment-breadth.md) Q6). Not
+  built — [ENG-1249](https://linear.app/davewil/issue/ENG-1249), which needs the first of those
+  answered by a ticket before any build.
+```
