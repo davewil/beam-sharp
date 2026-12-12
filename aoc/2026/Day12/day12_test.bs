@@ -11,7 +11,7 @@ test "the worked example with no expansion" ->
     assert Fewest(Schematic("example.txt"), 0) == 40
 
 // The schematic below is not the puzzle's: it is made up for what it shows.
-// Its first map, room `T`'s three names deployed, is crossed in 20 steps
+// Its first map, room `T`'s nine names deployed, is crossed in 20 steps
 // both ways of counting. After one expansion the fewest are 62, through the
 // middles, while the bound from anywhere along a side says 27: a block
 // below is cheap to cross only between openings that do not line up. A
@@ -30,9 +30,15 @@ test "a made-up schematic whose two counts differ raises" ->
     assert Fewest(Made(), 1) raises (:bounds_differ, 27, 62)
 
 // A room of one name, itself, whose floor is cut through the middle: no
-// walk crosses it.
+// walk crosses it, whichever count looks first.
 test "a room that cannot be crossed raises" ->
-    assert Fewest(Read([["Room \"T\":"], ["T"], ["##.##", "##.##", "..#..", "##.##", "##.##"]]), 0) raises (:no_way_across, :middle)
+    assert Fewest(Read([["Room \"T\":"], ["T"], ["##.##", "##.##", "..#..", "##.##", "##.##"]]), 0) raises (:no_way_across, _)
 
 test "a name that is not quoted raises" ->
     assert Read([["Room T:"], ["T"], ["."]]) raises (:not_a_room, "Room T:")
+
+test "a floor drawn with anything but walls and floor raises" ->
+    assert Read([["Room \"T\":"], ["T"], [".x."]]) raises (:not_a_floor, "x.")
+
+test "a room missing a drawing raises" ->
+    assert Read([["Room \"T\":"], ["T"]]) raises (:not_a_schematic, [["Room \"T\":"], ["T"]])

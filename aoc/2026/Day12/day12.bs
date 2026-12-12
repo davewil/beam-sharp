@@ -1,12 +1,15 @@
-// Day 12. The input is a schematic of room types. Each type has two
+// Advent of Code 2026, Day 12.
+//
+// The input is a schematic of room types. Each type has two
 // drawings: a square grid of room names, used when the room is deployed
 // recursively, and a square grid of walls and floor, used when it is
 // deployed mundanely. Every mundane room has one opening in the middle of
 // each outer wall. The workshop is room `T` deployed recursively, expanded
 // some number of times, with every room then deployed mundanely. Part one
 // asks for the fewest steps from any floor in the leftmost column to any
-// floor in the rightmost, after eight expansions. Nine nested grids of 19
-// make a map about six million million cells wide, so it is never drawn.
+// floor in the rightmost, after eight expansions. Ten nested grids of 19,
+// the first map, eight expansions and the mundane drawings, make a map about
+// six million million cells wide, so it is never drawn.
 //
 // THE APPROACH. A room at a level is a block: at level 0 its mundane
 // drawing, and at level k + 1 its grid of names, each name a block of level
@@ -26,12 +29,18 @@
 //   fewer steps than the fewest;
 // - from anywhere along one side to anywhere along another, as if every
 //   block below could be left from anywhere along a side it was entered on.
-//   That can only cost less than any walk that exists.
+//   That never costs more than any walk that exists.
 //
 // When the two agree, the fewest steps lie between them and are their
-// value. They agree on the example and on the puzzle's input, at every
-// level and for every room; where they differ the program raises rather
-// than answer.
+// value. The program checks room `T` crossed from west to east, and raises
+// where the two differ rather than answer. On the example and on the
+// puzzle's input they agree; a Python check found them equal for every room
+// at every level, not only for `T`.
+//
+// The middle count leans on every opening being in the middle of its wall.
+// The puzzle does not promise that, but the example and the input keep to
+// it. Were an opening elsewhere, that count would find no way across and the
+// program would raise.
 
 // A side of a block.
 type Side = :n | :e | :s | :w
@@ -61,9 +70,9 @@ PartOne(path) -> Fewest(Schematic(path), 8)
 public int Fewest(map<int, Room> rooms, int expansions)
 Fewest(rooms, expansions) -> Agreed(Crossing(rooms, :middle, expansions), Crossing(rooms, :along, expansions))
 
-private int Agreed(int above, int below)
-Agreed(above, below) when above == below -> above
-Agreed(above, below)                     -> raise (:bounds_differ, below, above)
+private int Agreed(int high, int low)
+Agreed(high, low) when high == low -> high
+Agreed(high, low)                  -> raise (:bounds_differ, low, high)
 
 // Room `T` after the expansions and the mundane deployment is a block of
 // level `expansions + 1`, crossed from west to east.
@@ -71,7 +80,7 @@ private int Crossing(map<int, Room> rooms, Reach reach, int expansions)
 Crossing(rooms, reach, expansions) ->
     var mundane = Map.FromList([(name, Across(reach, Cells(plan), List.Length(plan))) for (name, (_, plan)) in Map.ToList(rooms)])
     var top = List.Fold(List.Seq(0, expansions), mundane, (below, _) => Up(rooms, reach, below))
-    Crossed(Map.Get(top, Byte("T")), reach)
+    Crossed(Map.Get(top, Name("Room \"T\":")), reach)
 
 private int Crossed(Costs costs, Reach reach)
 Crossed(costs, _) when Map.Has(costs, (:w, :e)) -> Map.Get(costs, (:w, :e))
@@ -87,11 +96,13 @@ Blocks(names, below) ->
     Map.FromList([((r, c), Map.Get(below, name)) for (row, r) in Enum.WithIndex(names) for (name, c) in Enum.WithIndex(row)])
 
 private map<Cell, Costs> Cells(list<list<bool>> plan)
-Cells(plan) -> Map.FromList([((r, c), Cell(floor)) for (row, r) in Enum.WithIndex(plan) for (floor, c) in Enum.WithIndex(row)])
+Cells(plan) -> Map.FromList([((r, c), Tile(floor)) for (row, r) in Enum.WithIndex(plan) for (floor, c) in Enum.WithIndex(row)])
 
-private Costs Cell(bool floor)
-Cell(true)  -> Map.FromList([((a, b), 0) for a in Sides() for b in Sides()])
-Cell(false) -> Map.FromList([])
+// A cell of a mundane drawing as a block: floor costs nothing to cross
+// either way, and a wall cannot be crossed.
+private Costs Tile(bool floor)
+Tile(true)  -> Map.FromList([((a, b), 0) for a in Sides() for b in Sides()])
+Tile(false) -> Map.FromList([])
 
 private list<Side> Sides()
 Sides() -> [:n, :e, :s, :w]
@@ -178,11 +189,7 @@ private int Name(binary header) {
     (other)                        -> raise (:not_a_room, other)
 }
 
-private int Byte(binary one) {
-    (<<b:8>>) -> b,
-    (other)   -> raise (:not_one_byte, other)
-}
-
+// A binary's residual is always open, so the last clause is required.
 private list<int> Bytes(binary line) {
     (<<b:8, rest>>) -> [b, ..Bytes(rest)],
     ("")            -> [],
