@@ -1,6 +1,7 @@
 # F90 — `heap<E, P>`, `Heap.FromList`, `Heap.Put` and the `Pop` pair
 
-**Status**      **building 2026-12-12**
+**Status**      **built 2026-12-12**, not closed — 24 tests in `heap_tests`, written before the rows;
+                the cold review's two regressions (a leaked tree name, an ETS atom) were added after
 **Implements**  [ticket 142](../../wayfinder/issues/142-is-there-a-priority-queue.md) (B# has a
                 collection that hands back its smallest element: `heap<E, P>`, with
                 `Heap.FromList`, `Heap.Put(h, e, p)`, and `Heap.Pop` / `Heap.?Pop` handing back
