@@ -157,7 +157,9 @@ build ([ENG-1249](https://linear.app/davewil/issue/ENG-1249)).
   holds them, and each reads the same under either answer.
 - **What a `using` line may promise about a heap.** F42 lets a foreign return promise only what
   one guard decides in O(1), and under either answer no guard decides a heap. It is asked when a
-  program hands one across.
+  program hands one across. **Answered by the build, confirmed by David 2026-12-13:** a `using`
+  line cannot promise a heap; the return is `term`, and `ValidateAs<heap<E, P>>` checks it, F40's
+  rule for every recursive return.
 
 ## Decisions entry
 
@@ -182,7 +184,8 @@ build ([ENG-1249](https://linear.app/davewil/issue/ENG-1249)).
   priority sits beside the element, so the alias is `heap<E, P> = (int, Tree<(P, E)>)`. Built
   2026-12-12 by [F90](../../compiler/features/F90-a-heap.md),
   [ENG-1249](https://linear.app/davewil/issue/ENG-1249), at more cost than "one alias and a printer
-  clause": see *Found while building*.
+  clause": see *Found while building*. A `using` line cannot promise a heap; `ValidateAs` checks
+  one handed across (F40's rule, confirmed by David 2026-12-13).
 ```
 
 ## Found while building (2026-12-12)

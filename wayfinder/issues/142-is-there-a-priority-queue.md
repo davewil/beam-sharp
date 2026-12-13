@@ -362,7 +362,9 @@ Every question this ticket held is answered, here or by ticket 143.
   priority-second compiles and the heap hands back the wrong one (measured); the value is
   `gb_sets`' tuple over `{P, E}`, amending 143's body to `(int, Tree<(P, E)>)`, and the put and
   the take are emitted functions that build and unpack the pair. Q3: two equal entries, element
-  and priority together, are one, as `gb_sets` keeps them. Q4: the names follow `Map`'s, as ticket
+  and priority together, are one, as `gb_sets` keeps them; of two entries with one priority the
+  smaller element comes out first, `gb_sets`' term order over `{P, E}` (found while building,
+  confirmed by David 2026-12-13). Q4: the names follow `Map`'s, as ticket
   [128](issues/128-what-a-set-is.md) Q2's did for `Set`, since Elixir has no such collection to
   borrow from; the take is `Pop` because `Map.Take` already means `maps:with/2`, and it comes as
   ticket 48 Q8's pair. `'Heap'` is reserved (ticket
