@@ -1,7 +1,7 @@
 # 137 — Are two guards that together cover every integer credited for exhaustiveness?
 
 Type: grilling
-Status: open — [ENG-1179](https://linear.app/davewil/issue/ENG-1179)
+Status: resolved 2026-12-15 — [ENG-1179](https://linear.app/davewil/issue/ENG-1179)
 Raised 2026-12-09 from [ticket 131](131-agents-writing-bsharp-head-to-head.md)'s first run, at
 David's request. Blocked by: —
 
@@ -48,3 +48,24 @@ guards as text, and `bs_types` keeps no negation node (ticket 63 measured that).
 such as `x < 0` / `x == 0` / `x > 0`, stays refused. Under no, the rule stands as ticket 84
 wrote it, and the refusal's message gains the accepted form above as advice, which costs agents
 one version but not a guess.
+
+Shown to David on 2026-12-15 as a ledger function, `Standing(balance, limit)` with the guards
+`balance >= limit` and `balance < limit`, which `bsc` refuses today with `Standing is not
+exhaustive` and the residual `Standing(n, n2) -> ...`.
+
+**Answered 2026-12-15 (David): yes.**
+
+## Decisions entry
+
+```decisions-entry
+- [Are two guards that together cover every case credited for exhaustiveness?](issues/137-guards-that-cover-every-case.md)
+  — **yes, for an exactly opposite pair: two clauses whose heads are identical, whose guards are
+  one comparison and its opposite (`<` with `>=`, `<=` with `>`, `==` with `!=`) over the same two
+  operands, count as one clause with no guard.** The pass reads the guards as text, and is sound
+  for any operands because the BEAM's term order is total. `bs_types` gains nothing; anything wider,
+  such as `x < 0` / `x == 0` / `x > 0`, stays refused under ticket
+  [84](issues/84-dispatching-the-parts-of-a-numeric-union.md)'s rule that a guard credits nothing.
+  Raised 2026-12-09 from ticket [131](issues/131-agents-writing-bsharp-head-to-head.md)'s first
+  run, where 3 of 14 exhaustiveness refusals had this shape; resolved 2026-12-15 by David in one
+  round of one question. Unbuilt.
+```
