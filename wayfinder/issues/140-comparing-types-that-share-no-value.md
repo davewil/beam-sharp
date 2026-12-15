@@ -227,8 +227,12 @@ red by red.
   types the checker holds, so the refusal reaches past tags: a `Mark` against a `Way`, `n == 256`
   over an `Octet`, `verb == "GTE"` over `"GET" | "POST"`, a `string` against `0`, and a parameter
   an earlier clause has narrowed. Two sides that can meet still compile: a `term`, a bare `atom`,
-  two unions with a member in common, and a type variable on either side, which has no shape
-  until a caller picks one. `pence == 0.0` keeps the message it has. The build is a check in
+  two unions with a member in common, and `a == b` over one type variable or over two, since a
+  variable has no shape until a caller picks one. The check leaves a type variable alone, so a
+  variable against a literal, `x == 3` over a `T`, stays ticket
+  [27](issues/27-parametric-polymorphism.md) §2's
+  ([ENG-366](https://linear.app/davewil/issue/ENG-366)). `pence == 0.0` keeps the message it has.
+  The build is a check in
   `bs_check:op_result/5` on `bs_types:intersect/2` of the two operand types, the test
   `sought_diags/6` applies for `List.Contains`; one `mixed_pair/1` clause to carry it into a
   clause's guard, a switch arm's and a comprehension's `when`; the same question in
