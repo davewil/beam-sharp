@@ -1,7 +1,7 @@
 # 140 — Is `==` or `!=` between two types that share no value refused?
 
 Type: grilling
-Status: open — [ENG-1211](https://linear.app/davewil/issue/ENG-1211)
+Status: resolved 2026-12-15 — [ENG-1211](https://linear.app/davewil/issue/ENG-1211)
 Raised 2026-12-11 from the five-language comparison of the AoC 2026 solutions, which probed the
 committed B# one edit at a time on 2026-12-10. Blocked by: —
 
@@ -164,6 +164,13 @@ conversion.
 
 Under no, nothing changes, and a misspelt tag after `!=` stays silent at every site.
 
+**Answered 2026-12-15 (David): yes, refuse it.** The comparison session put Q1 to him on
+2026-12-14 in these words: *"Is your yes also the ticket's answer, so that `==` and `!=` across
+types that share no value are refused: yes, refuse it, or no, just the issue?"* He replied on
+2026-12-15, in full: *"Yes, refuse it"*. He was asked that one sentence and not the message's
+wording, so the message above stays a proposal, which the build settles. The check is unbuilt:
+[ENG-1302](https://linear.app/davewil/issue/ENG-1302).
+
 ## What a yes costs today's programs
 
 A throwaway copy of the compiler, never in this repo, printed both operand types at every `==`,
@@ -200,3 +207,40 @@ red by red.
   [ENG-1212](https://linear.app/davewil/issue/ENG-1212), filed 2026-12-11.
 - **A type variable against a literal**, `x == 3` over a `T`, is
   [ENG-366](https://linear.app/davewil/issue/ENG-366), the unbuilt guard half of ticket 27 §2.
+
+## Decisions entry
+
+<!-- This ticket's entry. Read whole, here; the map (ENG-165) carries one line. -->
+
+```decisions-entry
+- [Is `==` or `!=` between two types that share no value refused?](issues/140-comparing-types-that-share-no-value.md)
+  — **yes: `==` and `!=` are refused when their two sides' types share no value, as
+  `List.Contains` refuses a value its list cannot hold.** Raised 2026-12-11 from the
+  five-language comparison of the AoC 2026 solutions, after a tag misspelt `:wal` behind `!=` in
+  Day 10 compiled in silence and made every wall open ground: a made-up maze answered 2 where the
+  committed day answers 6. Resolved 2026-12-15 by David in one round of one question; his words
+  were "Yes, refuse it". The ticket set the misspelling beside two refusals the compiler already
+  makes for it, where a `Mark` is built and where one is looked for (ticket
+  [118](issues/118-the-list-and-map-rows-that-need-a-decision.md) Q5, F75), and beside the one
+  pair of types `==` already refuses, an `int` and a `float` (ticket
+  [80](issues/80-does-an-int-flow-where-a-float-is-expected.md)). The question is asked of the
+  types the checker holds, so the refusal reaches past tags: a `Mark` against a `Way`, `n == 256`
+  over an `Octet`, `verb == "GTE"` over `"GET" | "POST"`, a `string` against `0`, and a parameter
+  an earlier clause has narrowed. Two sides that can meet still compile: a `term`, a bare `atom`,
+  two unions with a member in common, and a type variable on either side, which has no shape
+  until a caller picks one. `pence == 0.0` keeps the message it has. The build is a check in
+  `bs_check:op_result/5` on `bs_types:intersect/2` of the two operand types, the test
+  `sought_diags/6` applies for `List.Contains`; one `mixed_pair/1` clause to carry it into a
+  clause's guard, a switch arm's and a comprehension's `when`; the same question in
+  `assert_diags/4`, since `assert a == b` is a node of its own; and one `bs_diag` tag with its
+  LANGUAGE.md block. **The message's wording was not asked**: the ticket's is a proposal, and the
+  build settles it. Measured on 2026-12-10 with a throwaway build: none of the 53 comparisons in
+  AoC 2026 Days 1 to 10 and `Input`, and not the one in the 36 example modules compiled that day,
+  compares types that share nothing. Not measured: Days 11 and 12 and the `Retries` example, which
+  landed after, and the programs inside `compiler/test`. Left where they were: a pattern or a
+  `when` that admits nothing stays a warning (ticket [114](issues/114-comprehensions-revisited.md),
+  [ENG-575](https://linear.app/davewil/issue/ENG-575)), and `<`, `>`, `<=` and `>=` keep ticket
+  [16](issues/16-ad-hoc-polymorphism.md) §2's same-type rule, a different test and its own unbuilt
+  debt ([ENG-1212](https://linear.app/davewil/issue/ENG-1212)). Unbuilt:
+  [ENG-1302](https://linear.app/davewil/issue/ENG-1302).
+```
