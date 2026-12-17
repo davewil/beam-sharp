@@ -5365,7 +5365,7 @@ walk([C = {clause, CLine, Name, _, _, _} | Rest], Residual, Declared, Ctx, Diags
     %% `Possible`. An untranslatable guard separates these lower and upper
     %% bounds.
     {Certain0, Possible, Bindings, Base} = clause_type(C, Env),
-    Certain = opposite_pair_credit(C, Certain0, Earlier, Env),
+    Certain = opposite_pair_credit(C, Certain0, Earlier, Declared, Env),
     %% Redundancy uses the running residual. Keep `Declared` separately to
     %% distinguish out-of-domain patterns from shadowing and impossible guards.
     Diags1 =
@@ -5401,36 +5401,65 @@ walk([C = {clause, CLine, Name, _, _, _} | Rest], Residual, Declared, Ctx, Diags
 %% between the two is still reached, and only `Certain` changes: redundancy, the
 %% body's domain and the emitter read `Possible` as before.
 %% Rationale: compiler/features/F92-an-opposite-guard-pair.md.
-opposite_pair_credit({clause, L, Nm, Patterns, {guard, G}, B}, Certain, Earlier, Env) ->
-    Bare = {clause, L, Nm, Patterns, none, B},
-    {Whole, _, Binds, Base} = clause_type(Bare, Env),
-    Pairs = [E || {clause, _, _, Ps, {guard, EG}, _} = E <- Earlier,
-                  length(Ps) =:= length(Patterns),
-                  opposite_guards(EG, G, Binds),
-                  same_head(clause_type(setelement(5, E, none), Env), Base, Binds)],
-    case Pairs of
+opposite_pair_credit({clause, L, Nm, Patterns, {guard, G}, B}, Certain, Earlier, Declared, Env) ->
+    {Whole, _, Binds, Base} = clause_type({clause, L, Nm, Patterns, none, B}, Env),
+    Domain = bs_types:intersect(Declared, Base),
+    Head = unlined(Patterns),
+    case [E || E = {clause, _, _, Ps, {guard, EG}, _} <- Earlier,
+               unlined(Ps) =:= Head,
+               opposite_guards(EG, G, Binds, Domain)] of
         [] -> Certain;
         _  -> bs_types:union([Certain, Whole])
     end;
-opposite_pair_credit(_C, Certain, _Earlier, _Env) ->
+opposite_pair_credit(_C, Certain, _Earlier, _Declared, _Env) ->
     Certain.
 
-%% Identical heads match the same values and bind the same names at the same
-%% paths, so a name in either guard reads the same value.
-same_head({_, _, Binds, Base}, Base2, Binds) ->
-    bs_types:is_subtype(Base, Base2) andalso bs_types:is_subtype(Base2, Base);
-same_head(_, _, _) ->
-    false.
+%% Two heads are the same when they are written the same, line numbers aside.
+%% Comparing what they match is not enough: every element of a list pattern
+%% shares one path, so `[x, y, ..r]` and `[y, x, ..r]` match the same values
+%% and bind the same names to the same paths while `x` is a different element.
+unlined(T) when is_tuple(T), tuple_size(T) >= 2, is_atom(element(1, T)) ->
+    Tag = atom_to_list(element(1, T)),
+    T1 = case is_line(element(2, T)) andalso lists:member(lists:sublist(Tag, 2),
+                                                          ["p_", "t_", "e_"]) of
+             true  -> setelement(2, T, 0);
+             false -> T
+         end,
+    list_to_tuple([unlined(X) || X <- tuple_to_list(T1)]);
+unlined(T) when is_tuple(T) -> list_to_tuple([unlined(X) || X <- tuple_to_list(T)]);
+unlined(L) when is_list(L)  -> [unlined(X) || X <- L];
+unlined(X)                  -> X.
+
+is_line(N) when is_integer(N)                     -> true;
+is_line({A, B}) when is_integer(A), is_integer(B) -> true;
+is_line(_)                                        -> false.
 
 %% One comparison and its exact opposite, operands in the same order. Each
 %% operand is a name the head binds or a literal: neither can fail, so the two
 %% guards cannot both fail. `a % b == 0` fails both when `b` is zero.
-opposite_guards({e_op, _, Op1, L1, R1}, {e_op, _, Op2, L2, R2}, Binds) ->
+%% An ordering against an int literal is read only where the name is an int:
+%% the emitter puts an `is_integer/1` test on it (`bs_emit:kind_tested/2`), so
+%% over `int | :none` both guards fail on `:none`.
+opposite_guards({e_op, _, Op1, L1, R1}, {e_op, _, Op2, L2, R2}, Binds, Domain) ->
+    A = operand(L1, Binds),
+    B = operand(R1, Binds),
     opposite_op(Op1) =:= Op2
-        andalso operand(L1, Binds) =/= error andalso operand(L1, Binds) =:= operand(L2, Binds)
-        andalso operand(R1, Binds) =/= error andalso operand(R1, Binds) =:= operand(R2, Binds);
-opposite_guards(_, _, _) ->
+        andalso A =/= error andalso B =/= error
+        andalso A =:= operand(L2, Binds) andalso B =:= operand(R2, Binds)
+        andalso not kind_test_can_fail(Op1, A, B, Binds, Domain);
+opposite_guards(_, _, _, _) ->
     false.
+
+kind_test_can_fail(Op, A, B, Binds, Domain) ->
+    Ordering = lists:member(Op, ['<', '<=', '>', '>=']),
+    case {A, B} of
+        {{var, V}, {int, _}} when Ordering -> not is_int_at(V, Binds, Domain);
+        {{int, _}, {var, V}} when Ordering -> not is_int_at(V, Binds, Domain);
+        _                                  -> false
+    end.
+
+is_int_at(V, Binds, Domain) ->
+    bs_types:is_subtype(var_type(V, Binds, Domain), bs_types:int()).
 
 %% `==` lowers to `=:=` and `!=` to `=/=`, so each pair is a complement on the
 %% BEAM's total term order.

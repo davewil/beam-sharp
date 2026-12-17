@@ -96,7 +96,7 @@ Standing(balance, limit) -> balance switch {
 ```
 
 Refused today: `this switch in Standing is not exhaustive`. Under yes, `arms/10` gains the same
-check `walk/6` has, over each arm's pattern and guard, and F92's gate moves P6 from the refused
+check `walk/7` has, over each arm's pattern and guard, and F92's gate moves P6 from the refused
 probes to the accepted ones. Under no, nothing changes.
 
 ### Q3

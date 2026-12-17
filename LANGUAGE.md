@@ -329,7 +329,10 @@ intervals.
 are one comparison and its opposite over the same two operands (`<` with `>=`, `<=` with `>`,
 `==` with `!=`), count as one clause with no guard. Every value either passes the first guard or
 fails it and so passes the second, because the BEAM orders every pair of values. Each operand is a
-name the head binds or a literal, which cannot fail, so the two guards cannot both fail.
+name the head binds or a literal, which cannot fail, so the two guards cannot both fail. An
+ordering against an int literal is not read this way: it is emitted with a test that the value is
+an integer, so over `int | :none` both `n >= 5` and `n < 5` fail on `:none`. Such a pair is
+credited only where the name is an `int`.
 **shipped** — F92
 <!-- decided by ticket 137; F92 builds it -->
 

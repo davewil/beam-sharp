@@ -110,6 +110,26 @@ arm_src() ->
     "    b when b < limit  => \"ok\"\n"
     "}\n".
 
+%% List elements share one path: the heads match the same values, but `x` is
+%% the first element in one and the second in the other. `[-1, 5]` reaches no
+%% clause.
+list_swap_src() ->
+    "module Lst\n"
+    "public atom Go(list<int> xs)\n"
+    "Go([])  -> :empty\n"
+    "Go([_]) -> :one\n"
+    "Go([x, y, ..r]) when x > 0  -> :first\n"
+    "Go([y, x, ..r]) when x <= 0 -> :second\n".
+
+%% An ordering against an int literal gains `is_integer/1` when emitted, so
+%% `:none` fails both guards.
+kinded_src() ->
+    "module Opt\n"
+    "type N = int | :none\n"
+    "public atom Go(N n)\n"
+    "Go(n) when n >= 5 -> :big\n"
+    "Go(n) when n < 5  -> :small\n".
+
 refused(Fn, Src) ->
     ?assertMatch([{error, _, Fn, {inexhaustive, _, _}} | _], errors(Src)).
 
@@ -194,3 +214,11 @@ differing_heads_are_refused_test() ->
 the_pair_in_a_switch_is_refused_test() ->
     ?assertMatch([{error, _, 'Standing', {switch_inexhaustive, _, _}} | _],
                  errors(arm_src())).
+
+%% F92.15
+heads_written_differently_over_a_list_are_refused_test() ->
+    refused('Go', list_swap_src()).
+
+%% F92.16
+an_ordering_against_an_int_literal_over_a_union_is_refused_test() ->
+    refused('Go', kinded_src()).
