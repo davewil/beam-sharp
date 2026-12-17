@@ -2,9 +2,10 @@
 
 **Status**      **built 2026-12-17**, not closed — 15 tests in `guard_pair_tests` and one in
                 `body_check_tests`; the seven that compile a program were red before the pass, and
-                the six refusals were green before it and stay green after. New gate
-                `check-guard-pair.sh`, seen red on the tree before the pass, with five defects in
-                its `--self-test`. Two older tests pinned the reading this replaces and were
+                the six first refusals were green before it and stay green after. The two
+                refusals the cold review added, F92.15 and F92.16, were red against the first
+                cut of the pass. New gate `check-guard-pair.sh`, seen red on the tree before the
+                pass, with eight defects in its `--self-test`. Two older tests pinned the reading this replaces and were
                 rewritten (see *Findings*)
 **Implements**  [ticket 137](../../wayfinder/issues/137-guards-that-cover-every-case.md) Q1
 **Closes**      [ENG-1179](https://linear.app/davewil/issue/ENG-1179) **in part**: Q1, built; Q2 and Q3 are open
@@ -57,7 +58,7 @@ unreachable. No emitted code changes.
 
 ## The gate
 
-`check-guard-pair.sh` runs six programs through `bsc`:
+`check-guard-pair.sh` runs eight programs through `bsc`:
 
 | Probe | Program | Must |
 |---|---|---|
@@ -67,10 +68,13 @@ unreachable. No emitted code changes.
 | P4 | `a % b == 0` / `a % b != 0` | be refused |
 | P5 | `a >= b` / `b > a` | be refused |
 | P6 | the ledger's pair as switch arms | be refused |
+| P7 | `[x, y, ..r] when x > 0` / `[y, x, ..r] when x <= 0` | be refused |
+| P8 | `n >= 5` / `n < 5` over `int \| :none` | be refused |
 
 Its self-test stubs eight defects: the pair still refused; the credit landing on the earlier
 clause; every guarded clause credited; any operand read; swapped operands credited; the arms
-given the credit.
+given the credit; heads compared by what they match, so P7 crashes; and the int-literal ordering
+credited over a union, so P8 crashes. P7 and P8 were seen to crash against the first cut.
 
 ## Findings
 
@@ -95,6 +99,9 @@ given the credit.
 
 - **Switch arms.** `b when b >= limit` then `b when b < limit` in a `switch` is still refused:
   arms are classified by a separate walk, and ticket 137 decided clauses. Asked as ticket 137 Q2.
+- **Heads that credit nothing on their own.** A pair over a head with a matched name (`== n`) or
+  a binary pattern gains nothing: such a head is an upper bound, credited for nothing even with no
+  guard, so the pair is credited for what the head alone would be.
 - **Swapped operands.** `b > a` after `a >= b` is the same complement, written the other way.
   Asked as ticket 137 Q3.
 

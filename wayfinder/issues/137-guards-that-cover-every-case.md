@@ -62,7 +62,9 @@ exhaustive` and the residual `Standing(n, n2) -> ...`.
   — **yes, for an exactly opposite pair: two clauses whose heads are identical, whose guards are
   one comparison and its opposite (`<` with `>=`, `<=` with `>`, `==` with `!=`) over the same two
   operands, count as one clause with no guard.** The pass reads the guards as text, and is sound
-  for any operands because the BEAM's term order is total. Each operand is a name the head binds or
+  for any operands because the BEAM's term order is total, except where emission adds a test the
+  author did not write: an ordering against an int literal gains `is_integer/1`, so F92 reads that
+  shape only where the name is an `int`. Each operand is a name the head binds or
   a literal, since an operand that can fail (`a % b` with `b` zero) fails both guards. `bs_types`
   gains nothing; anything wider, such as `a < b` / `a == b` / `a > b` over two names, stays
   refused under ticket

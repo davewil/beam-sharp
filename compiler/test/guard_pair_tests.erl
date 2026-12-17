@@ -222,3 +222,4 @@ heads_written_differently_over_a_list_are_refused_test() ->
 %% F92.16
 an_ordering_against_an_int_literal_over_a_union_is_refused_test() ->
     refused('Go', kinded_src()).
+

@@ -5420,6 +5420,9 @@ opposite_pair_credit(_C, Certain, _Earlier, _Declared, _Env) ->
 %% and bind the same names to the same paths while `x` is a different element.
 unlined(T) when is_tuple(T), tuple_size(T) >= 2, is_atom(element(1, T)) ->
     Tag = atom_to_list(element(1, T)),
+    %% Only syntax nodes carry a line in element 2: `{width, 8}` must keep its 8.
+    %% Binary segments (`seg_`) keep theirs, so two binary heads never pair; a
+    %% binary head credits nothing even unguarded, so no pair is lost.
     T1 = case is_line(element(2, T)) andalso lists:member(lists:sublist(Tag, 2),
                                                           ["p_", "t_", "e_"]) of
              true  -> setelement(2, T, 0);
