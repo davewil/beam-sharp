@@ -196,6 +196,32 @@ Classify(n) when n >= 100            -> :high
 That is exhaustive over `int`, with no catch-all, because the checker carries real integer
 intervals.
 
+**A guard and its exact opposite cover every case.** Two clauses with the same head, whose guards
+are one comparison and its opposite over the same two operands (`<` with `>=`, `<=` with `>`,
+`==` with `!=`), count as one clause with no guard. Every value either passes the first guard or
+fails it and so passes the second, because the BEAM orders every pair of values. Each operand is a
+name the head binds or a literal, which cannot fail, so the two guards cannot both fail. An
+ordering against an int literal is not read this way: it is emitted with a test that the value is
+an integer, so over `int | :none` both `n >= 5` and `n < 5` fail on `:none`. Such a pair is
+credited only where the name is an `int`.
+**shipped** — F92
+
+```csharp
+public string Standing(int balance, int limit)
+Standing(balance, limit) when balance >= limit -> "over"
+Standing(balance, limit) when balance < limit  -> "ok"
+```
+
+Comparisons that cover every case without two of them being opposites are still refused, as is
+an opposite written with its operands swapped, `b > a` after `a >= b`:
+
+```csharp
+public atom Order(int a, int b)
+Order(a, b) when a < b  -> :lt
+Order(a, b) when a == b -> :eq
+Order(a, b) when a > b  -> :gt
+```
+
 **A guard cannot call your functions.** The BEAM admits only its own guard functions in a guard,
 never a user-defined one, and this language inherits that rather than hiding it. A call to one of
 your own functions, to a sibling module, or to a foreign function that is not one of the BEAM's
