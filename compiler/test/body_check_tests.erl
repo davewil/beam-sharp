@@ -319,14 +319,28 @@ a_list_tail_keeps_its_element_type_in_a_body_test() ->
           "Reverse([x, ..rest], acc) -> Reverse(rest, [x, ..acc])\n",
     ?assertMatch({ok, _, _}, check_only(Src)).
 
-%% List-element paths cannot be refined, even by complementary guards.
+%% List-element paths cannot be refined, so a guard over one credits nothing
+%% alone: with zero uncovered, this is refused.
 a_guard_over_a_list_element_still_credits_nothing_test() ->
+    Src = "module L\n"
+          "public atom Sign(list<int> xs)\n"
+          "Sign([])             -> :empty\n"
+          "Sign([x, ..r]) when x > 0 -> :positive\n"
+          "Sign([x, ..r]) when x < 0 -> :negative\n",
+    ?assertMatch([{error, _, 'Sign', {inexhaustive, _, _}}], errors(Src)).
+
+%% F92.14 — an exactly opposite pair is credited even where the path cannot be
+%% refined: the credit reads the guards, not the element's interval.
+a_guard_over_a_list_element_is_credited_by_its_opposite_test() ->
     Src = "module L\n"
           "public atom Sign(list<int> xs)\n"
           "Sign([])             -> :empty\n"
           "Sign([x, ..r]) when x > 0  -> :positive\n"
           "Sign([x, ..r]) when x <= 0 -> :nonpositive\n",
-    ?assertMatch([{error, _, 'Sign', {inexhaustive, _, _}}], errors(Src)).
+    ?assertMatch({ok, _, []}, check_only(Src)),
+    M = build_and_load(Src, 'L'),
+    ?assertEqual(nonpositive, M:'Sign'([0, 5])),
+    ?assertEqual(positive, M:'Sign'([3])).
 
 %%% Field value obligations
 

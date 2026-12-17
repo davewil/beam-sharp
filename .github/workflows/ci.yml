@@ -587,6 +587,16 @@ jobs:
         working-directory: compiler
         run: ./bin/check-guard-calls.sh
 
+      # F92 / ticket 137, ENG-1179. An opposite guard pair is credited at its
+      # later clause; the four wider rules it could be mistaken for are not.
+      - name: The guard-pair gate proves it can fail
+        working-directory: compiler
+        run: ./bin/check-guard-pair.sh --self-test
+
+      - name: "An opposite guard pair covers every case, and nothing wider does"
+        working-directory: compiler
+        run: ./bin/check-guard-pair.sh
+
       # F28 / ticket 09, ENG-260. A STOPWATCH, not a rejection test: the
       # characteristic failure of recursive types produces no output at all,
       # because the checker walks a regular tree forever. F6 measured that shape

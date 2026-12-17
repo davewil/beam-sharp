@@ -1,7 +1,7 @@
 # 137 — Are two guards that together cover every integer credited for exhaustiveness?
 
 Type: grilling
-Status: resolved 2026-12-15 — [ENG-1179](https://linear.app/davewil/issue/ENG-1179)
+Status: open (round 2) — [ENG-1179](https://linear.app/davewil/issue/ENG-1179)
 Raised 2026-12-09 from [ticket 131](131-agents-writing-bsharp-head-to-head.md)'s first run, at
 David's request. Blocked by: —
 
@@ -62,10 +62,53 @@ exhaustive` and the residual `Standing(n, n2) -> ...`.
   — **yes, for an exactly opposite pair: two clauses whose heads are identical, whose guards are
   one comparison and its opposite (`<` with `>=`, `<=` with `>`, `==` with `!=`) over the same two
   operands, count as one clause with no guard.** The pass reads the guards as text, and is sound
-  for any operands because the BEAM's term order is total. `bs_types` gains nothing; anything wider,
-  such as `x < 0` / `x == 0` / `x > 0`, stays refused under ticket
+  for any operands because the BEAM's term order is total. Each operand is a name the head binds or
+  a literal, since an operand that can fail (`a % b` with `b` zero) fails both guards. `bs_types`
+  gains nothing; anything wider, such as `a < b` / `a == b` / `a > b` over two names, stays
+  refused under ticket
   [84](issues/84-dispatching-the-parts-of-a-numeric-union.md)'s rule that a guard credits nothing.
   Raised 2026-12-09 from ticket [131](issues/131-agents-writing-bsharp-head-to-head.md)'s first
   run, where 3 of 14 exhaustiveness refusals had this shape; resolved 2026-12-15 by David in one
-  round of one question. Unbuilt.
+  round of one question. Built (F92).
 ```
+
+**Correction, 2026-12-17, found building F92.** Q1 and the answer shown to David named `x < 0` /
+`x == 0` / `x > 0` as staying refused. It was never refused: over an `int` name and literals the
+checker's integer intervals have made it exhaustive for as long as the checker has read
+guards (LANGUAGE.md's `Classify`). The three-way split that is refused is the one over two names,
+`a < b` / `a == b` / `a > b`, and the entry above now says so.
+
+## Round 2 — asked 2026-12-17, after F92 was built
+
+F92 builds Q1 for clause heads, with the operands in the same order. Two programs it still refuses
+are the same complement, and neither was asked.
+
+### Q2
+
+**Is the same pair credited on switch arms?**
+
+```csharp
+public string Standing(int balance, int limit)
+Standing(balance, limit) -> balance switch {
+    b when b >= limit => "over",
+    b when b < limit  => "ok"
+}
+```
+
+Refused today: `this switch in Standing is not exhaustive`. Under yes, `arms/10` gains the same
+check `walk/6` has, over each arm's pattern and guard, and F92's gate moves P6 from the refused
+probes to the accepted ones. Under no, nothing changes.
+
+### Q3
+
+**Is the opposite credited when its operands are written the other way round?**
+
+```csharp
+public int Max(int a, int b)
+Max(a, b) when a >= b -> a
+Max(a, b) when b > a  -> b
+```
+
+Refused today: `Max is not exhaustive`. `b > a` is `a < b`, so the pair is the same complement.
+Under yes, the check also accepts the opposite with its operator mirrored (`>` for `<`, `>=` for
+`<=`) and its operands swapped, and F92's gate moves P5. Under no, nothing changes.

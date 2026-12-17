@@ -303,6 +303,9 @@ run_stages \
   "A call in a guard is refused in B#'s voice, never in Erlang's" \
     "cd compiler && ./bin/check-guard-calls.sh --self-test && ./bin/check-guard-calls.sh" \
 \
+  "An opposite guard pair covers every case, and nothing wider does" \
+    "cd compiler && ./bin/check-guard-pair.sh --self-test && ./bin/check-guard-pair.sh" \
+\
   "Recursive types resolve, and the two that cannot still refuse" \
     "cd compiler && ./bin/check-recursive-types.sh --self-test && ./bin/check-recursive-types.sh" \
 \

@@ -2414,7 +2414,7 @@ check_fn(F = #fn{line = Line, params = Params, ret = Ret}, Ctx0) ->
                     %% walk. Empty the residual to suppress a consequential
                     %% inexhaustive error.
                     [_ | _] = Ds -> {bs_types:none(), Ds};
-                    []           -> walk(Clauses, Declared, Declared, Ctx, [], 1)
+                    []           -> walk(Clauses, Declared, Declared, Ctx, [], 1, [])
                 end,
             Diags = with_corrected_signature(F, Ctx#ctx.ret, Env, Diags0),
             Final =
@@ -5356,14 +5356,16 @@ destructures_map(_)                   -> false.
 map_arm_deferred(P, Subject) ->
     bs_types:is_dom(Subject) andalso destructures_map(P).
 
-walk([], Residual, _Declared, _Ctx, Diags, _N) ->
+walk([], Residual, _Declared, _Ctx, Diags, _N, _Earlier) ->
     {Residual, lists:reverse(Diags)};
-walk([C = {clause, CLine, Name, _, _, _} | Rest], Residual, Declared, Ctx, Diags, N) ->
+walk([C = {clause, CLine, Name, _, _, _} | Rest], Residual, Declared, Ctx, Diags, N,
+     Earlier) ->
     Env = Ctx#ctx.types,
     %% Only `Certain` may be subtracted for coverage. Redundancy uses
     %% `Possible`. An untranslatable guard separates these lower and upper
     %% bounds.
-    {Certain, Possible, Bindings, Base} = clause_type(C, Env),
+    {Certain0, Possible, Bindings, Base} = clause_type(C, Env),
+    Certain = opposite_pair_credit(C, Certain0, Earlier, Env),
     %% Redundancy uses the running residual. Keep `Declared` separately to
     %% distinguish out-of-domain patterns from shadowing and impossible guards.
     Diags1 =
@@ -5389,7 +5391,68 @@ walk([C = {clause, CLine, Name, _, _, _} | Rest], Residual, Declared, Ctx, Diags
                   false -> Diags2
               end,
     Diags3 = ClauseDiags ++ Diags2b,
-    walk(Rest, bs_types:subtract(Residual, Certain), Declared, Ctx, Diags3, N + 1).
+    walk(Rest, bs_types:subtract(Residual, Certain), Declared, Ctx, Diags3, N + 1,
+         [C | Earlier]).
+
+%% Ticket 137: a clause whose guard is the exact opposite of an earlier clause's,
+%% over an identical head, is credited as if it had no guard. Every value the
+%% head matches either passes the earlier guard, and was taken there, or fails
+%% it and so passes this one. Credit lands on the LATER clause only, so a clause
+%% between the two is still reached, and only `Certain` changes: redundancy, the
+%% body's domain and the emitter read `Possible` as before.
+%% Rationale: compiler/features/F92-an-opposite-guard-pair.md.
+opposite_pair_credit({clause, L, Nm, Patterns, {guard, G}, B}, Certain, Earlier, Env) ->
+    Bare = {clause, L, Nm, Patterns, none, B},
+    {Whole, _, Binds, Base} = clause_type(Bare, Env),
+    Pairs = [E || {clause, _, _, Ps, {guard, EG}, _} = E <- Earlier,
+                  length(Ps) =:= length(Patterns),
+                  opposite_guards(EG, G, Binds),
+                  same_head(clause_type(setelement(5, E, none), Env), Base, Binds)],
+    case Pairs of
+        [] -> Certain;
+        _  -> bs_types:union([Certain, Whole])
+    end;
+opposite_pair_credit(_C, Certain, _Earlier, _Env) ->
+    Certain.
+
+%% Identical heads match the same values and bind the same names at the same
+%% paths, so a name in either guard reads the same value.
+same_head({_, _, Binds, Base}, Base2, Binds) ->
+    bs_types:is_subtype(Base, Base2) andalso bs_types:is_subtype(Base2, Base);
+same_head(_, _, _) ->
+    false.
+
+%% One comparison and its exact opposite, operands in the same order. Each
+%% operand is a name the head binds or a literal: neither can fail, so the two
+%% guards cannot both fail. `a % b == 0` fails both when `b` is zero.
+opposite_guards({e_op, _, Op1, L1, R1}, {e_op, _, Op2, L2, R2}, Binds) ->
+    opposite_op(Op1) =:= Op2
+        andalso operand(L1, Binds) =/= error andalso operand(L1, Binds) =:= operand(L2, Binds)
+        andalso operand(R1, Binds) =/= error andalso operand(R1, Binds) =:= operand(R2, Binds);
+opposite_guards(_, _, _) ->
+    false.
+
+%% `==` lowers to `=:=` and `!=` to `=/=`, so each pair is a complement on the
+%% BEAM's total term order.
+opposite_op('<')  -> '>=';
+opposite_op('>=') -> '<';
+opposite_op('>')  -> '<=';
+opposite_op('<=') -> '>';
+opposite_op('==') -> '!=';
+opposite_op('!=') -> '==';
+opposite_op(_)    -> none.
+
+%% An operand with its line erased, or `error` when it is not one the rule reads.
+operand({e_var, _, V}, Binds) ->
+    case maps:is_key(V, Binds) of
+        true  -> {var, V};
+        false -> error
+    end;
+operand({e_int, _, K}, _)   -> {int, K};
+operand({e_float, _, F}, _) -> {float, F};
+operand({e_atom, _, A}, _)  -> {atom, A};
+operand({e_str, _, S}, _)   -> {str, iolist_to_binary(S)};
+operand(_, _)               -> error.
 
 %% Diagnostic precedence is deliberate: out-of-domain pattern, impossible
 %% guard, then shadowing. `Base` must precede guard narrowing to distinguish

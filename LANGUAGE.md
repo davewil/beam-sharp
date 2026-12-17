@@ -325,6 +325,31 @@ Classify(n) when n >= 100            -> :high
 That is exhaustive over `int`, with no catch-all, because the checker carries real integer
 intervals.
 
+**A guard and its exact opposite cover every case.** Two clauses with the same head, whose guards
+are one comparison and its opposite over the same two operands (`<` with `>=`, `<=` with `>`,
+`==` with `!=`), count as one clause with no guard. Every value either passes the first guard or
+fails it and so passes the second, because the BEAM orders every pair of values. Each operand is a
+name the head binds or a literal, which cannot fail, so the two guards cannot both fail.
+**shipped** — F92
+<!-- decided by ticket 137; F92 builds it -->
+
+```csharp
+public string Standing(int balance, int limit)
+Standing(balance, limit) when balance >= limit -> "over"
+Standing(balance, limit) when balance < limit  -> "ok"
+```
+
+Comparisons that cover every case without two of them being opposites are still refused, as is
+an opposite written with its operands swapped, `b > a` after `a >= b`:
+
+<!-- diagnoses: inexhaustive -->
+```csharp
+public atom Order(int a, int b)
+Order(a, b) when a < b  -> :lt
+Order(a, b) when a == b -> :eq
+Order(a, b) when a > b  -> :gt
+```
+
 **A guard cannot call your functions.** The BEAM admits only its own guard functions in a guard,
 never a user-defined one, and this language inherits that rather than hiding it. A call to one of
 your own functions, to a sibling module, or to a foreign function that is not one of the BEAM's
@@ -672,7 +697,9 @@ Verdict(_)   -> :some
 head is the `0.0` the author wrote. A float literal in a head is one value under `=:=` — `0.0`,
 not `0`, and on OTP 27+ not `-0.0` — and the rest of the part has no head to paste, as `atom \
 :ok` has none, so a dispatch over `float` closes with a catch-all. A float guard compares as the
-BEAM compares and credits nothing to exhaustiveness: the algebra carries no float intervals.
+BEAM compares and credits nothing to exhaustiveness alone: the algebra carries no float intervals.
+Paired with its exact opposite, `x < 0.0` and then `x >= 0.0`, it covers every case as any such
+pair does.
 
 Drop one conversion and the program is refused at the operator, naming the one to write:
 
@@ -4216,6 +4243,7 @@ the parser accepts back exactly what the printer emits. **shipped**
 | call arguments, projections and clause returns checked in a body | **shipped** |
 | refinements + interval patterns | **shipped** — F2 |
 | `switch`, including a tuple subject and a guard on an arm | **shipped** |
+| a guard and its exact opposite over the same two operands, credited for exhaustiveness on clause heads | **built** — F92, not closed. Not on switch arms, and not with the operands swapped |
 | `string` and `binary` as values — the literal, the refinement, the boundary rule | **shipped** — F9 |
 | binary patterns `<<...>>`, string literals in pattern position, hex literals | **shipped** — F13 |
 | a `string` pattern's tail after string-literal segments is a `string` | **shipped** — F56 |

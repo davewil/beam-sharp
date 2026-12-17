@@ -217,10 +217,12 @@ a_float_guard_selects_but_credits_nothing_test() ->
     M = build_and_load(Src, 'Guarded'),
     ?assertEqual(negative, M:'Sign'(-1.5)),
     ?assertEqual(other, M:'Sign'(1.5)),
+    %% No interval: two guards that leave only 0.0 uncovered are still refused.
+    %% An exactly opposite pair, `< 0.0` then `>= 0.0`, is credited by F92.
     Uncovered = "module Guarded\n\n"
                 "public atom Sign(float x)\n\n"
-                "Sign(x) when x < 0.0  -> :negative\n"
-                "Sign(x) when x >= 0.0 -> :other\n",
+                "Sign(x) when x < 0.0 -> :negative\n"
+                "Sign(x) when x > 0.0 -> :other\n",
     [D | _] = errors(Uncovered),
     ?assertEqual(inexhaustive, element(1, element(4, D))).
 
